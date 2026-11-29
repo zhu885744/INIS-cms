@@ -24,7 +24,7 @@
       </RouterLink>
 
       <RouterLink to="/" class="chat-rail-btn" title="返回站点">
-        <i class="bi bi-compass" aria-hidden="true" />
+        <i class="bi bi-house-door" aria-hidden="true" />
       </RouterLink>
 
       <button type="button" class="chat-rail-btn" title="消息提醒" @click="alertOpen = !alertOpen">
@@ -59,9 +59,41 @@
             :placeholder="panel === 'contacts' ? '搜索好友 / 群聊' : '搜索'"
             :aria-label="panel === 'contacts' ? '搜索好友或群聊' : '搜索会话'" />
         </label>
-        <button v-if="panel === 'chats'" type="button" class="chat-add" title="新建群聊" @click="openCreate">
-          <i class="bi bi-plus-lg" aria-hidden="true" />
+        <button
+          v-if="panel === 'chats'"
+          type="button"
+          class="chat-add"
+          title="发现群聊：按群号或群名搜索加入"
+          aria-label="发现群聊"
+          @click="discoverOpen = true"
+        >
+          <i class="bi bi-compass" aria-hidden="true" />
         </button>
+        <!-- 「+」下拉：新建群聊 / 添加好友 -->
+        <div v-if="panel === 'chats'" class="chat-add-wrap">
+          <button
+            type="button"
+            class="chat-add"
+            title="新建群聊 / 添加好友"
+            aria-haspopup="menu"
+            :aria-expanded="plusMenuOpen"
+            @click="plusMenuOpen = !plusMenuOpen"
+          >
+            <i class="bi bi-plus-lg" aria-hidden="true" />
+          </button>
+
+          <template v-if="plusMenuOpen">
+            <div class="chat-add-mask" @click="plusMenuOpen = false" />
+            <div class="chat-add-menu" role="menu">
+              <button type="button" class="chat-add-item" role="menuitem" @click="pickCreate">
+                <i class="bi bi-people" aria-hidden="true" />新建群聊
+              </button>
+              <button type="button" class="chat-add-item" role="menuitem" @click="pickAddFriend">
+                <i class="bi bi-person-plus" aria-hidden="true" />添加好友
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
 
       <!-- 窄屏没有最左功能栏：给一个面板切换，否则联系人进不去 -->
@@ -80,7 +112,7 @@
         </RouterLink>
         <!-- 窄屏把 rail 藏了，「返回站点」也跟着消失，这里补一个，手机上才有回前台的路 -->
         <RouterLink to="/" class="chat-panel-home" title="返回站点" aria-label="返回站点">
-          <i class="bi bi-compass" aria-hidden="true" />
+          <i class="bi bi-house-door" aria-hidden="true" />
         </RouterLink>
       </div>
 
@@ -144,75 +176,118 @@
         </li>
         </template>
 
-        <!-- ==================== 联系人：互关好友 + 群聊 ==================== -->
+        <!-- ==================== 联系人：好友 / 群聊 ==================== -->
         <template v-else>
-          <li class="chat-group-head">
-            <strong>我的好友</strong>
-            <em>{{ onlineFriendCount }}/{{ friends.length }}</em>
+          <!-- 好友管理器：弹窗（互关好友 + 取消互关） -->
+          <li class="ct-manager">
+            <button type="button" class="ct-manager-link" @click="friendManagerOpen = true">
+              <i class="bi bi-person-lines-fill" aria-hidden="true" />
+              <span>好友管理器</span>
+            </button>
           </li>
 
-          <li v-for="item in filteredFriends" :key="`friend-${item.uid}`">
-            <RouterLink
-              :to="{ path: `/chat/${item.uid}`, query: { panel: 'contacts' } }"
-              class="chat-item"
-              :class="{ 'is-active': Number(route.params.uid) === Number(item.uid) }"
-            >
-              <span class="chat-item-avatar">
-                <img v-if="item.user?.avatar" :src="fullUrl(item.user.avatar)" alt="" loading="lazy" />
-                <i v-else class="bi bi-person-fill" aria-hidden="true" />
-                <i v-if="item.online" class="chat-item-online" title="在线" />
-              </span>
-              <span class="chat-item-body">
-                <span class="chat-item-top">
-                  <strong>{{ item.user?.nickname || `用户 #${item.uid}` }}</strong>
-                </span>
-                <span class="chat-item-bottom">
-                  <span class="chat-item-status" :class="{ 'is-online': item.online }">
-                    {{ item.online ? '在线' : '离线' }}
+          <!-- 通知入口：功能尚未上线，点击统一提示 -->
+          <li class="ct-notice" role="button" tabindex="0" @click="notifyDeveloping" @keydown.enter="notifyDeveloping">
+            <span class="ct-notice-label">好友通知</span>
+            <span class="ct-notice-right">
+              <i class="bi bi-chevron-right" aria-hidden="true" />
+            </span>
+          </li>
+          <li class="ct-notice" role="button" tabindex="0" @click="notifyDeveloping" @keydown.enter="notifyDeveloping">
+            <span class="ct-notice-label">群通知</span>
+            <span class="ct-notice-right">
+              <i class="bi bi-chevron-right" aria-hidden="true" />
+            </span>
+          </li>
+
+          <!-- 好友 / 群聊 分段 -->
+          <li class="ct-seg">
+            <button
+              type="button"
+              class="ct-seg-btn"
+              :class="{ 'is-active': contactTab === 'friends' }"
+              @click="contactTab = 'friends'"
+            >好友</button>
+            <button
+              type="button"
+              class="ct-seg-btn"
+              :class="{ 'is-active': contactTab === 'rooms' }"
+              @click="contactTab = 'rooms'"
+            >群聊</button>
+          </li>
+
+          <!-- ========== 好友 ========== -->
+          <template v-if="contactTab === 'friends'">
+            <li class="ct-group" role="button" tabindex="0" @click="toggleGroup('friends')" @keydown.enter="toggleGroup('friends')">
+              <i class="bi" :class="expanded.friends ? 'bi-caret-down-fill' : 'bi-caret-right-fill'" aria-hidden="true" />
+              <strong>我的好友</strong>
+              <em>{{ filteredFriends.length }}</em>
+            </li>
+
+            <template v-if="expanded.friends">
+              <li v-for="item in filteredFriends" :key="`friend-${item.uid}`">
+                <RouterLink
+                  :to="{ path: `/chat/${item.uid}`, query: { panel: 'contacts' } }"
+                  class="chat-item"
+                  :class="{ 'is-active': Number(route.params.uid) === Number(item.uid) }"
+                >
+                  <span class="chat-item-avatar">
+                    <img v-if="item.user?.avatar" :src="fullUrl(item.user.avatar)" alt="" loading="lazy" />
+                    <i v-else class="bi bi-person-fill" aria-hidden="true" />
+                    <i v-if="item.online" class="chat-item-online" title="在线" />
                   </span>
-                  <span v-if="item.user?.title || item.user?.description" class="chat-item-desc">
-                    {{ item.user.title || item.user.description }}
+                  <span class="chat-item-body">
+                    <span class="chat-item-top">
+                      <strong>{{ item.user?.nickname || `用户 #${item.uid}` }}</strong>
+                    </span>
+                    <span class="chat-item-bottom">
+                      <span class="chat-item-desc">{{ item.user?.title || item.user?.description || '这个家伙很懒，什么都没写' }}</span>
+                    </span>
                   </span>
-                </span>
-              </span>
-            </RouterLink>
-          </li>
+                </RouterLink>
+              </li>
 
-          <li v-if="!loadingFriends && !filteredFriends.length" class="chat-empty is-inline">
-            <p>{{ keyword ? '没有匹配的好友' : '还没有互关好友' }}</p>
-            <span v-if="!keyword">互相关注后，对方会出现在这里</span>
-          </li>
+              <li v-if="!loadingFriends && !filteredFriends.length" class="ct-empty">
+                {{ keyword ? '没有匹配的好友' : '暂无数据' }}
+              </li>
+            </template>
+          </template>
 
-          <li class="chat-group-head">
-            <strong>群聊</strong>
-            <em>{{ filteredRooms.length }}</em>
-          </li>
+          <!-- ========== 群聊：我创建的 / 我管理的 / 我加入的 ========== -->
+          <template v-else>
+            <template v-for="group in roomGroups" :key="group.key">
+              <li class="ct-group" role="button" tabindex="0" @click="toggleGroup(group.key)" @keydown.enter="toggleGroup(group.key)">
+                <i class="bi" :class="expanded[group.key] ? 'bi-caret-down-fill' : 'bi-caret-right-fill'" aria-hidden="true" />
+                <strong>{{ group.label }}</strong>
+                <em>{{ group.items.length }}</em>
+              </li>
 
-          <li v-for="item in filteredRooms" :key="`contact-room-${item.id}`">
-            <RouterLink
-              :to="{ path: `/chat/room/${item.id}`, query: { panel: 'contacts' } }"
-              class="chat-item"
-              :class="{ 'is-active': isRoomActive(item.id) }"
-            >
-              <span class="chat-item-avatar is-room">
-                <img v-if="item.avatar" :src="fullUrl(item.avatar)" alt="" loading="lazy" />
-                <i v-else class="bi bi-people-fill" aria-hidden="true" />
-              </span>
-              <span class="chat-item-body">
-                <span class="chat-item-top">
-                  <strong>{{ item.name }}</strong>
-                </span>
-                <span class="chat-item-bottom">
-                  <span class="chat-item-desc">{{ item.description || roomPreview(item) }}</span>
-                </span>
-              </span>
-            </RouterLink>
-          </li>
+              <template v-if="expanded[group.key]">
+                <li v-for="item in group.items" :key="`room-${group.key}-${item.id}`">
+                  <RouterLink
+                    :to="{ path: `/chat/room/${item.id}`, query: { panel: 'contacts' } }"
+                    class="chat-item"
+                    :class="{ 'is-active': isRoomActive(item.id) }"
+                  >
+                    <span class="chat-item-avatar is-room">
+                      <img v-if="item.avatar" :src="fullUrl(item.avatar)" alt="" loading="lazy" />
+                      <i v-else class="bi bi-people-fill" aria-hidden="true" />
+                    </span>
+                    <span class="chat-item-body">
+                      <span class="chat-item-top">
+                        <strong>{{ item.name }}</strong>
+                      </span>
+                      <span class="chat-item-bottom">
+                        <span class="chat-item-desc">{{ item.description || '暂无简介' }}</span>
+                      </span>
+                    </span>
+                  </RouterLink>
+                </li>
 
-          <li v-if="!loading && !filteredRooms.length" class="chat-empty is-inline">
-            <p>{{ keyword ? '没有匹配的群聊' : '还没有加入群聊' }}</p>
-            <span v-if="!keyword">可以从「消息」页右上角新建一个群</span>
-          </li>
+                <li v-if="!group.items.length" class="ct-empty">暂无数据</li>
+              </template>
+            </template>
+          </template>
         </template>
       </ul>
     </aside>
@@ -222,7 +297,7 @@
       <component :is="Component" v-if="Component" />
       <div v-else class="chat-blank">
         <i :class="panel === 'contacts' ? 'bi bi-person-vcard' : 'bi bi-chat-square-dots'" aria-hidden="true" />
-        <p>{{ panel === 'contacts' ? '选择联系人查看资料并开始聊天' : '选择一个会话开始聊天' }}</p>
+        <p>{{ panel === 'contacts' ? '点击联系人查看详情' : '选择一个会话开始聊天' }}</p>
         <RouterLink v-if="panel === 'chats'" to="/chat/room/1" class="chat-blank-btn">进入公共大厅</RouterLink>
       </div>
     </RouterView>
@@ -319,7 +394,10 @@
             <FormSelect v-model="form.join_type" :options="joinTypeOptions" placeholder="请选择入群方式" />
           </label>
 
-          <p class="chat-tip">每人最多创建 {{ canCreate.max_owned || 3 }} 个群，已创建 {{ canCreate.owned || 0 }} 个。</p>
+          <p class="chat-tip">
+            每人最多创建 {{ canCreate.max_owned || 3 }} 个群，已创建 {{ canCreate.owned || 0 }} 个。
+            问答入群（人工审核 / 答对即入）可在建群后到「群管理 → 群资料」里设置。
+          </p>
 
           <div class="chat-modal-actions">
             <button type="button" class="chat-btn" @click="createOpen = false">取消</button>
@@ -330,6 +408,14 @@
         </template>
       </div>
     </div>
+    <!-- ==================== 发现群聊（弹窗，不打断当前会话） ==================== -->
+    <DiscoverDialog v-model:visible="discoverOpen" />
+
+    <!-- ==================== 好友管理器（互关好友 + 取消互关） ==================== -->
+    <FriendManagerDialog v-model:visible="friendManagerOpen" @changed="loadFriends" />
+
+    <!-- ==================== 添加好友（搜索用户 + 关注） ==================== -->
+    <AddFriendDialog v-model:visible="addFriendOpen" @changed="loadFriends" />
   </div>
 </template>
 
@@ -337,6 +423,9 @@
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
+import DiscoverDialog from '@/components/room/DiscoverDialog.vue'
+import FriendManagerDialog from '@/components/user/FriendManagerDialog.vue'
+import AddFriendDialog from '@/components/user/AddFriendDialog.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listChatConversations, listChatFriends } from '@/api/chat'
@@ -386,6 +475,17 @@ const friends = ref([])
 const loadingFriends = ref(false)
 
 const alertOpen = ref(false)
+// 发现群聊：弹窗而不是独立页，搜完直接进群，不打断当前会话
+const discoverOpen = ref(false)
+
+// 联系人面板：好友 / 群聊 分段 + 可折叠分组（对齐 QQ NT 的联系人结构）
+const contactTab = ref('friends')
+const expanded = ref({ friends: true, created: true, managed: true, joined: true })
+// 好友管理器弹窗（互关好友 + 取消互关）
+const friendManagerOpen = ref(false)
+// 「+」下拉菜单与「添加好友」弹窗
+const plusMenuOpen = ref(false)
+const addFriendOpen = ref(false)
 
 // 系统级桌面通知：与私信页共用同一个 composable（权限申请必须在点击栈里，
 // 偏好仍落 chat store 的 alert.desktop，存本机）
@@ -407,6 +507,8 @@ const createOpen = ref(false)
 const creating = ref(false)
 const form = ref({ name: '', description: '', join_type: 0 })
 
+// 建群时只提供三种基础方式：审批类的细分（验证消息 / 答题）与问答题目
+// 都要在群资料里配置，建完到「群管理 → 群资料」里细化更顺。
 const joinTypeOptions = [
   { value: 0, label: '自由加入' },
   { value: 1, label: '需要审批' },
@@ -505,8 +607,6 @@ const totalUnread = computed(() => {
 
 // ---------- 联系人面板 ----------
 
-const onlineFriendCount = computed(() => friends.value.filter((item) => item.online).length)
-
 const filteredFriends = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   if (!kw) return friends.value
@@ -522,6 +622,49 @@ const filteredRooms = computed(() => {
   if (!kw) return rooms.value
   return rooms.value.filter((item) => String(item.name || '').toLowerCase().includes(kw))
 })
+
+// 群聊三组：我创建的（owner_uid 是我）/ 我管理的（角色 = 管理员）/ 我加入的（其余）
+//
+// 分类依据是 room/list?scope=mine 已经带回来的 owner_uid 与 my_role，
+// 不需要额外请求；「公共大厅」由列表顶部固定入口展示，不在这里重复。
+const createdRooms = computed(() =>
+  filteredRooms.value.filter((item) => me.value > 0 && Number(item.owner_uid) === me.value)
+)
+
+const managedRooms = computed(() =>
+  filteredRooms.value.filter((item) => Number(item.owner_uid) !== me.value && Number(item.my_role) === 1)
+)
+
+const joinedRooms = computed(() =>
+  filteredRooms.value.filter((item) => Number(item.owner_uid) !== me.value && Number(item.my_role) !== 1)
+)
+
+const roomGroups = computed(() => [
+  { key: 'created', label: '我的创建的', items: createdRooms.value },
+  { key: 'managed', label: '我管理的', items: managedRooms.value },
+  { key: 'joined', label: '我加入的', items: joinedRooms.value }
+])
+
+function toggleGroup(key) {
+  expanded.value = { ...expanded.value, [key]: !expanded.value[key] }
+}
+
+/** 好友通知 / 群通知：功能未上线，点一下给出明确提示 */
+function notifyDeveloping() {
+  toast.info('功能开发中，敬请期待')
+}
+
+/** 「+」下拉：新建群聊 */
+function pickCreate() {
+  plusMenuOpen.value = false
+  openCreate()
+}
+
+/** 「+」下拉：添加好友 */
+function pickAddFriend() {
+  plusMenuOpen.value = false
+  addFriendOpen.value = true
+}
 
 function isRoomActive(id) {
   return String(route.path).startsWith('/chat/room') && Number(route.params.id) === Number(id)
@@ -890,6 +1033,50 @@ onBeforeUnmount(() => {
   color: var(--chat-blue);
   background: var(--accent-soft);
 }
+/* 「+」下拉菜单 */
+.chat-add-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.chat-add-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.chat-add-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 41;
+  min-width: 150px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+.chat-add-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text-soft);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.chat-add-item:hover {
+  color: var(--text);
+  background: var(--bg-muted);
+}
+.chat-add-item .bi {
+  font-size: 13px;
+}
 .chat-list {
   flex: 1;
   min-height: 0;
@@ -898,6 +1085,126 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   list-style: none;
   scrollbar-width: thin;
+}
+
+/* ==================== 联系人面板（好友管理器 / 通知 / 分段 / 分组） ==================== */
+.ct-manager {
+  padding: 2px 4px 6px;
+}
+.ct-manager-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-soft);
+  background: var(--accent-wash);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.ct-manager-link:hover {
+  color: var(--primary);
+  background: var(--accent-soft);
+}
+.ct-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ct-notice:hover {
+  background: var(--bg-muted);
+}
+.ct-notice-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-light);
+}
+.ct-badge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 17px;
+  text-align: center;
+  color: #fff;
+  background: var(--danger);
+  border-radius: 9px;
+}
+.ct-seg {
+  display: flex;
+  gap: 2px;
+  margin: 8px 4px 6px;
+  padding: 3px;
+  background: var(--bg-muted);
+  border-radius: 7px;
+}
+.ct-seg-btn {
+  flex: 1;
+  padding: 5px 0;
+  font-size: 12px;
+  color: var(--text-light);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.ct-seg-btn.is-active {
+  color: var(--text);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.ct-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ct-group:hover {
+  background: var(--bg-muted);
+}
+.ct-group .bi {
+  font-size: 9px;
+  color: var(--text-light);
+}
+.ct-group strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ct-group em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-light);
+}
+.ct-empty {
+  padding: 6px 0 10px;
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--text-light);
 }
 .chat-item {
   position: relative;
@@ -1029,33 +1336,6 @@ onBeforeUnmount(() => {
 }
 
 /* ==================== 联系人面板（互关好友 / 群聊） ==================== */
-/* 分组标题：仿 QQ 的「我的好友 / 群聊」，右侧带「在线数/总数」 */
-.chat-group-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 8px 4px;
-  font-size: 11px;
-  color: var(--chat-text-weak);
-}
-.chat-group-head strong {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-soft);
-}
-.chat-group-head em {
-  margin-left: auto;
-  font-style: normal;
-  font-size: 10.5px;
-}
-.chat-item-status {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--chat-text-weak);
-}
-.chat-item-status.is-online {
-  color: var(--success);
-}
 /* 分组内的空态：比整列表空态矮一些，避免两段空态把侧栏撑满 */
 .chat-empty.is-inline {
   padding: 14px 10px 18px;

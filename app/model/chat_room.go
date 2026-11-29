@@ -1,8 +1,10 @@
 package model
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 	"time"
 
@@ -43,6 +45,14 @@ const (
 	ChatRoomJoinFree    = 0
 	ChatRoomJoinApprove = 1
 	ChatRoomJoinInvite  = 2
+
+	// 以下三种是「需审批」的强化版，避免所有群都只有「点一下申请」这一种方式：
+	//   VerifyMessage  ：必须填写验证消息，群主 / 管理员看到留言后再批；
+	//   QuestionReview ：必须回答群主设置的问题，答案由群主 / 管理员人工判断；
+	//   QuestionMatch  ：必须答对问题才放行，答对直接入群（不需要人工审批）。
+	ChatRoomJoinVerifyMessage  = 3
+	ChatRoomJoinQuestionReview = 4
+	ChatRoomJoinQuestionMatch  = 5
 
 	// ChatRoomRoleMember / ChatRoomRoleAdmin / ChatRoomRoleOwner - 成员角色
 	ChatRoomRoleMember = 0
@@ -87,6 +97,17 @@ const (
 	// 上限不是为了省事，而是防「@全体成员」式的骚扰：一条消息 @ 几十个人，
 	// 每个人都会收到一次独立推送与提醒。
 	ChatRoomMentionMax = 5
+
+	// ChatRoomMentionMax 之后：单群发言频率与群号
+
+	// ChatRoomRateLimitMax - 每分钟发言上限可设的最大值（0 表示不限）
+	//
+	// 只做上限保护：值再大就没有意义了（等于不限），
+	// 真正可选档位由前端提供（0 / 5 / 10 / 20 / 50）。
+	ChatRoomRateLimitMax = 100
+
+	// ChatRoomNoLength - 群号位数（纯数字，唯一）
+	ChatRoomNoLength = 6
 )
 
 // ChatRooms - 群聊
@@ -99,8 +120,12 @@ type ChatRooms struct {
 	Status int `gorm:"type:tinyint(1); default:1; comment:状态;" json:"status"`
 	// OwnerUid - 群主；0 = 官方公共大厅（无人拥有、不可解散、全员隐式成员）
 	OwnerUid int `gorm:"type:int(32); default:0; index:idx_chat_rooms_owner; comment:群主;" json:"owner_uid"`
-	// JoinType - 入群方式：0 自由加入 / 1 需审批 / 2 仅邀请
+	// JoinType - 入群方式：0 自由 / 1 需审批 / 2 仅邀请 / 3 验证消息 / 4 问答审核 / 5 问答自动
 	JoinType int `gorm:"type:tinyint(1); default:0; comment:入群方式;" json:"join_type"`
+	// JoinQuestion - 入群问题（join_type 4/5 时生效；对所有人可见，否则没法回答）
+	JoinQuestion string `gorm:"size:200; default:''; comment:入群问题;" json:"join_question"`
+	// JoinAnswer - 入群问题答案（仅用于校验 / 供群主审批时对照，绝不下发给普通用户）
+	JoinAnswer string `gorm:"size:200; default:''; comment:入群问题答案;" json:"-"`
 	// Notice - 群公告（纯文本，展示在房间页顶部；空串表示没有公告）
 	Notice     string `gorm:"size:2000; default:''; comment:群公告;" json:"notice"`
 	NoticeTime int64  `gorm:"comment:公告发布时间;" json:"notice_time"`
@@ -108,6 +133,15 @@ type ChatRooms struct {
 	MemberCount int `gorm:"type:int(32); default:0; comment:成员数;" json:"member_count"`
 	// MaxMembers - 人数上限（大厅为 0 表示不限）
 	MaxMembers int `gorm:"type:int(32); default:200; comment:人数上限;" json:"max_members"`
+	// RoomNo - 群号：6 位数字，建群自动分配，唯一（大厅也分配）
+	//
+	// 用户可以用它在「发现群聊」里精确搜到一群，比记群名可靠得多。
+	// 唯一索引在 ensureAllRoomNo() 给存量群补完号之后才建（见 InitChatRooms）。
+	RoomNo string `gorm:"size:16; default:''; comment:群号;" json:"room_no"`
+	// MuteAll - 全群禁言：1 开启后仅群主与管理员可发言（不影响历史消息）
+	MuteAll int `gorm:"type:tinyint(1); default:0; comment:全群禁言;" json:"mute_all"`
+	// RateLimit - 每分钟最多发言条数，0 = 不限
+	RateLimit int `gorm:"type:int(32); default:0; comment:每分钟发言上限;" json:"rate_limit"`
 	// LastMsgId - 最后一条消息 id（列表页摘要 / 排序用）
 	LastMsgId int `gorm:"type:int(32); default:0; comment:最后消息ID;" json:"last_msg_id"`
 	// 以下为公共字段
@@ -235,8 +269,11 @@ type ChatRoomJoinRequests struct {
 	RoomId int `gorm:"type:int(32); index:idx_chat_room_requests_room; comment:房间ID;" json:"room_id"`
 	Uid    int `gorm:"type:int(32); index:idx_chat_room_requests_uid; comment:申请人;" json:"uid"`
 	// Status - 0 待审 / 1 通过 / 2 拒绝
-	Status      int    `gorm:"type:tinyint(1); default:0; comment:状态;" json:"status"`
-	Message     string `gorm:"size:120; default:''; comment:申请留言;" json:"message"`
+	Status int `gorm:"type:tinyint(1); default:0; comment:状态;" json:"status"`
+	// Message - 申请留言 / 验证消息（join_type=1/3 使用）
+	Message string `gorm:"size:120; default:''; comment:申请留言;" json:"message"`
+	// Answer - 对入群问题的回答（join_type=4/5 使用；4 由群主对照判断，5 由服务端直接校验）
+	Answer      string `gorm:"size:200; default:''; comment:入群问题回答;" json:"answer"`
 	OperatorUid int    `gorm:"type:int(32); default:0; comment:处理人;" json:"operator_uid"`
 	OperateTime int64  `gorm:"comment:处理时间;" json:"operate_time"`
 	// 以下为公共字段
@@ -252,6 +289,12 @@ func InitChatRooms() {
 	}
 	// 建完表立刻保证 id=1 存在：前端写死了 /room/1，房间缺了整页就是空的
 	(&ChatRooms{}).Ensure()
+
+	// 群号：先给存量群（含软删除的历史群）补号，再建唯一索引。
+	// 顺序不能反 —— 老库里 room_no 全是空串，直接建唯一索引会因重复值失败。
+	ensureAllRoomNo()
+	EnsureIndex("inis_chat_rooms", "uk_chat_rooms_room_no",
+		"CREATE UNIQUE INDEX uk_chat_rooms_room_no ON inis_chat_rooms(room_no)")
 }
 
 func InitChatRoomMembers() {
@@ -333,6 +376,145 @@ func (this *ChatRooms) Ensure() {
 	}
 }
 
+// ---------- 群号 ----------
+
+// newRoomNo - 生成一个 6 位数字群号
+//
+// 用 crypto/rand 而不是 math/rand：群号会被当成「进群凭证」贴到站外，
+// 用可预测的伪随机序列等于把还没建的群号提前泄露出去。
+func newRoomNo() string {
+	value, err := rand.Int(rand.Reader, big.NewInt(900000))
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%0*d", ChatRoomNoLength, value.Int64()+100000)
+}
+
+// roomNoExists - 群号是否已被占用（含软删除的群：唯一索引同样约束它们）
+func roomNoExists(roomNo string) bool {
+	if strings.TrimSpace(roomNo) == "" {
+		return true
+	}
+	exist, _ := facade.DB.Model(&ChatRooms{}).WithTrashed().Where("room_no", roomNo).Exist()
+	return exist
+}
+
+// assignRoomNo - 给一个群分配群号（已有群号时原样返回），失败返回空串
+func assignRoomNo(roomId int) string {
+	var room ChatRooms
+	if err := facade.DB.Drive().Unscoped().Where("id = ?", roomId).First(&room).Error; err != nil || room.Id <= 0 {
+		return ""
+	}
+	if strings.TrimSpace(room.RoomNo) != "" {
+		return room.RoomNo
+	}
+
+	for i := 0; i < 20; i++ {
+		roomNo := newRoomNo()
+		if roomNoExists(roomNo) {
+			continue
+		}
+		if err := facade.DB.Drive().Unscoped().Model(&ChatRooms{}).
+			Where("id = ?", roomId).Update("room_no", roomNo).Error; err != nil {
+			continue
+		}
+		return roomNo
+	}
+
+	facade.Log.Error(map[string]any{"room_id": roomId}, "群号分配失败：连续 20 次都撞号")
+	return ""
+}
+
+// ensureAllRoomNo - 给还没有群号的群补号（启动时执行，幂等）
+//
+// 必须在建唯一索引之前跑：老库的 room_no 全是空串，
+// 直接建唯一索引会因重复值失败，之后每次启动都会报一遍同样的错。
+func ensureAllRoomNo() {
+	var rooms []ChatRooms
+	if err := facade.DB.Drive().Unscoped().Select("id").
+		Where("room_no = ? OR room_no IS NULL", "").Limit(20000).Find(&rooms).Error; err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error()}, "补发群号失败")
+		return
+	}
+
+	for i := range rooms {
+		assignRoomNo(rooms[i].Id)
+	}
+}
+
+// SetMuteAll - 全群禁言开关（权限在控制器里判断）
+func (this *ChatRooms) SetMuteAll(roomId int, enabled bool) (map[string]any, error) {
+
+	if roomId <= 0 {
+		return nil, errors.New("群聊不存在！")
+	}
+
+	value := 0
+	if enabled {
+		value = 1
+	}
+
+	if err := facade.DB.Drive().Model(&ChatRooms{}).Where("id = ?", roomId).
+		Updates(map[string]any{"mute_all": value, "update_time": time.Now().Unix()}).Error; err != nil {
+		return nil, errors.New("操作失败，请稍后重试！")
+	}
+
+	return (&ChatRooms{}).Info(roomId), nil
+}
+
+// SetRateLimit - 设置每分钟发言上限（0 = 不限）
+func (this *ChatRooms) SetRateLimit(roomId, limit int) (map[string]any, error) {
+
+	if roomId <= 0 {
+		return nil, errors.New("群聊不存在！")
+	}
+	if limit < 0 || limit > ChatRoomRateLimitMax {
+		return nil, fmt.Errorf("发言频率需要在 0 ~ %d 之间！", ChatRoomRateLimitMax)
+	}
+
+	if err := facade.DB.Drive().Model(&ChatRooms{}).Where("id = ?", roomId).
+		Updates(map[string]any{"rate_limit": limit, "update_time": time.Now().Unix()}).Error; err != nil {
+		return nil, errors.New("保存失败，请稍后重试！")
+	}
+
+	return (&ChatRooms{}).Info(roomId), nil
+}
+
+// checkRoomRateLimit - 每分钟发言条数限制（limit <= 0 表示不限）
+//
+// 用「分钟窗口 + 缓存自增」计数：key 里带 unix 分钟，天然按分钟滚动，
+// 不需要 ZSET 那套滑动窗口；缓存不可用时退回数据库统计，宁慢勿漏。
+func checkRoomRateLimit(roomId, uid, limit int) error {
+
+	if limit <= 0 {
+		return nil
+	}
+
+	now := time.Now().Unix()
+	key := fmt.Sprintf("room_rate:%d:%d:%d", roomId, uid, now/60)
+
+	if facade.Cache != nil {
+		if count, ok := facade.Cache.Incr(key); ok {
+			// 两分钟过期：留足当前分钟与边界跨分钟的重叠，不占长期空间
+			facade.Cache.Expire(key, 2*time.Minute)
+			if count > int64(limit) {
+				return fmt.Errorf("发言太频繁，每分钟最多 %d 条！", limit)
+			}
+			return nil
+		}
+	}
+
+	var total int64
+	facade.DB.Drive().Model(&ChatRoomMessages{}).
+		Where("room_id = ? AND uid = ? AND create_time >= ?", roomId, uid, now-60).Count(&total)
+
+	if int(total) >= limit {
+		return fmt.Errorf("发言太频繁，每分钟最多 %d 条！", limit)
+	}
+
+	return nil
+}
+
 // Info - 房间信息（公开字段）；roomId 省略时返回公共大厅
 func (this *ChatRooms) Info(roomId ...int) map[string]any {
 
@@ -357,21 +539,25 @@ func chatRoomItem(room *ChatRooms) map[string]any {
 	}
 
 	return map[string]any{
-		"id":           room.Id,
-		"name":         room.Name,
-		"description":  room.Description,
-		"avatar":       room.Avatar,
-		"status":       room.Status,
-		"owner_uid":    room.OwnerUid,
-		"join_type":    room.JoinType,
-		"notice":       room.Notice,
-		"notice_time":  room.NoticeTime,
-		"member_count": room.MemberCount,
-		"max_members":  room.MaxMembers,
-		"last_msg_id":  room.LastMsgId,
-		"is_official":  room.OwnerUid == 0,
-		"create_time":  room.CreateTime,
-		"update_time":  room.UpdateTime,
+		"id":            room.Id,
+		"name":          room.Name,
+		"description":   room.Description,
+		"avatar":        room.Avatar,
+		"status":        room.Status,
+		"owner_uid":     room.OwnerUid,
+		"join_type":     room.JoinType,
+		"join_question": room.JoinQuestion,
+		"notice":        room.Notice,
+		"notice_time":   room.NoticeTime,
+		"member_count":  room.MemberCount,
+		"max_members":   room.MaxMembers,
+		"room_no":       room.RoomNo,
+		"mute_all":      room.MuteAll,
+		"rate_limit":    room.RateLimit,
+		"last_msg_id":   room.LastMsgId,
+		"is_official":   room.OwnerUid == 0,
+		"create_time":   room.CreateTime,
+		"update_time":   room.UpdateTime,
 	}
 }
 
@@ -412,13 +598,39 @@ func (this *ChatRooms) Update(params map[string]any, roomId ...int) (map[string]
 		updates["avatar"] = avatar
 	}
 
-	// 群里允许改入群方式（自由 / 审批 / 仅邀请）；大厅固定为自由加入，不跟着改
-	if value, ok := params["join_type"]; ok && id != PublicRoomId {
-		joinType := cast.ToInt(value)
-		if joinType < ChatRoomJoinFree || joinType > ChatRoomJoinInvite {
-			return nil, errors.New("入群方式不正确！")
+	// 入群方式与入群问题：大厅固定自由加入，不跟着改
+	//
+	// 题目 / 答案按「最终生效的 join_type」校验：这次只改了类型、题目沿用库里的旧值
+	// 也算合法，不必让前端每次把没动的字段重传一遍。
+	if id != PublicRoomId {
+		var current ChatRooms
+		_ = facade.DB.Drive().Select("join_type", "join_question", "join_answer").
+			Where("id = ?", id).First(&current).Error
+
+		finalType := current.JoinType
+		finalQuestion := current.JoinQuestion
+		finalAnswer := current.JoinAnswer
+
+		if value, ok := params["join_type"]; ok {
+			joinType := cast.ToInt(value)
+			if joinType < ChatRoomJoinFree || joinType > ChatRoomJoinQuestionMatch {
+				return nil, errors.New("入群方式不正确！")
+			}
+			finalType = joinType
+			updates["join_type"] = joinType
 		}
-		updates["join_type"] = joinType
+		if value, ok := params["join_question"]; ok {
+			finalQuestion = strings.TrimSpace(cast.ToString(value))
+			updates["join_question"] = finalQuestion
+		}
+		if value, ok := params["join_answer"]; ok {
+			finalAnswer = strings.TrimSpace(cast.ToString(value))
+			updates["join_answer"] = finalAnswer
+		}
+
+		if err := validateRoomJoinQuestion(finalType, finalQuestion, finalAnswer); err != nil {
+			return nil, err
+		}
 	}
 
 	if len(updates) == 0 {
@@ -701,6 +913,11 @@ func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgI
 		return nil, errors.New("你已被禁言，暂时不能发言！")
 	}
 
+	// 全群禁言：群主与管理员不受影响（否则开了就没人能说话，等于关群）
+	if cast.ToInt(room["mute_all"]) == 1 && !RoomCanModerate(roomId, uid) {
+		return nil, errors.New("群聊已开启全群禁言，仅群主和管理员可以发言！")
+	}
+
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return nil, errors.New("消息内容不能为空！")
@@ -750,6 +967,12 @@ func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgI
 		if quote.IsRevoked == 1 {
 			return nil, errors.New("引用的消息已撤回！")
 		}
+	}
+
+	// 每分钟发言上限：按群配置，0 = 不限。
+	// 放在最后、落库之前：被内容校验 / 幂等命中 / 引用校验挡下的请求不占配额。
+	if err := checkRoomRateLimit(roomId, uid, cast.ToInt(room["rate_limit"])); err != nil {
+		return nil, err
 	}
 
 	row := ChatRoomMessages{

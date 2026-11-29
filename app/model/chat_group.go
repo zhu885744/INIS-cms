@@ -174,6 +174,36 @@ func RoomCanCreate(uid int) (bool, string) {
 	return false, fmt.Sprintf("经验达到 %d 才能创建群聊！", ChatRoomCreateMinExp)
 }
 
+// validateRoomJoinQuestion - 校验入群问题与答案
+//
+//	4（问答审核）：题目必填，答案可选（群主人工判断，答案只作对照）；
+//	5（答对才进）：题目与答案都必填，否则所有人都会被挡在门外。
+func validateRoomJoinQuestion(joinType int, question, answer string) error {
+
+	if len([]rune(question)) > 100 {
+		return errors.New("入群问题不能超过 100 个字！")
+	}
+	if len([]rune(answer)) > 100 {
+		return errors.New("问题答案不能超过 100 个字！")
+	}
+
+	switch joinType {
+	case ChatRoomJoinQuestionReview:
+		if strings.TrimSpace(question) == "" {
+			return errors.New("请设置入群问题（用户需要回答后才能申请）！")
+		}
+	case ChatRoomJoinQuestionMatch:
+		if strings.TrimSpace(question) == "" {
+			return errors.New("请设置入群问题（用户答对才能入群）！")
+		}
+		if strings.TrimSpace(answer) == "" {
+			return errors.New("请设置问题答案（答对才能入群，答案不会公开）！")
+		}
+	}
+
+	return nil
+}
+
 // ---------- 房间读写 ----------
 
 // RoomCreate - 创建群聊，创建者自动成为群主
@@ -199,19 +229,38 @@ func RoomCreate(ownerUid int, params map[string]any) (map[string]any, error) {
 	}
 
 	joinType := cast.ToInt(params["join_type"])
-	if joinType < ChatRoomJoinFree || joinType > ChatRoomJoinInvite {
+	if joinType < ChatRoomJoinFree || joinType > ChatRoomJoinQuestionMatch {
 		return nil, errors.New("入群方式不正确！")
 	}
 
+	joinQuestion := strings.TrimSpace(cast.ToString(params["join_question"]))
+	joinAnswer := strings.TrimSpace(cast.ToString(params["join_answer"]))
+	if err := validateRoomJoinQuestion(joinType, joinQuestion, joinAnswer); err != nil {
+		return nil, err
+	}
+
 	room := ChatRooms{
-		Name:        name,
-		Description: description,
-		Avatar:      avatar,
-		Status:      1,
-		OwnerUid:    ownerUid,
-		JoinType:    joinType,
-		MemberCount: 1,
-		MaxMembers:  ChatRoomMaxMembers,
+		Name:         name,
+		Description:  description,
+		Avatar:       avatar,
+		Status:       1,
+		OwnerUid:     ownerUid,
+		JoinType:     joinType,
+		JoinQuestion: joinQuestion,
+		JoinAnswer:   joinAnswer,
+		MemberCount:  1,
+		// 初始上限按群主当前等级解锁的档位来（至少 200）
+		MaxMembers: RoomMaxMembersForLevel(UserLevelValue(ownerUid)),
+	}
+
+	// 群号：建群即分配，分配失败不阻塞建群（启动时的 ensureAllRoomNo 会补）
+	for i := 0; i < 5; i++ {
+		roomNo := newRoomNo()
+		if roomNo == "" || roomNoExists(roomNo) {
+			continue
+		}
+		room.RoomNo = roomNo
+		break
 	}
 
 	if err := facade.DB.Drive().Create(&room).Error; err != nil {
@@ -241,6 +290,8 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 
 	result := make([]map[string]any, 0)
 	scope = strings.ToLower(strings.TrimSpace(scope))
+	// 关键词提前归一化：discover 分支要据此决定「是否排除已加入的群」
+	keyword = strings.TrimSpace(keyword)
 
 	db := facade.DB.Drive().Model(&ChatRooms{})
 
@@ -269,7 +320,9 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 	case "discover":
 		// 大厅是全员隐式成员，前端固定入口展示，不在「发现」里重复出现
 		db = db.Where("id <> ? AND status = 1 AND join_type <> ?", PublicRoomId, ChatRoomJoinInvite)
-		if len(joined) > 0 {
+		// 浏览发现页时排除已加入的；用关键词（群号 / 群名）搜索时保留，
+		// 结果里的 joined 标记会告诉前端「你已经在群里」，避免让人以为搜错了
+		if len(joined) > 0 && keyword == "" {
 			ids := make([]int, 0, len(joined))
 			for id := range joined {
 				ids = append(ids, id)
@@ -278,8 +331,9 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 		}
 	}
 
-	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		db = db.Where("name LIKE ?", "%"+keyword+"%")
+	if keyword != "" {
+		// 群号精确匹配 + 群名模糊：群号是给人抄的，多一位都不该命中
+		db = db.Where("(name LIKE ? OR room_no = ?)", "%"+keyword+"%", keyword)
 	}
 
 	var rooms []ChatRooms
@@ -401,6 +455,10 @@ func RoomDetail(roomId, uid int) (map[string]any, error) {
 	}
 
 	item := chatRoomItem(&room)
+	// 入群答案只给能管理该群的人：普通成员看到答案等于把门禁密码公开
+	if RoomCanManage(roomId, uid) {
+		item["join_answer"] = room.JoinAnswer
+	}
 	item["joined"] = joined
 	item["my_role"] = role
 	item["last_read_id"] = lastReadId
@@ -413,10 +471,13 @@ func RoomDetail(roomId, uid int) (map[string]any, error) {
 
 // RoomJoin - 入群
 //
+//	message：申请留言 / 验证消息（join_type 1 / 3）
+//	answer ：入群问题的回答（join_type 4 / 5）
+//
 // 返回值 joined/pending 二选一：
 //   - joined  = true  → 已经是 / 刚成为成员
 //   - pending = true  → 已提交申请，等群主或管理员审批
-func RoomJoin(roomId, uid int, message string) (map[string]any, error) {
+func RoomJoin(roomId, uid int, message, answer string) (map[string]any, error) {
 
 	if roomId <= 0 || uid <= 0 {
 		return nil, errors.New("参数不完整！")
@@ -438,12 +499,20 @@ func RoomJoin(roomId, uid int, message string) (map[string]any, error) {
 		return map[string]any{"joined": true, "pending": false, "room": chatRoomItem(&room)}, nil
 	}
 
-	if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers && room.JoinType == ChatRoomJoinFree {
-		return nil, errors.New("群聊人数已满！")
+	message = strings.TrimSpace(message)
+	answer = strings.TrimSpace(answer)
+
+	// 直接入群的方式（自由加入 / 答对问题）才需要立刻校验人数；
+	// 审批类在「通过申请」时校验，否则人满了会让申请永远停在待审。
+	if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers {
+		switch room.JoinType {
+		case ChatRoomJoinFree, ChatRoomJoinQuestionMatch:
+			return nil, errors.New("群聊人数已满！")
+		}
 	}
 
-	switch room.JoinType {
-	case ChatRoomJoinFree:
+	// 直接入群（自由 / 答对问题）
+	joinDirect := func() (map[string]any, error) {
 		member := ChatRoomMembers{
 			RoomId:   roomId,
 			Uid:      uid,
@@ -455,9 +524,10 @@ func RoomJoin(roomId, uid int, message string) (map[string]any, error) {
 		}
 		refreshMemberCount(roomId)
 		return map[string]any{"joined": true, "pending": false, "room": (&ChatRooms{}).Info(roomId)}, nil
+	}
 
-	case ChatRoomJoinApprove:
-		// 已有待审申请就不重复插入，避免群主看到一屏同一个人
+	// 提交待审申请（已有待审就不重复插入，避免群主看到一屏同一个人）
+	submitRequest := func(msg, ans string) (map[string]any, error) {
 		var exist ChatRoomJoinRequests
 		if err := facade.DB.Drive().
 			Where("room_id = ? AND uid = ? AND status = ?", roomId, uid, ChatRoomRequestPending).
@@ -469,7 +539,8 @@ func RoomJoin(roomId, uid int, message string) (map[string]any, error) {
 			RoomId:  roomId,
 			Uid:     uid,
 			Status:  ChatRoomRequestPending,
-			Message: truncateRunes(strings.TrimSpace(message), 120),
+			Message: truncateRunes(msg, 120),
+			Answer:  truncateRunes(ans, 200),
 		}
 		if err := facade.DB.Drive().Create(&request).Error; err != nil {
 			return nil, errors.New("申请提交失败，请稍后重试！")
@@ -477,7 +548,77 @@ func RoomJoin(roomId, uid int, message string) (map[string]any, error) {
 		return map[string]any{"joined": false, "pending": true, "room": chatRoomItem(&room)}, nil
 	}
 
+	switch room.JoinType {
+	case ChatRoomJoinFree:
+		return joinDirect()
+
+	case ChatRoomJoinApprove:
+		return submitRequest(message, "")
+
+	case ChatRoomJoinVerifyMessage:
+		if len([]rune(message)) < 2 {
+			return nil, errors.New("请填写验证消息（至少 2 个字）！")
+		}
+		return submitRequest(message, "")
+
+	case ChatRoomJoinQuestionReview:
+		// 群主没配题目时退化为普通审批，否则这个群谁也进不来
+		if strings.TrimSpace(room.JoinQuestion) == "" {
+			return submitRequest(message, "")
+		}
+		if answer == "" {
+			return nil, errors.New("请先回答问题！")
+		}
+		// 问题文本一起存进申请记录：群主之后改题，旧申请也还能看懂当时问的是什么
+		return submitRequest(room.JoinQuestion, answer)
+
+	case ChatRoomJoinQuestionMatch:
+		// 题目 / 答案缺失时同样退化为普通审批，避免把所有人挡在门外
+		if strings.TrimSpace(room.JoinQuestion) == "" || strings.TrimSpace(room.JoinAnswer) == "" {
+			return submitRequest(message, "")
+		}
+
+		// 先计数再比对：答错才会累计，连续错 5 次锁 10 分钟，防止把问题当密码穷举
+		if err := roomJoinAnswerGuard(roomId, uid); err != nil {
+			return nil, err
+		}
+		if !roomJoinAnswerMatch(answer, room.JoinAnswer) {
+			return nil, errors.New("回答不正确，请再试一次！")
+		}
+		return joinDirect()
+	}
+
 	return nil, errors.New("该群聊仅限邀请加入！")
+}
+
+// roomJoinAnswerMatch - 入群答案比对：忽略首尾空白与英文大小写
+func roomJoinAnswerMatch(input, expected string) bool {
+	return strings.EqualFold(strings.TrimSpace(input), strings.TrimSpace(expected))
+}
+
+// roomJoinAnswerGuard - 限制「答错重试」频率
+//
+// 「答对才能进」的群，问题通常很短，不限次数等于把答案当密码暴力枚举。
+// 同一用户在同一群 10 分钟内最多试 5 次；缓存不可用时放行（宁可让正常用户进来，
+// 也不因为缓存故障把所有人挡在门外）。
+func roomJoinAnswerGuard(roomId, uid int) error {
+
+	if facade.Cache == nil {
+		return nil
+	}
+
+	key := fmt.Sprintf("room_join_try:%d:%d", roomId, uid)
+	count, ok := facade.Cache.Incr(key)
+	if !ok {
+		return nil
+	}
+	facade.Cache.Expire(key, 10*time.Minute)
+
+	if count > 5 {
+		return errors.New("回答错误次数过多，请 10 分钟后再试！")
+	}
+
+	return nil
 }
 
 // RoomLeave - 退群（群主不能直接退，需先解散）
@@ -712,9 +853,11 @@ func RoomRequests(roomId int) []map[string]any {
 
 	for _, row := range rows {
 		result = append(result, map[string]any{
-			"id":          row.Id,
-			"uid":         row.Uid,
+			"id":  row.Id,
+			"uid": row.Uid,
+			// message：留言 / 验证消息；join_type=4 时这里是当时的问题快照
 			"message":     row.Message,
+			"answer":      row.Answer,
 			"status":      row.Status,
 			"create_time": row.CreateTime,
 		})
@@ -813,7 +956,8 @@ func RoomListAll(keyword string, page, size int) ([]map[string]any, int64) {
 
 	db := facade.DB.Drive().Model(&ChatRooms{})
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		db = db.Where("name LIKE ?", "%"+keyword+"%")
+		// 后台也支持按群号精确查：用户报障时给的往往是群号，不是群名
+		db = db.Where("(name LIKE ? OR room_no = ?)", "%"+keyword+"%", keyword)
 	}
 
 	var total int64
@@ -875,5 +1019,3 @@ func roomLastMessageById(id int) map[string]any {
 
 	return roomLastMessage(&row)
 }
-
-

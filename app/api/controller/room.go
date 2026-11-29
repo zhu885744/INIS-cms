@@ -62,15 +62,17 @@ func (this *Room) IGET(ctx *gin.Context) {
 	ctx.Header("Pragma", "no-cache")
 
 	allow := map[string]any{
-		"list":       this.list,
-		"info":       this.info,
-		"messages":   this.messages,
-		"members":    this.members,
-		"requests":   this.requests,
-		"invite":     this.invite,
-		"invites":    this.inviteList,
-		"mutes":      this.mutes,
-		"auto-clear": this.autoClear,
+		"list":        this.list,
+		"info":        this.info,
+		"messages":    this.messages,
+		"members":     this.members,
+		"requests":    this.requests,
+		"invite":      this.invite,
+		"invites":     this.inviteList,
+		"mutes":       this.mutes,
+		"auto-clear":  this.autoClear,
+		"limits":      this.limits,
+		"limit-rules": this.limitRules,
 	}
 	err := this.call(allow, method, ctx)
 	if err != nil {
@@ -82,23 +84,26 @@ func (this *Room) IPOST(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"create":        this.create,
-		"join":          this.join,
-		"leave":         this.leave,
-		"dissolve":      this.dissolve,
-		"announce":      this.announce,
-		"member-role":   this.memberRole,
-		"member-add":    this.memberAdd,
-		"member-remove": this.memberRemove,
-		"invite-create": this.inviteCreate,
-		"join-by-code":  this.joinByCode,
-		"request-handle": this.requestHandle,
-		"read":          this.read,
-		"send":          this.send,
-		"revoke":        this.revoke,
-		"delete":        this.remove,
-		"mute":          this.mute,
-		"unmute":        this.unmute,
+		"create":          this.create,
+		"join":            this.join,
+		"leave":           this.leave,
+		"dissolve":        this.dissolve,
+		"announce":        this.announce,
+		"member-role":     this.memberRole,
+		"member-add":      this.memberAdd,
+		"member-remove":   this.memberRemove,
+		"invite-create":   this.inviteCreate,
+		"join-by-code":    this.joinByCode,
+		"request-handle":  this.requestHandle,
+		"read":            this.read,
+		"send":            this.send,
+		"revoke":          this.revoke,
+		"delete":          this.remove,
+		"mute":            this.mute,
+		"unmute":          this.unmute,
+		"mute-all":        this.muteAll,
+		"upgrade-members": this.upgradeMembers,
+		"set-members":     this.setMembers,
 	}
 	err := this.call(allow, method, ctx)
 	if err != nil {
@@ -110,8 +115,10 @@ func (this *Room) IPUT(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"update":     this.update,
-		"auto-clear": this.saveAutoClear,
+		"update":      this.update,
+		"auto-clear":  this.saveAutoClear,
+		"rate-limit":  this.rateLimit,
+		"limit-rules": this.saveLimitRules,
 	}
 	err := this.call(allow, method, ctx)
 	if err != nil {
@@ -239,13 +246,13 @@ func roomCanCreateInfo(uid int) map[string]any {
 	ok, reason := model.RoomCanCreate(uid)
 
 	return map[string]any{
-		"allowed":      ok,
-		"reason":       reason,
-		"max_owned":    model.ChatRoomCreateMaxOwned,
-		"owned":        model.RoomCountByOwner(uid),
-		"min_days":     model.ChatRoomCreateMinDays,
-		"min_exp":      model.ChatRoomCreateMinExp,
-		"max_members":  model.ChatRoomMaxMembers,
+		"allowed":     ok,
+		"reason":      reason,
+		"max_owned":   model.ChatRoomCreateMaxOwned,
+		"owned":       model.RoomCountByOwner(uid),
+		"min_days":    model.ChatRoomCreateMinDays,
+		"min_exp":     model.ChatRoomCreateMinExp,
+		"max_members": model.ChatRoomMaxMembers,
 	}
 }
 
@@ -289,12 +296,12 @@ func (this *Room) info(ctx *gin.Context) {
 	}
 
 	this.json(ctx, gin.H{
-		"room":        room,
-		"is_admin":    model.RoomCanManage(roomId, uid),
+		"room":         room,
+		"is_admin":     model.RoomCanManage(roomId, uid),
 		"is_moderator": model.RoomCanModerate(roomId, uid),
-		"muted":       muted,
-		"muted_until": until,
-		"uid":         uid,
+		"muted":        muted,
+		"muted_until":  until,
+		"uid":          uid,
 	}, facade.Lang(ctx, "查询成功！"), 200)
 }
 
@@ -698,8 +705,10 @@ func (this *Room) join(ctx *gin.Context) {
 
 	roomId := this.roomIdOf(ctx)
 	message := strings.TrimSpace(cast.ToString(this.param(ctx, "message", "")))
+	// 入群问题的回答（join_type=4/5）；只有需要答题的群才用得到
+	answer := strings.TrimSpace(cast.ToString(this.param(ctx, "answer", "")))
 
-	result, err := model.RoomJoin(roomId, uid, message)
+	result, err := model.RoomJoin(roomId, uid, message, answer)
 	if err != nil {
 		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
 		return
@@ -1142,6 +1151,175 @@ func (this *Room) saveAutoClear(ctx *gin.Context) {
 	}
 
 	this.json(ctx, info, facade.Lang(ctx, "保存成功！"), 200)
+}
+
+// ---------- 全群禁言 / 发言频率 / 人数上限 ----------
+
+// limits - 群的人数上限信息（群主等级、当前与下一档、发言频率、全群禁言状态）
+func (this *Room) limits(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+
+	info := model.RoomLimitInfo(roomId)
+	info["is_admin"] = model.RoomCanModerate(roomId, uid)
+	info["is_owner"] = model.RoomCanManage(roomId, uid)
+
+	this.json(ctx, info, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// muteAll - 全群禁言开关（群主 / 管理员；大厅仅超级管理员）
+//
+// 与「关闭群聊」（status=0）不同：全群禁言只是不让普通成员发言，
+// 群里照常能看历史、管理员照常能发通知。
+func (this *Room) muteAll(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+	if !model.RoomCanModerate(roomId, uid) {
+		this.json(ctx, nil, facade.Lang(ctx, "无权限：仅群主或管理员可设置全群禁言！"), 403)
+		return
+	}
+
+	enabled := cast.ToBool(this.param(ctx, "enabled", false))
+
+	info, err := (&model.ChatRooms{}).SetMuteAll(roomId, enabled)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	// 广播给在线成员：输入框就地变成「全群禁言中」，不用刷新
+	pushRoomEvent(roomId, map[string]any{"type": "room_update", "data": info})
+
+	message := "已关闭全群禁言！"
+	if enabled {
+		message = "已开启全群禁言，仅群主和管理员可以发言！"
+	}
+	this.json(ctx, info, facade.Lang(ctx, message), 200)
+}
+
+// rateLimit - 保存每分钟发言上限（0 = 不限）
+func (this *Room) rateLimit(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+	if !model.RoomCanModerate(roomId, uid) {
+		this.json(ctx, nil, facade.Lang(ctx, "无权限：仅群主或管理员可设置发言频率！"), 403)
+		return
+	}
+
+	limit := cast.ToInt(this.param(ctx, "limit", 0))
+
+	info, err := (&model.ChatRooms{}).SetRateLimit(roomId, limit)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	this.json(ctx, info, facade.Lang(ctx, "发言频率已更新！"), 200)
+}
+
+// upgradeMembers - 群主按当前等级升级人数上限
+func (this *Room) upgradeMembers(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+
+	info, err := model.RoomUpgradeMembers(roomId, uid)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	pushRoomEvent(roomId, map[string]any{"type": "room_update", "data": info})
+	this.json(ctx, info, facade.Lang(ctx, "人数上限已升级！"), 200)
+}
+
+// setMembers - 后台手动设置单群人数上限（超级管理员，可越过等级档位）
+func (this *Room) setMembers(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+	if !model.IsRootAdmin(uid) {
+		this.json(ctx, nil, facade.Lang(ctx, "无权限：仅超级管理员可手动设置人数上限！"), 403)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+	members := cast.ToInt(this.param(ctx, "members", 0))
+
+	info, err := model.RoomSetMaxMembers(roomId, members)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	pushRoomEvent(roomId, map[string]any{"type": "room_update", "data": info})
+	this.json(ctx, info, facade.Lang(ctx, "人数上限已更新！"), 200)
+}
+
+// limitRules - 读取人数上限档位表（超级管理员）
+func (this *Room) limitRules(ctx *gin.Context) {
+
+	if !model.IsRootAdmin(this.user(ctx).Id) {
+		this.json(ctx, nil, facade.Lang(ctx, "无权限：仅超级管理员可查看人数门槛配置！"), 403)
+		return
+	}
+
+	this.json(ctx, gin.H{
+		"rules":    model.RoomMaxMembersRules(),
+		"base":     model.ChatRoomMaxMembers,
+		"hard_cap": model.RoomMaxMembersHardCap,
+		"options":  model.RoomRateLimitOptions(),
+		// 站点最高等级：前端据此提示「超过它的档位不会生效」
+		"max_level": model.RoomLevelMaxValue(),
+	}, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// saveLimitRules - 保存人数上限档位表（超级管理员）
+func (this *Room) saveLimitRules(ctx *gin.Context) {
+
+	if !model.IsRootAdmin(this.user(ctx).Id) {
+		this.json(ctx, nil, facade.Lang(ctx, "无权限：仅超级管理员可修改人数门槛配置！"), 403)
+		return
+	}
+
+	params := this.params(ctx)
+	rules, err := model.SaveRoomMaxMembersRules(cast.ToSlice(params["rules"]))
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	this.json(ctx, gin.H{
+		"rules":    rules,
+		"base":     model.ChatRoomMaxMembers,
+		"hard_cap": model.RoomMaxMembersHardCap,
+	}, facade.Lang(ctx, "保存成功！"), 200)
 }
 
 // attachUsers - 给消息批量补上发送者信息（昵称 / 头像），避免前端 N+1 查询

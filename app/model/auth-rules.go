@@ -922,6 +922,8 @@ func createAuthRules() (result []AuthRules) {
 				"path=invites&type=login&name=群聊邀请列表",
 				"path=mutes&type=login&name=群聊禁言名单",
 				"path=auto-clear&type=login&name=群聊自动清空配置",
+				"path=limits&type=login&name=群聊人数上限信息",
+				"path=limit-rules&type=login&name=群聊人数门槛配置",
 			},
 			"POST": {
 				"path=create&type=login&name=创建群聊",
@@ -941,10 +943,15 @@ func createAuthRules() (result []AuthRules) {
 				"path=delete&type=login&name=删除群聊消息",
 				"path=mute&type=login&name=群聊禁言",
 				"path=unmute&type=login&name=群聊解禁",
+				"path=mute-all&type=login&name=群聊全群禁言",
+				"path=upgrade-members&type=login&name=升级群聊人数上限",
+				"path=set-members&type=login&name=设置群聊人数上限",
 			},
 			"PUT": {
 				"path=update&type=login&name=群聊资料修改",
 				"path=auto-clear&type=login&name=保存群聊自动清空配置",
+				"path=rate-limit&type=login&name=群聊发言频率限制",
+				"path=limit-rules&type=login&name=保存群聊人数门槛配置",
 			},
 		},
 		// 拉黑（黑名单）：拉黑 / 解除 / 状态查询都要登录；

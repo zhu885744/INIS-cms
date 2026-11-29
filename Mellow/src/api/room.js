@@ -82,9 +82,19 @@ export const updateRoom = (roomId, data) =>
 export const announceRoom = (roomId, notice) =>
   call('room', 'announce', { method: 'POST', data: { ...rid(roomId), notice } })
 
-/** 入群：自由加入直接成功，需审批的群返回 pending=true */
-export const joinRoom = (roomId, message = '') =>
-  call('room', 'join', { method: 'POST', data: { ...rid(roomId), message } })
+/**
+ * 入群
+ *
+ * @param {string} [message] 申请留言 / 验证消息（join_type 1 / 3）
+ * @param {string} [answer]  入群问题的回答（join_type 4 / 5）
+ *
+ * 自由加入直接成功；需审批的返回 pending=true；join_type=5 答对直接入群。
+ */
+export const joinRoom = (roomId, message = '', answer = '') =>
+  call('room', 'join', {
+    method: 'POST',
+    data: { ...rid(roomId), message, answer }
+  })
 
 /** 退群（群主需先解散） */
 export const leaveRoom = (roomId) =>
@@ -154,6 +164,52 @@ export const handleRoomRequest = (roomId, requestId, approve) =>
 /** 上报已读水位（进群 / 拉到最新消息后调用，用于列表页未读数） */
 export const markRoomRead = (roomId, lastId) =>
   call('room', 'read', { method: 'POST', data: { ...rid(roomId), last_id: Number(lastId) || 0 } })
+
+/**
+ * 群人数上限信息
+ *
+ * 返回：room_no / max_members / member_count / mute_all / rate_limit /
+ *       level（群主等级）/ allowed（该等级可解锁上限）/ can_upgrade / next / rules
+ * 大厅与官方群 unlimited=true，没有「升级」概念。
+ */
+export const getRoomLimits = (roomId) =>
+  call('room', 'limits', { method: 'GET', params: rid(roomId) })
+
+/** 群主按当前等级升级人数上限（只能升不能降） */
+export const upgradeRoomMembers = (roomId) =>
+  call('room', 'upgrade-members', { method: 'POST', data: rid(roomId) })
+
+/**
+ * 全群禁言开关
+ * @param {boolean} enabled true = 仅群主与管理员可发言
+ */
+export const setRoomMuteAll = (roomId, enabled) =>
+  call('room', 'mute-all', { method: 'POST', data: { ...rid(roomId), enabled: !!enabled } })
+
+/**
+ * 每分钟发言上限（0 = 不限）
+ *
+ * 只是限制，不是封禁：超限返回 400，用户稍等即可继续发。
+ */
+export const saveRoomRateLimit = (roomId, limit) =>
+  call('room', 'rate-limit', {
+    method: 'PUT',
+    data: { ...rid(roomId), limit: Number(limit) || 0 }
+  })
+
+/** 后台：读取人数上限档位表（等级 → 人数，超管） */
+export const getRoomLimitRules = () => call('room', 'limit-rules', { method: 'GET' })
+
+/** 后台：保存人数上限档位表（超管） */
+export const saveRoomLimitRules = (rules) =>
+  call('room', 'limit-rules', { method: 'PUT', data: { rules } })
+
+/** 后台：手动设置某群人数上限（0 = 不限，超管，可越过等级档位） */
+export const setRoomMaxMembers = (roomId, members) =>
+  call('room', 'set-members', {
+    method: 'POST',
+    data: { ...rid(roomId), members: Number(members) || 0 }
+  })
 
 /**
  * 自动清空配置（仅超级管理员，仅公共大厅）

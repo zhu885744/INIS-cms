@@ -1,6 +1,6 @@
 <template>
   <div class="room-chat">
-    <!-- ==================== 顶部：房间资料 ==================== -->
+    <!-- ==================== 顶部：群资料 ==================== -->
     <header class="room-head">
       <!-- 窄屏（单栏）才需要返回；桌面端用左栏列表切换 -->
       <RouterLink to="/chat" class="room-icon-btn room-back" title="返回消息列表">
@@ -102,7 +102,7 @@
           <button
             type="button"
             class="room-msg-avatar"
-            :title="canModerate && !isMine(row.msg) ? '管理该用户' : ''"
+            :title="isMine(row.msg) ? '查看我的资料' : canModerate ? '查看资料 / 管理' : '查看资料'"
             @click="onAvatarClick(row.msg)"
           >
             <img :src="avatarOf(row.msg)" :alt="nameOf(row.msg)" loading="lazy" />
@@ -161,23 +161,35 @@
       <div v-else-if="!joined" class="room-join">
         <p>
           <i class="bi bi-lock" aria-hidden="true" />
-          {{ Number(room.join_type) === 1 ? '该群聊需要群主审批后加入' : Number(room.join_type) === 2 ? '该群聊仅限邀请加入' : '加入后即可查看消息并参与聊天' }}
+          {{ joinIntro }}
         </p>
+
+        <!-- 验证消息：1 可选，3 必填 -->
         <FormInput
-          v-if="Number(room.join_type) === 1"
+          v-if="Number(room.join_type) === 1 || Number(room.join_type) === 3"
           v-model="joinMessage"
           maxlength="120"
-          placeholder="申请留言（可选）" />
+          :placeholder="Number(room.join_type) === 3 ? '验证消息（必填，至少 2 个字）' : '申请留言（可选）'" />
+
+        <!-- 问答：4 人工审核，5 答对即入 -->
+        <template v-if="isQuestionJoin">
+          <p class="room-join-question">
+            <i class="bi bi-question-circle" aria-hidden="true" />
+            {{ room.join_question || '群主还没有设置入群问题' }}
+          </p>
+          <FormInput v-model="joinAnswer" maxlength="100" placeholder="在此填写你的回答" />
+        </template>
+
         <button
           type="button"
           class="room-btn room-btn-primary"
           :disabled="joinPending || Number(room.join_type) === 2"
           @click="join"
-        >{{ joinPending ? '等待群主审批…' : Number(room.join_type) === 2 ? '仅限邀请' : '申请加入' }}</button>
+        >{{ joinButtonText }}</button>
       </div>
 
-      <p v-else-if="muted" class="room-blocked">
-        <i class="bi bi-mic-mute" aria-hidden="true" />{{ muteTip }}
+      <p v-else-if="muted || muteAllLocked" class="room-blocked">
+        <i class="bi bi-mic-mute" aria-hidden="true" />{{ blockedTip }}
       </p>
 
       <template v-else>
@@ -331,7 +343,7 @@
             type="button"
             :class="['room-admin-tab', { 'is-active': adminTab === 'profile' }]"
             @click="adminTab = 'profile'"
-          >房间资料</button>
+          >群资料</button>
           <button
             v-if="canManage"
             type="button"
@@ -356,6 +368,12 @@
             @click="switchMutes"
           >禁言名单{{ mutes.length ? ` (${mutes.length})` : '' }}</button>
           <button
+            v-if="canModerate"
+            type="button"
+            :class="['room-admin-tab', { 'is-active': adminTab === 'manage' }]"
+            @click="switchManage"
+          >群管理</button>
+          <button
             v-if="isPublicRoom"
             type="button"
             :class="['room-admin-tab', { 'is-active': adminTab === 'clear' }]"
@@ -363,20 +381,29 @@
           >自动清空</button>
         </div>
 
-        <!-- 解散是不可逆操作：单独放在 tab 下方，避免和「保存」挨着误点 -->
-        <div v-if="canManage && !isPublicRoom" class="room-admin-danger">
-          <button
-            type="button"
-            class="room-btn room-btn-danger"
-            :disabled="dissolving"
-            @click="dissolve"
-          >
-            <i class="bi bi-trash3" aria-hidden="true" />{{ dissolving ? '解散中…' : '解散群聊' }}
-          </button>
-          <span>解散后成员与申请都会被清空，消息不再对成员可见</span>
-        </div>
-
         <div v-if="adminTab === 'profile'" class="room-admin-body">
+          <!-- 头像置顶：点一下头像就能换，不再放地址输入框与单独的「上传头像」按钮 -->
+          <div class="room-avatar-top">
+            <button
+              type="button"
+              class="room-avatar-picker"
+              :disabled="avatarUploading"
+              title="点击更换群头像"
+              aria-label="点击更换群头像"
+              @click="pickAvatar"
+            >
+              <img v-if="form.avatar" :src="fullUrl(form.avatar)" alt="群头像" />
+              <i v-else class="bi bi-camera" aria-hidden="true" />
+              <span v-if="avatarUploading" class="room-avatar-uploading">
+                <span class="spinner" aria-hidden="true" />
+              </span>
+              <span v-else class="room-avatar-hint">
+                <i class="bi bi-camera" aria-hidden="true" /> 更换
+              </span>
+            </button>
+            <p class="room-avatar-tip">点击头像上传新图片，支持 JPG / PNG，建议正方形</p>
+          </div>
+
           <label class="room-field">
             <span>名称</span>
             <FormInput v-model="form.name" maxlength="30" placeholder="最多 30 个字" />
@@ -387,30 +414,51 @@
             <FormTextarea v-model="form.description" rows="3" maxlength="200" placeholder="最多 200 个字" />
           </label>
 
-          <label class="room-field">
-            <span>头像</span>
-            <div class="room-avatar-row">
-              <span class="room-avatar room-avatar-sm">
-                <img v-if="form.avatar" :src="fullUrl(form.avatar)" alt="" />
-                <i v-else class="bi bi-image" aria-hidden="true" />
-              </span>
-              <FormInput v-model="form.avatar" placeholder="图片地址，或直接上传" />
-            </div>
-          </label>
-
           <label v-if="!isPublicRoom" class="room-field">
             <span>入群方式</span>
             <FormSelect
-              v-model="form.join_type"
-              :options="joinTypeOptions"
-              placeholder="请选择入群方式" />
+              :model-value="joinKind"
+              :options="joinKindOptions"
+              placeholder="请选择入群方式"
+              @change="onJoinKindChange" />
           </label>
 
+          <!-- 选中「需要审批」后才展开具体的验证方式，不在下拉里一次列全 -->
+          <div v-if="!isPublicRoom && joinKind === 1" class="room-field">
+            <span>审批方式</span>
+            <div class="room-verify-options">
+              <button
+                v-for="option in joinVerifyOptions"
+                :key="option.value"
+                type="button"
+                class="room-verify-option"
+                :class="{ 'is-active': Number(form.join_type) === option.value }"
+                @click="form.join_type = option.value">
+                <strong>{{ option.label }}</strong>
+                <em>{{ option.hint }}</em>
+              </button>
+            </div>
+          </div>
+
+          <!-- 问答类入群方式：题目所有人可见，答案只用于校验 / 审批对照 -->
+          <template v-if="!isPublicRoom && needsJoinQuestion">
+            <label class="room-field">
+              <span>入群问题</span>
+              <FormInput v-model="form.join_question" maxlength="100" placeholder="例如：本站的口号是什么？" />
+            </label>
+
+            <label class="room-field">
+              <span>
+                问题答案
+                <em class="room-field-note">
+                  {{ Number(form.join_type) === 5 ? '答对才能进群，答案不会公开' : '审批时供群主对照，答案不会公开' }}
+                </em>
+              </span>
+              <FormInput v-model="form.join_answer" maxlength="100" placeholder="填写正确答案" />
+            </label>
+          </template>
+
           <div class="room-admin-actions">
-            <button type="button" class="room-btn" :disabled="avatarUploading" @click="pickAvatar">
-              <i :class="avatarUploading ? 'bi bi-arrow-repeat is-spin' : 'bi bi-upload'" aria-hidden="true" />
-              上传头像
-            </button>
             <button type="button" class="room-btn room-btn-primary" :disabled="saving" @click="saveRoom">
               {{ saving ? '保存中…' : '保存修改' }}
             </button>
@@ -477,13 +525,93 @@
             <img class="room-mute-avatar" :src="avatarOfUser({ avatar: item.avatar })" alt="" loading="lazy" />
             <span class="room-mute-name">
               {{ item.name }}
-              <em>{{ item.message || '未填写留言' }}</em>
+              <em v-if="item.message">{{ item.message }}</em>
+              <em v-if="item.answer" class="room-request-answer">回答：{{ item.answer }}</em>
+              <em v-if="!item.message && !item.answer">未填写留言</em>
             </span>
             <button type="button" class="room-btn room-btn-sm room-btn-primary" @click="handleRequest(item, true)">通过</button>
             <button type="button" class="room-btn room-btn-sm" @click="handleRequest(item, false)">拒绝</button>
           </div>
 
           <p v-if="!requests.length" class="room-tip">没有待处理的入群申请</p>
+        </div>
+
+        <div v-else-if="adminTab === 'manage'" class="room-admin-body">
+          <label class="room-field">
+            <span>群号</span>
+            <div class="room-copy-row">
+              <strong class="room-no">{{ limits.room_no || '—' }}</strong>
+              <button type="button" class="room-btn room-btn-sm" :disabled="!limits.room_no" @click="copyRoomNo">
+                <i class="bi bi-clipboard" aria-hidden="true" />复制
+              </button>
+            </div>
+          </label>
+          <p class="room-tip">群号可贴在站外，别人在「发现群聊」里搜它能直接找到这个群。</p>
+
+          <div class="room-field">
+            <span>全群禁言</span>
+            <button
+              type="button"
+              class="room-switch"
+              :class="{ 'is-on': Number(limits.mute_all) === 1 }"
+              :disabled="limitsSaving"
+              @click="toggleMuteAll"
+            >
+              <span class="room-switch-dot" aria-hidden="true" />
+              {{ Number(limits.mute_all) === 1 ? '已开启：仅群主与管理员可发言' : '已关闭：所有人可发言' }}
+            </button>
+          </div>
+
+          <label class="room-field">
+            <span>每分钟发言上限</span>
+            <FormSelect
+              v-model="limits.rate_limit"
+              :options="rateLimitOptions"
+              placeholder="请选择发言频率"
+              @change="saveRateLimit" />
+          </label>
+          <p class="room-tip">超限的发言会被拒绝并提示「发言太频繁」，等下一分钟即可继续。</p>
+
+          <template v-if="!isPublicRoom">
+            <p class="room-tip">
+              <template v-if="limits.unlimited">
+                当前人数不限（由管理员设置），已加入 {{ limits.member_count }} 人。
+              </template>
+              <template v-else>
+                当前人数上限 <b>{{ limits.max_members }}</b> 人，已加入 {{ limits.member_count }} 人。<br />
+                群主当前 {{ limits.level }} 级，可解锁 {{ limits.allowed }} 人的群。
+                <template v-if="limits.next">
+                  <br />升到 {{ limits.next.level }} 级可解锁 {{ limits.next.members }} 人。
+                </template>
+              </template>
+            </p>
+
+            <div v-if="!limits.unlimited" class="room-admin-actions">
+              <button
+                v-if="canManage"
+                type="button"
+                class="room-btn room-btn-primary"
+                :disabled="!limits.can_upgrade || upgrading"
+                @click="upgradeMembers"
+              >
+                {{ upgrading ? '升级中…' : limits.can_upgrade ? `升级到 ${limits.allowed} 人` : '暂无可升级档位' }}
+              </button>
+            </div>
+            <p v-if="canManage && !limits.unlimited" class="room-tip">人数上限只能升不能降，需要降额请让管理员在后台处理。</p>
+          </template>
+
+          <!-- 解散是不可逆操作：放在群管理最底部，与上面的常规操作隔开 -->
+          <div v-if="canManage && !isPublicRoom" class="room-admin-danger is-bottom">
+            <button
+              type="button"
+              class="room-btn room-btn-danger"
+              :disabled="dissolving"
+              @click="dissolve"
+            >
+              <i class="bi bi-trash3" aria-hidden="true" />{{ dissolving ? '解散中…' : '解散群聊' }}
+            </button>
+            <span>解散后成员与申请都会被清空，消息不再对成员可见</span>
+          </div>
         </div>
 
         <div v-else-if="adminTab === 'mutes'" class="room-admin-body">
@@ -529,7 +657,15 @@
       </aside>
     </div>
 
-    <!-- ==================== 管理员点用户头像：禁言操作 ==================== -->
+    <!-- ==================== 用户资料卡（点头像打开） ==================== -->
+    <UserCardDialog
+      v-model:visible="userCard.visible"
+      :uid="userCard.uid"
+      :manage="userCard.manage"
+      @manage="openManageFromCard"
+    />
+
+    <!-- ==================== 管理员在资料卡里点「管理」：禁言 / 移出 ==================== -->
     <div v-if="userPanel" class="room-modal">
       <div class="room-modal-mask" @click="userPanel = null" />
       <div class="room-modal-card">
@@ -672,7 +808,8 @@
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import UserCardDialog from '@/components/user/UserCardDialog.vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InviteDialog from './InviteDialog.vue'
 import {
@@ -681,6 +818,10 @@ import {
   deleteRoomMessage,
   dissolveRoom,
   getRoomAutoClear,
+  getRoomLimits,
+  saveRoomRateLimit,
+  setRoomMuteAll,
+  upgradeRoomMembers,
   getRoomInfo,
   handleRoomRequest,
   joinRoom,
@@ -755,6 +896,7 @@ const noticeOpen = ref(false)
 const noticeDraft = ref('')
 const dissolving = ref(false)
 const joinMessage = ref('')
+const joinAnswer = ref('')
 const joinPending = ref(false)
 // 邀请入群：按用户 id 拉人，或生成链接 / 二维码
 const inviteUid = ref('')
@@ -782,7 +924,7 @@ const mutes = ref([])
 const saving = ref(false)
 const avatarUploading = ref(false)
 const avatarInput = ref(null)
-const form = ref({ name: '', description: '', avatar: '', join_type: 0 })
+const form = ref({ name: '', description: '', avatar: '', join_type: 0, join_question: '', join_answer: '' })
 
 /**
  * 资料表单回显：加载房间信息 / 打开管理面板都走这里
@@ -795,9 +937,38 @@ function fillForm() {
     name: room.value.name || '',
     description: room.value.description || '',
     avatar: room.value.avatar || '',
-    join_type: Number(room.value.join_type) || 0
+    join_type: Number(room.value.join_type) || 0,
+    // 答案只对能管理该群的人返回（后端 RoomDetail 里单独放的 join_answer）
+    join_question: room.value.join_question || '',
+    join_answer: room.value.join_answer || ''
   }
 }
+
+// 群管理：群号 / 全群禁言 / 发言频率 / 人数上限（按群主等级解锁）
+const limits = reactive({
+  room_no: '',
+  max_members: 0,
+  member_count: 0,
+  mute_all: 0,
+  rate_limit: 0,
+  level: 0,
+  allowed: 0,
+  // 后端认定「不限人数」时为 true（大厅，或超管把上限设成 0）：此时不显示升级入口
+  unlimited: false,
+  can_upgrade: false,
+  next: null
+})
+const limitsSaving = ref(false)
+const upgrading = ref(false)
+
+// 与后端 model.RoomRateLimitOptions() 对齐（0 = 不限）
+const rateLimitOptions = [
+  { value: 0, label: '不限制' },
+  { value: 5, label: '每分钟 5 条' },
+  { value: 10, label: '每分钟 10 条' },
+  { value: 20, label: '每分钟 20 条' },
+  { value: 50, label: '每分钟 50 条' }
+]
 
 // 自动清空：默认 3 天（72 小时），其余选项与后端 model.RoomAutoClearOptions 对齐
 const clearOptions = [
@@ -814,6 +985,9 @@ const clearInfo = ref({ days: 3, last_time: 0, last_count: 0, next_time: 0 })
 
 // 管理员点某条消息头像后弹出的用户操作
 const userPanel = ref(null)
+
+// 点头像先看资料卡；管理员在卡里点「管理」再进上面的禁言浮层
+const userCard = reactive({ visible: false, uid: 0, manage: false })
 
 // 在线成员面板
 const memberOpen = ref(false)
@@ -848,12 +1022,77 @@ const memberRows = computed(() =>
       }))
 )
 
-// 入群方式（与后端 model.ChatRoomJoin* 常量对齐）
-const joinTypeOptions = [
+// 入群方式：主下拉只留三种，审批类的细分放在「需要审批」下面展开
+const joinKindOptions = [
   { value: 0, label: '自由加入' },
   { value: 1, label: '需要审批' },
   { value: 2, label: '仅限邀请' }
 ]
+
+// 「需要审批」下的三种验证方式（对应后端 join_type 3 / 4 / 5）
+const joinVerifyOptions = [
+  { value: 3, label: '验证消息', hint: '申请时必须写一段话，群主 / 管理员看完再批' },
+  { value: 4, label: '回答问题（人工审核）', hint: '申请时回答群主设置的问题，由群主 / 管理员判断' },
+  { value: 5, label: '回答问题（答对即入）', hint: '回答正确直接进群，不需要人工审批' }
+]
+
+// 表单里存的是 0~5 的具体值，主下拉只认 0 / 1 / 2
+const joinKind = computed(() => {
+  const type = Number(form.value.join_type)
+  return [3, 4, 5].includes(type) ? 1 : type
+})
+
+// 只有问答类才需要填写题目与答案
+const needsJoinQuestion = computed(() => [4, 5].includes(Number(form.value.join_type)))
+
+function onJoinKindChange(value) {
+  const type = Number(value)
+  if (type !== 1) {
+    form.value.join_type = type
+    return
+  }
+  // 切到「需要审批」：保留已选的验证方式，没有就用「验证消息」
+  if (![3, 4, 5].includes(Number(form.value.join_type))) {
+    form.value.join_type = 3
+  }
+}
+
+// 入群方式 4 / 5 需要展示问题与答题框
+const isQuestionJoin = computed(() => [4, 5].includes(Number(room.value.join_type)))
+
+const joinIntro = computed(() => {
+  switch (Number(room.value.join_type)) {
+    case 1:
+      return '该群聊需要群主审批后加入'
+    case 2:
+      return '该群聊仅限邀请加入'
+    case 3:
+      return '该群聊需要填写验证消息，群主或管理员审批后加入'
+    case 4:
+      return '该群聊需要回答问题，群主或管理员审核后加入'
+    case 5:
+      return '答对入群问题即可直接加入该群聊'
+    default:
+      return '加入后即可查看消息并参与聊天'
+  }
+})
+
+const joinButtonText = computed(() => {
+  if (joinPending.value) return '等待群主审批…'
+
+  switch (Number(room.value.join_type)) {
+    case 2:
+      return '仅限邀请'
+    case 3:
+      return '提交验证申请'
+    case 4:
+      return '提交申请'
+    case 5:
+      return '回答问题并加入'
+    default:
+      return '申请加入'
+  }
+})
 
 /** @ 候选：排除自己，按已输入的关键字过滤，最多 8 个 */
 const mentionCandidates = computed(() => {
@@ -876,6 +1115,16 @@ const muteTip = computed(() => {
   if (!muted.value) return ''
   if (mutedUntil.value > 0) return `你已被禁言，${formatTime(mutedUntil.value)} 解除`
   return '你已被禁言，暂时不能发言'
+})
+
+// 全群禁言：群主与管理员（isModerator）不受限，其余人输入框换成提示
+const muteAllLocked = computed(() => Number(room.value.mute_all) === 1 && !canModerate.value)
+const blockedTip = computed(() => {
+  // 两个条件要分开判：muteTip 只描述「个人被禁言」，全群禁言时它是空串，
+  // 合并成 `muted || muteAllLocked` 会让全群禁言也拿到空文案，界面只剩一个图标。
+  if (muted.value) return muteTip.value
+  if (muteAllLocked.value) return '群聊已开启全群禁言，仅群主和管理员可以发言'
+  return ''
 })
 
 // 没有头像时的占位图：内联 SVG，省一次 404
@@ -1199,7 +1448,9 @@ async function loadRequests() {
       uid: Number(item.uid),
       name: item.user?.nickname || `用户 #${item.uid}`,
       avatar: item.user?.avatar || '',
+      // join_type=4 时 message 是「问题快照」，answer 是用户填的回答
       message: item.message || '',
+      answer: item.answer || '',
       createTime: Number(item.create_time) || 0
     }))
   } catch {
@@ -1217,12 +1468,12 @@ function requireLogin(message = '请先登录') {
   return true
 }
 
-/** 加入群聊：自由加入直接进；需审批的提示等待 */
+/** 加入群聊：自由加入直接进；需审批的提示等待；答对问题直接进 */
 async function join() {
   if (requireLogin('请先登录后再加入群聊')) return
 
   try {
-    const res = await joinRoom(roomId.value, joinMessage.value.trim())
+    const res = await joinRoom(roomId.value, joinMessage.value.trim(), joinAnswer.value.trim())
     if (res?.code !== 200) return
 
     if (res.data?.joined) {
@@ -1450,7 +1701,7 @@ async function syncMessages() {
 
 /** 输入时：上报「正在输入」，并判断是否要弹出 @ 候选 */
 function onInput() {
-  if (muted.value) return
+  if (muted.value || muteAllLocked.value) return
 
   chatStore.sendRoomTyping(roomId.value)
 
@@ -1464,7 +1715,7 @@ function onInput() {
 
 /** 工具栏的 @ 按钮：不输入也能选人 */
 function openMention() {
-  if (muted.value) return
+  if (muted.value || muteAllLocked.value) return
   mentionKeyword.value = ''
   mentionOpen.value = true
   nextTick(() => inputRef.value?.focus())
@@ -1555,7 +1806,7 @@ async function postMessage(content, msgType = 'text', quoteId = 0) {
 
 async function send() {
   const content = draft.value.trim()
-  if (!content || sending.value || muted.value) return
+  if (!content || sending.value || muted.value || muteAllLocked.value) return
 
   sending.value = true
   try {
@@ -1621,14 +1872,14 @@ function insertEmoji(text) {
 }
 
 function pickImage() {
-  if (uploading.value || muted.value) return
+  if (uploading.value || muted.value || muteAllLocked.value) return
   fileRef.value?.click()
 }
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 async function uploadAndSendImages(files) {
-  if (muted.value) return
+  if (muted.value || muteAllLocked.value) return
 
   const list = Array.from(files || []).filter((file) => file && String(file.type).startsWith('image/'))
   if (!list.length) {
@@ -1705,6 +1956,104 @@ async function loadMutes() {
   }
 }
 
+function switchManage() {
+  adminTab.value = 'manage'
+  loadLimits()
+}
+
+async function loadLimits() {
+  try {
+    const res = await getRoomLimits(roomId.value)
+    if (res?.code !== 200) return
+
+    const data = res.data || {}
+    limits.room_no = data.room_no || ''
+    limits.max_members = Number(data.max_members) || 0
+    limits.member_count = Number(data.member_count) || 0
+    limits.mute_all = Number(data.mute_all) || 0
+    limits.rate_limit = Number(data.rate_limit) || 0
+    limits.level = Number(data.level) || 0
+    limits.allowed = Number(data.allowed) || 0
+    limits.unlimited = !!data.unlimited
+    limits.can_upgrade = !!data.can_upgrade && !limits.unlimited
+    limits.next = data.next || null
+  } catch {
+    /* 权限不足等错误已由 request.js 提示 */
+  }
+}
+
+/** 全群禁言开关：只影响普通成员发言，管理员与群主不受限 */
+async function toggleMuteAll() {
+  if (limitsSaving.value) return
+
+  limitsSaving.value = true
+  try {
+    const next = Number(limits.mute_all) === 1 ? false : true
+    const res = await setRoomMuteAll(roomId.value, next)
+    if (res?.code !== 200) return
+
+    limits.mute_all = Number(res.data?.mute_all) || (next ? 1 : 0)
+    room.value = { ...room.value, mute_all: limits.mute_all }
+    toast.success(next ? '已开启全群禁言' : '已关闭全群禁言')
+  } catch {
+    /* 错误已由 request.js 提示 */
+  } finally {
+    limitsSaving.value = false
+  }
+}
+
+/** 发言频率（0 = 不限） */
+async function saveRateLimit(value) {
+  const limit = Number(value ?? limits.rate_limit)
+  try {
+    const res = await saveRoomRateLimit(roomId.value, limit)
+    if (res?.code !== 200) return
+
+    limits.rate_limit = Number(res.data?.rate_limit) || limit
+    toast.success(limit > 0 ? `已限制为每分钟 ${limit} 条` : '已取消发言频率限制')
+  } catch {
+    /* 错误已由 request.js 提示 */
+  }
+}
+
+/** 群主按等级升级人数上限 */
+async function upgradeMembers() {
+  if (upgrading.value) return
+
+  upgrading.value = true
+  try {
+    const res = await upgradeRoomMembers(roomId.value)
+    if (res?.code !== 200) return
+
+    limits.max_members = Number(res.data?.max_members) || limits.max_members
+    limits.can_upgrade = !!res.data?.can_upgrade
+    room.value = { ...room.value, max_members: limits.max_members }
+    toast.success(`人数上限已升级到 ${limits.max_members} 人`)
+  } catch {
+    /* 错误已由 request.js 提示 */
+  } finally {
+    upgrading.value = false
+  }
+}
+
+/** 复制群号：非安全上下文（http 局域网）下 clipboard 不可用，退回 select */
+async function copyRoomNo() {
+  const value = limits.room_no
+  if (!value) return
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      toast.success('群号已复制')
+      return
+    }
+  } catch {
+    /* 继续走兜底 */
+  }
+
+  toast.info(`群号：${value}（请手动复制）`)
+}
+
 function switchClear() {
   adminTab.value = 'clear'
   loadAutoClear()
@@ -1749,15 +2098,35 @@ async function saveRoom() {
     return
   }
 
+  const joinType = Number(form.value.join_type ?? room.value.join_type ?? 0)
+  if (joinType === 4 || joinType === 5) {
+    if (!String(form.value.join_question || '').trim()) {
+      toast.warning('请先设置入群问题')
+      return
+    }
+    if (joinType === 5 && !String(form.value.join_answer || '').trim()) {
+      toast.warning('「答对问题直接加入」需要设置正确答案')
+      return
+    }
+  }
+
   saving.value = true
   try {
-    const res = await updateRoom(roomId.value, {
+    const payload = {
       name,
       description: form.value.description.trim(),
       avatar: form.value.avatar.trim(),
       // 大厅的入群方式固定为自由加入，后端会忽略这个字段
-      join_type: Number(form.value.join_type ?? room.value.join_type ?? 0)
-    })
+      join_type: joinType
+    }
+
+    // 只有问答类才传题目 / 答案：其它类型不传，避免把已有配置清空
+    if (joinType === 4 || joinType === 5) {
+      payload.join_question = String(form.value.join_question || '').trim()
+      payload.join_answer = String(form.value.join_answer || '').trim()
+    }
+
+    const res = await updateRoom(roomId.value, payload)
     if (res?.code !== 200) return
 
     room.value = { ...room.value, ...(res.data || {}) }
@@ -1797,6 +2166,7 @@ async function onAvatarPicked(event) {
       return
     }
     form.value.avatar = url
+    toast.success('头像已上传，点「保存修改」后生效')
   } catch {
     toast.error('上传失败，请稍后重试')
   } finally {
@@ -1804,13 +2174,25 @@ async function onAvatarPicked(event) {
   }
 }
 
-/** 群管理点消息头像：打开禁言 / 移出操作浮层 */
+/** 点消息头像：打开用户资料卡（自己的头像也能点，只是没有「发私信」） */
 function onAvatarClick(msg) {
-  if (!canModerate.value || isMine(msg) || msg.is_revoked === 1) return
+  if (!msg || msg.is_revoked === 1 || msg.msg_type === 'pat') return
+
+  userCard.uid = Number(msg.uid) || 0
+  // 群主 / 管理员点别人的头像，资料卡底部多一个「管理」入口
+  userCard.manage = canModerate.value && !isMine(msg)
+  userCard.visible = true
+}
+
+/** 资料卡里的「管理」：关掉卡片，打开原来的禁言 / 移出浮层 */
+function openManageFromCard(uid) {
+  const target = messages.value.find((item) => Number(item.uid) === Number(uid) && item.user)
+
+  userCard.visible = false
   userPanel.value = {
-    uid: Number(msg.uid),
-    nickname: nameOf(msg),
-    avatar: msg.user?.avatar || ''
+    uid: Number(uid),
+    nickname: target?.user?.nickname || `用户 #${uid}`,
+    avatar: target?.user?.avatar || ''
   }
 }
 
@@ -1933,6 +2315,17 @@ function onRoomEvent(payload = {}) {
 
   if (type === 'room_update') {
     room.value = { ...room.value, ...data }
+    // 群管理面板开着时同步最新状态：别人开了全群禁言 / 改了上限也能立刻看到
+    if (adminTab.value === 'manage' && data) {
+      if (data.mute_all !== undefined) limits.mute_all = Number(data.mute_all) || 0
+      if (data.rate_limit !== undefined) limits.rate_limit = Number(data.rate_limit) || 0
+      if (data.max_members !== undefined) {
+        limits.max_members = Number(data.max_members) || 0
+        // 后台把上限改成 0（不限）后，已经打开的群设置面板也要立刻收起升级入口
+        limits.unlimited = limits.max_members <= 0
+        if (limits.unlimited) limits.can_upgrade = false
+      }
+    }
     return
   }
 
@@ -2366,6 +2759,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
 .room-msg-revoke {
   padding: 0;
   font-family: inherit;
@@ -2828,6 +3222,64 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
 }
+/* 入群问题：单独一块浅底，和输入框区分开 */
+.room-join-question {
+  padding: 8px 10px;
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.room-field-note {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-light);
+}
+/* 审批方式：三张可选卡片，选中的用主色描边 */
+.room-verify-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.room-verify-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  font-family: inherit;
+  text-align: left;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.room-verify-option:hover {
+  border-color: var(--border);
+}
+.room-verify-option.is-active {
+  border-color: var(--primary);
+  background: var(--accent-wash);
+}
+.room-verify-option strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.room-verify-option.is-active strong {
+  color: var(--primary);
+}
+.room-verify-option em {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-light);
+}
+.room-request-answer {
+  color: var(--text-soft);
+}
 .room-join input {
   flex: 1;
   min-width: 160px;
@@ -2983,6 +3435,13 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-soft);
 }
+/* 群管理 tab 底部的解散区：用上分割线隔开，别和常规设置混在一起 */
+.room-admin-danger.is-bottom {
+  margin-top: 22px;
+  padding: 14px 0 0;
+  border-top: 1px dashed var(--border-soft);
+  border-bottom: none;
+}
 .room-admin-danger span {
   font-size: 11px;
   line-height: 1.5;
@@ -3039,29 +3498,32 @@ onBeforeUnmount(() => {
   background: var(--accent-ring);
 }
 
-/* ==================== 管理抽屉 ==================== */
+/* ==================== 群聊管理（弹窗） ==================== */
 .room-admin {
   position: fixed;
   inset: 0;
   z-index: 3400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
 }
 .room-admin-mask {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.45);
 }
 .room-admin-panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 360px;
-  max-width: 92vw;
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: min(660px, 100%);
+  max-height: min(88vh, 860px);
+  overflow: hidden;
   background: var(--bg-card);
-  border-left: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
 }
 .room-admin-head {
   display: flex;
@@ -3074,7 +3536,8 @@ onBeforeUnmount(() => {
 }
 .room-admin-tabs {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 4px 4px;
   padding: 10px 16px 0;
   border-bottom: 1px solid var(--border-soft);
 }
@@ -3082,6 +3545,7 @@ onBeforeUnmount(() => {
   padding: 7px 10px;
   font-family: inherit;
   font-size: 12.5px;
+  white-space: nowrap;
   color: var(--text-light);
   background: transparent;
   border: 0;
@@ -3127,19 +3591,141 @@ onBeforeUnmount(() => {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
-.room-avatar-row {
+/* ---------- 头像置顶（点击头像上传） ---------- */
+.room-avatar-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.room-avatar-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 24px;
+  color: var(--text-light);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.room-avatar-picker:hover:not(:disabled),
+.room-avatar-picker:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: none;
+}
+.room-avatar-picker:disabled {
+  cursor: progress;
+}
+.room-avatar-picker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.room-avatar-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 0.2s;
 }
-.room-avatar-row input {
-  flex: 1;
-  min-width: 0;
+.room-avatar-picker:hover .room-avatar-hint,
+.room-avatar-picker:focus-visible .room-avatar-hint {
+  opacity: 1;
+}
+.room-avatar-uploading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.room-avatar-tip {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-light);
+}
+
+/* 触屏没有 hover：把「更换」常驻显示，否则用户不知道头像能点 */
+@media (max-width: 720px) {
+  .room-avatar-hint {
+    opacity: 1;
+  }
 }
 .room-admin-actions {
   display: flex;
   gap: 8px;
   margin-top: 4px;
+}
+/* ---------- 群管理（群号 / 全群禁言 / 人数上限） ---------- */
+.room-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.room-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 16px;
+  letter-spacing: 1.5px;
+  color: var(--text);
+}
+.room-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-soft);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.room-switch.is-on {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.room-switch:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.room-switch-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--text-light);
+}
+.room-switch.is-on .room-switch-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+/* 管理面板里的说明文字：左对齐、紧凑，盖掉聊天区那套居中的 .room-tip */
+.room-admin-body .room-tip {
+  padding: 6px 0;
+  text-align: left;
+  line-height: 1.7;
 }
 .room-mute-row {
   display: flex;
@@ -3264,9 +3850,17 @@ onBeforeUnmount(() => {
   .room-btn {
     padding: 5px 9px;
   }
+  /* 窄屏：管理弹窗直接铺满，避免在手机上被挤成一条缝 */
+  .room-admin {
+    padding: 0;
+  }
   .room-admin-panel {
     width: 100%;
     max-width: none;
+    max-height: none;
+    height: 100%;
+    border: none;
+    border-radius: 0;
   }
 }
 
