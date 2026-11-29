@@ -250,7 +250,7 @@ func (this *Chat) messages(ctx *gin.Context) {
 		canSend, reason = false, facade.Lang(ctx, err.Error())
 	}
 
-	user := utils.Map.WithField(target, []string{"id", "nickname", "avatar", "description", "title"})
+	user := utils.Map.WithField(target, []string{"id", "user_no", "nickname", "avatar", "description", "title"})
 	model.SanitizeAuthor(user)
 
 	this.json(ctx, gin.H{
@@ -749,7 +749,9 @@ func userBriefsByIds(ids []int) map[int]map[string]any {
 
 	for _, user := range users {
 		item := map[string]any{
-			"id":          user.Id,
+			"id": user.Id,
+			// 用户号：私聊 / 群聊的消息头要展示它（10 位纯数字，见 model.Users.UserNo）
+			"user_no":     user.UserNo,
 			"nickname":    user.Nickname,
 			"avatar":      user.Avatar,
 			"description": user.Description,

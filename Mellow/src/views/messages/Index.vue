@@ -206,7 +206,11 @@
 
           <RouterLink v-if="target?.id" :to="`/author/${target.id}`" class="msg-peer" title="查看 TA 的主页">
             <img class="msg-peer-avatar" :src="target.avatar || defaultAvatar" alt="" loading="lazy" />
-            <span class="msg-peer-name">{{ target.nickname || `用户 #${activeUid}` }}</span>
+            <span class="msg-peer-info">
+              <span class="msg-peer-name">{{ target.nickname || `用户 #${activeUid}` }}</span>
+              <!-- 用户号：对方给我的号码，方便转述给客服或加好友 -->
+              <span v-if="target.user_no" class="msg-peer-no">用户号 {{ target.user_no }}</span>
+            </span>
           </RouterLink>
           <span v-else class="msg-peer-name">用户 #{{ activeUid }}</span>
 
@@ -265,9 +269,9 @@
                 class="msg-row-avatar"
                 :src="target?.avatar || defaultAvatar"
                 alt=""
-                title="双击拍一拍 TA"
+                title="查看资料"
                 loading="lazy"
-                @dblclick="sendPat"
+                @click="openUserCard"
               />
               <div class="msg-row-main">
                 <div class="msg-bubble">
@@ -468,11 +472,20 @@
         <i class="bi bi-clipboard" aria-hidden="true" />复制
       </button>
     </div>
+
+    <!-- ==================== 用户资料卡（点消息头像打开） ==================== -->
+    <UserCardDialog
+      v-model:visible="userCard.visible"
+      :uid="userCard.uid"
+      :pat="true"
+      @pat="patFromCard"
+    />
   </div>
 </template>
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import UserCardDialog from '@/components/user/UserCardDialog.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -544,6 +557,20 @@ function requireLogin() {
 // 这里保持 0，初始化与路由变化都走 openChat()，避免出现「有 uid 但没加载消息」
 const activeUid = ref(0)
 const target = ref(null)
+// 用户资料卡：点消息头像打开（私聊里只可能是对方）
+const userCard = ref({ visible: false, uid: 0 })
+
+function openUserCard() {
+  const uid = Number(activeUid.value) || 0
+  if (uid <= 0) return
+  userCard.value = { visible: true, uid }
+}
+
+/** 资料卡里的「拍一拍」：关掉卡片再拍，否则弹窗挡住聊天窗看不到抖动 */
+function patFromCard() {
+  userCard.value.visible = false
+  sendPat()
+}
 const messages = ref([])
 const hasMore = ref(false)
 const loadingHistory = ref(false)
@@ -2164,12 +2191,23 @@ watch(
   object-fit: cover;
   background: var(--bg-muted);
 }
+.msg-peer-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
 .msg-peer-name {
   font-size: 15px;
   font-weight: 600;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.msg-peer-no {
+  font-size: 11px;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
 }
 .msg-peer:hover .msg-peer-name {
   color: var(--primary);

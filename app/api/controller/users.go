@@ -147,8 +147,11 @@ func (this *Users) one(ctx *gin.Context) {
 	table := model.Users{}
 	// 允许查询的字段
 	// 说明：email 属于可枚举的敏感定位条件（可用于试探「某邮箱是否注册」），
-	// 仅管理员可用于精确查询，访客与普通用户只能按 id 查询
-	allow := []any{"id"}
+	// 仅管理员可用于精确查询；访客与普通用户只能按 id / 用户号查询
+	//
+	// user_no 是为了让分享链接写成 /author/1000000123 而不是暴露自增主键，
+	// 与按 id 查是同一级别的公开信息。
+	allow := []any{"id", "user_no"}
 
 	user := this.user(ctx)
 	isAdmin := this.meta.permit(ctx)

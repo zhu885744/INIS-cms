@@ -47,8 +47,8 @@
                 {{ banStatusText }}
               </span>
             </div>
-            <!-- 用户 ID：仅手机端展示（参考移动端个人主页的 ID 行） -->
-            <div v-if="profile.id" class="hero-id">ID {{ profile.id }}</div>
+            <!-- 用户号：对外展示的 10 位数字（主键 id 不再外露），桌面与手机都显示 -->
+            <div v-if="profile.user_no" class="hero-id">用户号 {{ profile.user_no }}</div>
           </div>
 
           <div class="hero-actions">
@@ -70,6 +70,13 @@
                 title="用积分打赏 TA"
                 @click="openReward"
               ><i class="bi bi-coin" aria-hidden="true" /> 打赏</button>
+              <!-- 分享：二维码 + 链接，链接里用用户号（/author/1000000123） -->
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost"
+                title="分享主页 / 生成二维码"
+                @click="shareOpen = true"
+              ><i class="bi bi-share" aria-hidden="true" /> 分享</button>
               <!-- 私信：落到用户中心的私信页并直接打开与 TA 的对话。
                    拉黑关系下不展示；未互关时只展示禁用态（后端 ChatPermission 同样会拦）。
                    未登录时保持可点，交给私信页的登录校验处理。 -->
@@ -88,6 +95,12 @@
               <CardActionMenu :items="moreMenuItems" @select="onMoreMenu" />
             </template>
             <template v-else>
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost"
+                title="分享主页 / 生成二维码"
+                @click="shareOpen = true"
+              ><i class="bi bi-share" aria-hidden="true" /> 分享</button>
               <RouterLink to="/user/profile" class="btn btn-sm">
                 <i class="bi bi-pencil" aria-hidden="true" /> 编辑资料
               </RouterLink>
@@ -436,6 +449,9 @@
       :loading="fanRemoving"
       @confirm="removeSelectedFans"
     />
+
+    <!-- ==================== 分享主页：二维码 + 链接（用用户号） ==================== -->
+    <ShareDialog v-model:visible="shareOpen" :url="shareUrl" :title="shareTitle" />
   </div>
 </template>
 
@@ -458,7 +474,8 @@ import ReportDialog from '@/components/ReportDialog.vue'
 import RewardDialog from '@/components/RewardDialog.vue'
 import { blockUser, unblockUser, blockStatus } from '@/api/user-blocks'
 import { createReport } from '@/api/report'
-import { getUser } from '@/api/users'
+import { getUser, getUserByNo } from '@/api/users'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { getAuthorArticles } from '@/api/article'
 import { myLikes, myCollects } from '@/api/tags'
 import { call } from '@/api/request'
@@ -476,7 +493,23 @@ import { safeUrl } from '@/utils/url'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const uid = computed(() => Number(route.params.id))
+// 主页地址两种都认：/author/12（主键）与 /author/1000000012（用户号）
+//
+// 分享出去的链接一律用用户号；进站后先把真实主键解析出来存进 uid，
+// 勋章 / 关注 / 认证这些接口都按主键查，不能直接拿用户号去请求。
+const routeParam = computed(() => String(route.params.id || '').trim())
+const isUserNoRoute = computed(() => /^\d{10,}$/.test(routeParam.value))
+const uid = ref(0)
+
+// 分享弹窗：链接与二维码都用用户号
+const shareOpen = ref(false)
+const shareUrl = computed(() => {
+  const key = profile.value.user_no || profile.value.id || ''
+  if (!key) return ''
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  return `${origin}/author/${key}`
+})
+const shareTitle = computed(() => `${profile.value.nickname || '用户'}的主页`)
 
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'
 
@@ -890,11 +923,20 @@ async function loadBadges() {
 
 async function loadProfile() {
   try {
-    const res = await getUser(uid.value)
+    // 10 位以上纯数字按用户号查，其余按主键查（两种地址都能直接打开）
+    const res = isUserNoRoute.value
+      ? await getUserByNo(routeParam.value)
+      : await getUser(Number(routeParam.value))
+
     const u = res.data || {}
+    // 用户号进站后统一落到真实主键：后面所有依赖 uid 的请求都按 id 查
+    uid.value = Number(u.id) || Number(routeParam.value) || 0
+
     profile.value = {
       // 补上 id：手机端的「ID xxx」行依赖它，之前漏了字段导致这一行永远不显示
       id: u.id || uid.value,
+      // 用户号：对外展示的 10 位数字（1000000000 + id），模板里靠它决定要不要渲染那一行
+      user_no: u.user_no || 0,
       nickname: u.nickname || '匿名用户',
       avatar: u.avatar || '',
       description: u.description || u.remarks || '',
@@ -920,6 +962,8 @@ async function loadProfile() {
     loadBadges()
     loadCertification()
   } catch {
+    // 用户号 / id 都查不到：把 uid 清掉，别让后续请求带着上一个人的 id 跑
+    uid.value = 0
     profile.value = { nickname: '用户不存在', avatar: '', description: '' }
   }
 }
@@ -1333,6 +1377,13 @@ async function loadFollowList(kind) {
 }
 
 async function load() {
+  // 用户号 / id 解析失败时不要拿 uid=0 去查列表
+  if (!uid.value) {
+    list.value = []
+    loading.value = false
+    return
+  }
+
   loading.value = true
   denied.value = false
   try {
@@ -1436,15 +1487,16 @@ function loadMore() {
   load()
 }
 
-onMounted(() => {
-  loadProfile()
+onMounted(async () => {
+  // 先解析出真实 uid（用户号地址要先查一次），再并发拉依赖它的数据
+  await loadProfile()
   loadRelation()
   loadBlockState()
   loadSuggestions()
   load()
 })
 
-watch(() => route.params.id, () => {
+watch(() => route.params.id, async () => {
   // 切换用户主页：重置封禁状态，新主页若被封禁会重新自动弹窗
   banInfo.value = null
   banShown.value = false
@@ -1452,7 +1504,7 @@ watch(() => route.params.id, () => {
   blocked.value = false
   // 换了人，勋章墙回到「只看佩戴」的默认状态
   showAllBadges.value = false
-  loadProfile()
+  await loadProfile()
   loadRelation()
   loadBlockState()
   loadSuggestions()
@@ -1594,9 +1646,13 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   font-weight: 600;
   color: #fff;
 }
-/* 用户 ID：默认不展示，仅手机端页面显示（见 640px 适配） */
+/* 用户号：10 位数字，桌面与手机都展示（等宽数字，方便抄给客服 / 加好友） */
 .hero-id {
-  display: none;
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 .hero-actions {
   display: flex;

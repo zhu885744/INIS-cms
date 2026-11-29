@@ -23,8 +23,14 @@ const (
 )
 
 type Users struct {
-	Id          int    `gorm:"type:int(32); comment:主键;" json:"id"`
-	Account     string `gorm:"size:32; comment:帐号; default:Null; uniqueIndex:idx_account" json:"account"`
+	Id      int    `gorm:"type:int(32); comment:主键;" json:"id"`
+	Account string `gorm:"size:32; comment:帐号; default:Null; uniqueIndex:idx_account" json:"account"`
+	// UserNo - 用户号：10 位纯数字，对外展示用（个人主页 / 私聊 / 群聊）
+	//
+	// 取值固定为 1000000000 + id：与主键绑定、天然唯一、不需要查重；
+	// 注册时由 AfterCreate 写入，存量用户在启动时由 ensureAllUserNo 回填。
+	// 注意别和 uid 混：全站的 uid 一律指 users.id，用户号只用于展示与转述。
+	UserNo      int64  `gorm:"type:bigint(20); default:0; comment:用户号;" json:"user_no"`
 	Password    string `gorm:"comment:密码;" json:"password"`
 	Nickname    string `gorm:"size:32; comment:昵称;" json:"nickname"`
 	Email       string `gorm:"size:128; comment:邮箱;" json:"email"`
@@ -65,6 +71,56 @@ func InitUsers() {
 	}
 	// 兼容旧库：确保账号唯一索引存在（AutoMigrate 在已有表上可能不自动创建 uniqueIndex）
 	facade.DB.Drive().Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_account ON inis_users(account)")
+
+	// 用户号：先回填存量（1000000000 + id），再建唯一索引。
+	// 顺序不能反：老库里 user_no 全是 0，直接建唯一索引会因为大量重复值失败。
+	ensureAllUserNo()
+	EnsureIndex("inis_users", "uk_users_user_no",
+		"CREATE UNIQUE INDEX uk_users_user_no ON inis_users(user_no)")
+}
+
+// UserNoOfId - 用户号规则：10 位纯数字，1000000000 + 主键
+func UserNoOfId(id int) int64 {
+	if id <= 0 {
+		return 0
+	}
+	return 1000000000 + int64(id)
+}
+
+// AfterCreate - 创建用户后补写用户号
+//
+// 用钩子而不是改注册逻辑：注册 / OAuth 自动建号 / 后台建号 / 安装向导建管理员
+// 都会走 Create，钩子能一次覆盖全部路径，不必逐个补。
+// 用 tx 更新，保证与创建在同一事务里；失败只记日志，不影响注册。
+func (this *Users) AfterCreate(tx *gorm.DB) error {
+	if this.Id <= 0 || this.UserNo > 0 {
+		return nil
+	}
+
+	this.UserNo = UserNoOfId(this.Id)
+	if err := tx.Model(&Users{}).Where("id = ?", this.Id).
+		Update("user_no", this.UserNo).Error; err != nil {
+		facade.Log.Error(map[string]any{"uid": this.Id, "error": err.Error()}, "写入用户号失败")
+	}
+
+	return nil
+}
+
+// ensureAllUserNo - 给还没有用户号的存量用户回填（启动时执行，幂等）
+//
+// 一条 UPDATE 算完，不逐行处理：用户号只依赖主键，SQL 里加就行。
+func ensureAllUserNo() {
+	if facade.DB == nil {
+		return
+	}
+
+	err := facade.DB.Drive().Model(&Users{}).Unscoped().
+		Where("user_no = 0 OR user_no IS NULL").
+		Update("user_no", gorm.Expr("1000000000 + id")).Error
+
+	if err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error()}, "回填用户号失败")
+	}
 }
 
 // QQ 邮箱头像解析用的正则

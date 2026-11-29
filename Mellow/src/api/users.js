@@ -5,6 +5,15 @@ export const getUser = (id, field = '') =>
   call('users', 'one', { method: 'GET', params: { id, field } })
 
 /**
+ * 按用户号取用户（分享链接 /author/1000000123 用）
+ *
+ * 用户号是 10 位纯数字，与自增 id 不冲突；后端 users/one 对这两个字段
+ * 都是等值精确查询，走各自索引。
+ */
+export const getUserByNo = (userNo, field = '') =>
+  call('users', 'one', { method: 'GET', params: { user_no: userNo, field } })
+
+/**
  * 批量获取用户（一次最多 50 个）
  *
  * 列表里要多个用户信息时用它，不要对 getUser 循环 —— 每次 one 都要跑一遍

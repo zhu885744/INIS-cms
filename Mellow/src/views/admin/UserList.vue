@@ -178,6 +178,8 @@
 
               <div class="user-contact">
                 <span v-if="item.account" class="contact-item"><i class="bi bi-person-badge" /> {{ item.account }}</span>
+                <!-- 用户号：10 位纯数字（1000000000 + id），用户报障时通常给的是它 -->
+                <span v-if="item.user_no" class="contact-item"><i class="bi bi-hash" /> {{ item.user_no }}</span>
                 <span v-if="item.email" class="contact-item"><i class="bi bi-envelope" /> {{ item.email }}</span>
                 <span v-if="item.phone" class="contact-item"><i class="bi bi-telephone" /> {{ item.phone }}</span>
                 <!-- 第三方账号绑定（QQ / GitHub / Gitee）：后端只对管理员返回该字段，

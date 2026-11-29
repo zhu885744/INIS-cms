@@ -292,7 +292,7 @@ var searchFieldsWhitelist = map[string][]string{
 	"article": {"title", "content", "abstract", "tags"},
 	"pages":   {"title", "content", "key"},
 	"tags":    {"name", "description"},
-	"users":   {"nickname", "email", "description", "title"},
+	"users":   {"nickname", "email", "description", "title", "user_no"},
 	"links":   {"nickname", "description", "url"},
 	"moments": {"content", "location"},
 }
@@ -392,7 +392,9 @@ func (this *Search) processSearchResult(items any, count int64, limit int, searc
 	case []model.Users:
 		for _, user := range v {
 			data = append(data, map[string]any{
-				"id":          user.Id,
+				"id": user.Id,
+				// 用户号：搜号码时结果里要能显示它，否则用户无法确认找对了人
+				"user_no":     user.UserNo,
 				"nickname":    user.Nickname,
 				"avatar":      user.Avatar,
 				"description": user.Description,
@@ -647,9 +649,17 @@ func (this *Search) searchTags(keyword string, page, limit int, fields ...string
 //
 // status = 0 只搜正常账号：被封禁 / 冻结的用户不该在公开搜索里出现。
 // email 命中结果在输出侧仍做脱敏（processSearchResult）。
+//
+// 用户号（user_no）只在「关键词是 6 位以上纯数字」时才参与匹配：
+// 它是 10 位号码，若一直挂在 LIKE 里，搜「1」会把半个站的人翻出来。
 func (this *Search) searchUsers(keyword string, page, limit int, fields ...string) map[string]interface{} {
 	word, term := normalizeSearchKeyword(keyword)
-	searchFields := this.pickSearchFields("users", fields, []string{"nickname", "email", "description", "title"})
+
+	defaults := []string{"nickname", "email", "description", "title"}
+	if isUserNoQuery(term) {
+		defaults = append(defaults, "user_no")
+	}
+	searchFields := this.pickSearchFields("users", fields, defaults)
 
 	items, count := searchTable[model.Users](
 		facade.DB.Drive(), term, searchFields,
@@ -658,6 +668,22 @@ func (this *Search) searchUsers(keyword string, page, limit int, fields ...strin
 	)
 
 	return this.processSearchResult(items, count, limit, "users", word)
+}
+
+// isUserNoQuery - 关键词像不像用户号：6 ~ 12 位纯数字
+//
+// 上限留到 12 是为了容忍用户多输入/少输入一两位时的粘贴误差，
+// 实际号码固定 10 位（1000000000 + id）。
+func isUserNoQuery(term string) bool {
+	if len(term) < 6 || len(term) > 12 {
+		return false
+	}
+	for _, char := range term {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // searchLinks - 搜索友链
