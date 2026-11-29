@@ -7,7 +7,7 @@
             <div class="af-head-main">
               <h3 class="af-title">添加好友</h3>
               <p class="af-desc">
-                按昵称或 10 位用户号搜索并关注；对方回关后，你们就是互关好友，会出现在联系人里
+                按昵称或用户号搜索并关注；对方回关后，你们就是互关好友，会出现在联系人里
               </p>
             </div>
             <button class="af-close" type="button" title="关闭" aria-label="关闭" @click="close">

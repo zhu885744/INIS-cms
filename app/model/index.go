@@ -1,6 +1,10 @@
 package model
 
-import "inis/app/facade"
+import (
+	"fmt"
+
+	"inis/app/facade"
+)
 
 /**
  * 索引补齐工具
@@ -48,5 +52,35 @@ func EnsureIndex(table, name, ddl string) {
 			"index": name,
 			"error": err.Error(),
 		}, "创建索引失败")
+	}
+}
+
+// DropIndex - 幂等地删除某个索引（不存在时什么都不做）
+//
+// MySQL 的 DROP INDEX 不支持 IF EXISTS，只能先查 information_schema 再删。
+// 用于「索引依赖的数据口径变了、必须先删后重建」的场景：比如用户号规则从
+// 1000000000 + id 改成 10000 + id 时，原地重算会与旧值互相占用唯一索引。
+func DropIndex(table, name string) {
+
+	if table == "" || name == "" {
+		return
+	}
+
+	var count int64
+	err := facade.DB.Drive().Raw(
+		"SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?",
+		table, name,
+	).Scan(&count).Error
+
+	if err != nil || count == 0 {
+		return
+	}
+
+	if err := facade.DB.Drive().Exec(fmt.Sprintf("ALTER TABLE `%s` DROP INDEX `%s`", table, name)).Error; err != nil {
+		facade.Log.Error(map[string]any{
+			"table": table,
+			"index": name,
+			"error": err.Error(),
+		}, "删除索引失败")
 	}
 }

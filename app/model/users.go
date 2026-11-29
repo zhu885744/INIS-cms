@@ -25,10 +25,6 @@ const (
 type Users struct {
 	Id      int    `gorm:"type:int(32); comment:主键;" json:"id"`
 	Account string `gorm:"size:32; comment:帐号; default:Null; uniqueIndex:idx_account" json:"account"`
-	// UserNo - 用户号：10 位纯数字，对外展示用（个人主页 / 私聊 / 群聊）
-	//
-	// 取值固定为 1000000000 + id：与主键绑定、天然唯一、不需要查重；
-	// 注册时由 AfterCreate 写入，存量用户在启动时由 ensureAllUserNo 回填。
 	// 注意别和 uid 混：全站的 uid 一律指 users.id，用户号只用于展示与转述。
 	UserNo      int64  `gorm:"type:bigint(20); default:0; comment:用户号;" json:"user_no"`
 	Password    string `gorm:"comment:密码;" json:"password"`
@@ -72,19 +68,34 @@ func InitUsers() {
 	// 兼容旧库：确保账号唯一索引存在（AutoMigrate 在已有表上可能不自动创建 uniqueIndex）
 	facade.DB.Drive().Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_account ON inis_users(account)")
 
-	// 用户号：先回填存量（1000000000 + id），再建唯一索引。
-	// 顺序不能反：老库里 user_no 全是 0，直接建唯一索引会因为大量重复值失败。
-	ensureAllUserNo()
+	// 用户号：号码 = 10000 + id（10001 起，位数随主键自动进位）。
+	//
+	// 规则变更后第一次启动会重算全部存量；必须先删唯一索引再改，
+	// 否则新旧号码会短暂互相占用，UPDATE 会撞唯一约束。
+	if userNoNeedsMigrate() {
+		DropIndex("inis_users", "uk_users_user_no")
+		ensureAllUserNo()
+	}
+
 	EnsureIndex("inis_users", "uk_users_user_no",
 		"CREATE UNIQUE INDEX uk_users_user_no ON inis_users(user_no)")
 }
 
-// UserNoOfId - 用户号规则：10 位纯数字，1000000000 + 主键
+// UserNoBase - 用户号基数：号码 = 10000 + 主键
+//
+// 从 10001（5 位）开始递增，id 跨过 89999 后自然进到 100000（6 位），
+// 再到 1000000（7 位）…… 位数随主键增长自动进位，不需要单独的计数器；
+// 主键唯一也保证了号码唯一，不必查重。
+const UserNoBase int64 = 10000
+
+// UserNoOfId - 用户号规则：10000 + 主键
+//
+// 10001（5 位）起步，跨过 99999 后自动变成 6 位、7 位，无需额外处理。
 func UserNoOfId(id int) int64 {
 	if id <= 0 {
 		return 0
 	}
-	return 1000000000 + int64(id)
+	return UserNoBase + int64(id)
 }
 
 // AfterCreate - 创建用户后补写用户号
@@ -106,21 +117,41 @@ func (this *Users) AfterCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// ensureAllUserNo - 给还没有用户号的存量用户回填（启动时执行，幂等）
+// ensureAllUserNo - 按当前规则重算用户号（启动时执行，幂等）
 //
 // 一条 UPDATE 算完，不逐行处理：用户号只依赖主键，SQL 里加就行。
+// 规则改过（旧版是 1000000000 + id），所以这里做的是「全量校正」而不是
+// 「只补空值」，存量用户号也会被改成新规则。
 func ensureAllUserNo() {
 	if facade.DB == nil {
 		return
 	}
 
+	expr := fmt.Sprintf("%d + id", UserNoBase)
 	err := facade.DB.Drive().Model(&Users{}).Unscoped().
-		Where("user_no = 0 OR user_no IS NULL").
-		Update("user_no", gorm.Expr("1000000000 + id")).Error
+		Where("user_no IS NULL OR user_no <> "+expr).
+		Update("user_no", gorm.Expr(expr)).Error
 
 	if err != nil {
 		facade.Log.Error(map[string]any{"error": err.Error()}, "回填用户号失败")
 	}
+}
+
+// userNoNeedsMigrate - 是否存在不符合当前规则的用户号（含空值）
+//
+// 避免每次启动都重建唯一索引：正常运行时这条 COUNT 为 0，只有规则变更后的
+// 第一次启动才会走「删索引 → 重算 → 重建」。
+func userNoNeedsMigrate() bool {
+	if facade.DB == nil {
+		return false
+	}
+
+	var count int64
+	err := facade.DB.Drive().Model(&Users{}).Unscoped().
+		Where(fmt.Sprintf("user_no IS NULL OR user_no <> %d + id", UserNoBase)).
+		Count(&count).Error
+
+	return err == nil && count > 0
 }
 
 // QQ 邮箱头像解析用的正则
