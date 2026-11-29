@@ -97,7 +97,7 @@
         <i class="bi bi-coin" />
         <span class="action-text">打赏</span>
       </button>
-      <button class="btn btn-sm action-btn" @click="shareArticle">
+      <button class="btn btn-sm action-btn" @click="shareOpen = true">
         <i class="bi bi-share" />
         <span class="action-text">分享</span>
       </button>
@@ -179,6 +179,16 @@
     :to-uid="authorUid"
     :to-name="author?.nickname || ''"
   />
+
+  <!-- 分享弹窗：二维码海报 + 链接 -->
+  <ShareDialog
+    v-model:visible="shareOpen"
+    :url="shareUrl"
+    :title="shareTitle"
+    subtitle="文章"
+    :desc="shareDesc"
+    :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+  />
 </template>
 
 <script setup>
@@ -188,6 +198,7 @@ import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
 import RewardDialog from '@/components/RewardDialog.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { createReport } from '@/api/report'
 import EmptyState from '@/components/EmptyState.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -204,7 +215,7 @@ import { formatDate } from '@/utils/time'
 import { renderMarkdown } from '@/utils/markdown'
 import { sanitizeHtml, isRichTextEditor } from '@/utils/html'
 import { toast } from '@/utils/toast'
-import { copyText, stripArticleMarkup } from '@/utils/helper'
+import { stripArticleMarkup } from '@/utils/helper'
 import { openLightbox } from '@/utils/lightbox'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 
@@ -407,17 +418,16 @@ async function toggleCollect() {
   } catch {}
 }
 
-// 分享：复制「文章标题 + 当前链接」
-async function shareArticle() {
-  if (!article.value) return
-  const text = `【${article.value.title}】${window.location.href}`
-  const ok = await copyText(text)
-  if (ok) {
-    toast.success('已复制链接和标题，去分享吧')
-  } else {
-    toast.error('复制失败，请手动复制')
-  }
-}
+// 分享：弹窗展示二维码海报 + 链接（复制在弹窗里做）
+const shareOpen = ref(false)
+const shareUrl = computed(() => {
+  const id = article.value?.id || route.params.id
+  return `${window.location.origin}/archives/${id}`
+})
+const shareTitle = computed(() => article.value?.title || '文章')
+const shareDesc = computed(() =>
+  stripArticleMarkup(article.value?.abstract || article.value?.content || '').slice(0, 60)
+)
 
 // ---------- 举报 ----------
 // 未登录不显示入口；自己的文章也不显示（后端同样会拒「举报自己」）

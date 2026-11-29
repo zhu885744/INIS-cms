@@ -125,6 +125,16 @@
       :to-uid="authorUid"
       :to-name="author?.nickname || ''"
     />
+
+    <!-- 分享：二维码海报 + 链接 -->
+    <ShareDialog
+      v-model:visible="shareOpen"
+      :url="shareUrl"
+      :title="shareTitle"
+      subtitle="文章"
+      :desc="shareDesc"
+      :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+    />
   </article>
 </template>
 
@@ -141,13 +151,13 @@ import { useRouter } from 'vue-router'
 import { fromNow } from '@/utils/time'
 import {
   truncate,
-  copyText,
   pickUserLevel,
   pickUserTitle,
   pickUserTitlePayload,
   getTitleColorClass,
   stripArticleMarkup
 } from '@/utils/helper'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import TitleBadge from './TitleBadge.vue'
@@ -242,11 +252,16 @@ function goAuthor() {
   if (authorLink.value) router.push(authorLink.value)
 }
 
-async function copyLink() {
-  const url = `${window.location.origin}/archives/${props.article.id}`
-  const ok = await copyText(`【${props.article.title}】${url}`)
-  if (ok) toast.success('已复制链接和标题，去分享吧')
-  else toast.error('复制失败，请手动复制')
+// 分享：弹窗展示二维码海报 + 链接（复制在弹窗里做）
+const shareOpen = ref(false)
+const shareUrl = computed(() => `${window.location.origin}/archives/${props.article.id}`)
+const shareTitle = computed(() => props.article.title || '文章')
+const shareDesc = computed(() =>
+  truncate(stripArticleMarkup(props.article.abstract || props.article.content || ''), 60)
+)
+
+function openShare() {
+  shareOpen.value = true
 }
 
 /* ===== 底部互动：点赞 / 评论 / 阅读 =====
@@ -371,7 +386,7 @@ const actionMenuItems = computed(() => {
 function onActionMenu(key) {
   switch (key) {
     case 'share':
-      copyLink()
+      openShare()
       break
     case 'reward':
       openReward()

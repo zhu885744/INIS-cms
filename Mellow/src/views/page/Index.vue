@@ -60,7 +60,7 @@
         <i class="bi" :class="collected ? 'bi-bookmark-fill' : 'bi-bookmark'" /> {{ collected ? '已收藏' : '收藏' }}
         <span v-if="collectCount">({{ collectCount }})</span>
       </button>
-      <button class="btn btn-sm like-btn" @click="sharePage">
+      <button class="btn btn-sm like-btn" @click="shareOpen = true">
         <i class="bi bi-share" /> 分享
       </button>
     </div>
@@ -104,6 +104,16 @@
   <div v-else-if="loading" class="is-loading">
     <span class="spinner" /> 加载中...
   </div>
+
+  <!-- 分享弹窗：二维码海报 + 链接 -->
+  <ShareDialog
+    v-model:visible="shareOpen"
+    :url="shareUrl"
+    :title="shareTitle"
+    subtitle="页面"
+    :desc="shareDesc"
+    :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+  />
 </template>
 
 <script setup>
@@ -113,6 +123,7 @@ import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import { call } from '@/api/request'
 import { getUser } from '@/api/users'
@@ -124,7 +135,6 @@ import { useUserStore } from '@/stores/user'
 import { formatDate } from '@/utils/time'
 import { renderMarkdown } from '@/utils/markdown'
 import { toast } from '@/utils/toast'
-import { copyText } from '@/utils/helper'
 import { openLightbox } from '@/utils/lightbox'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 
@@ -336,17 +346,11 @@ async function toggleCollect() {
   } catch {}
 }
 
-// 分享：复制「页面标题 + 当前链接」
-async function sharePage() {
-  if (!page.value) return
-  const text = `【${page.value.title}】${window.location.href}`
-  const ok = await copyText(text)
-  if (ok) {
-    toast.success('已复制链接和标题，去分享吧')
-  } else {
-    toast.error('复制失败，请手动复制')
-  }
-}
+// 分享：弹窗展示二维码海报 + 链接（复制在弹窗里做）
+const shareOpen = ref(false)
+const shareUrl = computed(() => window.location.href)
+const shareTitle = computed(() => page.value?.title || '页面')
+const shareDesc = computed(() => '')
 
 watch(() => [props.pageKey, route.params.key, route.params.id], load)
 onMounted(load)

@@ -156,6 +156,15 @@
       :to-name="author?.nickname || ''"
     />
 
+    <!-- 分享：二维码海报 + 链接 -->
+    <ShareDialog
+      v-model:visible="shareOpen"
+      :url="shareUrl"
+      :title="shareTitle"
+      subtitle="动态"
+      :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+    />
+
     <!-- 动态评论：allow 为 2 时只关掉发表入口，show 为 2 时整个评论入口都不显示 -->
     <div v-if="showComments && commentShow" class="moment-comments">
       <CommentTree
@@ -194,6 +203,7 @@ import { toast } from '@/utils/toast'
 import CommentTree from './CommentTree.vue'
 import ReportDialog from './ReportDialog.vue'
 import RewardDialog from './RewardDialog.vue'
+import ShareDialog from './ShareDialog.vue'
 import { createReport } from '@/api/report'
 import { call } from '@/api/request'
 import { like, unlike, isLiked, likesCount } from '@/api/tags'
@@ -542,26 +552,20 @@ function toggleComments() {
   showComments.value = !showComments.value
 }
 
-// 分享：复制动态详情页链接
-async function copyLink() {
-  const url = `${window.location.origin}/moments/${props.moment.id}`
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url)
-    } else {
-      const ta = document.createElement('textarea')
-      ta.value = url
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-    }
-    toast.success('链接已复制')
-  } catch {
-    toast.error('复制失败，请手动复制')
-  }
+// 分享：弹窗展示二维码海报 + 链接（复制在弹窗里做）
+const shareOpen = ref(false)
+const shareUrl = computed(() => `${window.location.origin}/moments/${props.moment.id}`)
+const shareTitle = computed(() => {
+  const text = String(props.moment.content || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\[emoji:[^\]]*\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text ? (text.length > 40 ? `${text.slice(0, 40)}…` : text) : '动态'
+})
+
+function openShare() {
+  shareOpen.value = true
 }
 
 function previewImage(i) {
@@ -598,7 +602,7 @@ const actionMenuItems = computed(() => {
 function onActionMenu(key) {
   switch (key) {
     case 'share':
-      copyLink()
+      openShare()
       break
     case 'reward':
       openReward()

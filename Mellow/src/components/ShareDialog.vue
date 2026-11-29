@@ -4,7 +4,7 @@
       <div v-if="visible" class="sd-mask" @click.self="close">
         <div class="sd-box" role="dialog" aria-modal="true" aria-label="分享">
           <header class="sd-head">
-            <h3 class="sd-title">分享主页</h3>
+            <h3 class="sd-title">分享{{ subtitle ? ` · ${subtitle}` : '' }}</h3>
             <button class="sd-close" type="button" title="关闭" aria-label="关闭" @click="close">
               <i class="bi bi-x-lg" />
             </button>
@@ -12,24 +12,32 @@
 
           <div v-if="loading" class="sd-state"><span class="spinner" aria-hidden="true" /> 生成二维码...</div>
 
-          <div v-else-if="error" class="sd-state is-empty">
-            <i class="bi bi-qr-code" aria-hidden="true" />
-            <span>二维码生成失败，可直接复制下方链接</span>
+          <div v-else-if="error || !posterUrl" class="sd-state is-empty">
+            <i class="bi bi-image" aria-hidden="true" />
+            <span>海报生成失败，可直接复制下方链接</span>
           </div>
 
-          <div v-else class="sd-qr">
-            <img :src="qrDataUrl" alt="主页二维码" />
-            <p class="sd-tip">{{ title || '扫码打开' }}</p>
+          <!-- 海报：整张是图片，可保存 / 长按转发 -->
+          <div v-else class="sd-poster">
+            <img class="sd-poster-img" :src="posterUrl" alt="分享海报" />
+            <p class="sd-poster-tip">长按图片可保存或转发给朋友</p>
           </div>
 
-          <div class="sd-link">
-            <span class="sd-link-text" :title="url">{{ url }}</span>
-            <button class="btn btn-primary btn-sm" type="button" @click="copy">
+          <div class="sd-actions">
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              :disabled="loading || !posterUrl"
+              @click="savePoster"
+            >
+              <i class="bi bi-download" aria-hidden="true" />保存海报
+            </button>
+            <button class="btn btn-sm" type="button" @click="copy">
               {{ copied ? '已复制' : '复制链接' }}
             </button>
           </div>
 
-          <p class="sd-note">链接里用的是用户号，换域名或换服务器都不会指错人</p>
+          <p class="sd-url" :title="url">{{ url }}</p>
         </div>
       </div>
     </Transition>
@@ -44,21 +52,46 @@
  * 内容是纯文本 URL，没必要为它增加一次请求与一份缓存。
  */
 import QRCode from 'qrcode'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { renderSharePoster } from '@/utils/poster'
+import { useSiteStore } from '@/stores/site'
 import { toast } from '@/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
   url: { type: String, default: '' },
-  title: { type: String, default: '' }
+  // 海报主标题（文章标题 / 动态摘要 / 昵称 + 的主页）
+  title: { type: String, default: '' },
+  // 类型标签：文章 / 动态 / 主页
+  subtitle: { type: String, default: '' },
+  // 摘要（可选），文章简介或动态正文前几十字
+  desc: { type: String, default: '' },
+  // 海报里的一行小字：作者 / 板块 / 用户号
+  meta: { type: String, default: '' },
+  // 海报顶部的站点名；留空则取后台配置的站点标题
+  siteName: { type: String, default: '' }
 })
 
 const emit = defineEmits(['update:visible'])
 
 const qrDataUrl = ref('')
+const posterUrl = ref('')
 const loading = ref(false)
 const error = ref(false)
 const copied = ref(false)
+
+// 海报底部显示站点域名（纯展示，取不到就不显示）
+const host = computed(() => {
+  try {
+    return new URL(props.url).host
+  } catch {
+    return ''
+  }
+})
+
+// 站点标题：优先用调用方传入的，其次取后台「网站设置」里的标题
+const siteStore = useSiteStore()
+const posterSiteName = computed(() => props.siteName || siteStore.config?.title || 'INIS')
 
 let copiedTimer = null
 
@@ -72,18 +105,44 @@ async function build() {
   loading.value = true
   error.value = false
   copied.value = false
+  posterUrl.value = ''
   try {
-    qrDataUrl.value = await QRCode.toDataURL(props.url, {
-      width: 220,
+    // 二维码按 320px 生成，贴到 750px 宽的海报里缩到 128px 也不会糊
+    const qr = await QRCode.toDataURL(props.url, {
+      width: 320,
       margin: 1,
       errorCorrectionLevel: 'M',
       color: { dark: '#1f2328', light: '#ffffff' }
+    })
+    qrDataUrl.value = qr
+
+    posterUrl.value = await renderSharePoster({
+      title: props.title,
+      desc: props.desc,
+      meta: props.meta,
+      kind: props.subtitle,
+      qrDataUrl: qr,
+      siteName: posterSiteName.value,
+      siteHost: host.value
     })
   } catch {
     error.value = true
   } finally {
     loading.value = false
   }
+}
+
+/** 保存海报：用 a[download] 触发下载，移动端提示长按保存 */
+function savePoster() {
+  if (!posterUrl.value) return
+
+  const link = document.createElement('a')
+  link.href = posterUrl.value
+  link.download = `share-${Date.now()}.png`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  toast.success('海报已保存')
 }
 
 async function copy() {
@@ -106,8 +165,9 @@ async function copy() {
   toast.info(`链接：${props.url}`)
 }
 
+// 站点配置是异步加载的：刚进站就点分享时标题可能还没到，到了要重画一次海报
 watch(
-  () => [props.visible, props.url],
+  () => [props.visible, props.url, posterSiteName.value],
   ([visible]) => {
     if (visible) build()
   }
@@ -127,7 +187,9 @@ watch(
 }
 
 .sd-box {
-  width: min(340px, 100%);
+  width: min(360px, 100%);
+  max-height: min(92vh, 900px);
+  overflow-y: auto;
   padding: 16px 18px 16px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
@@ -168,31 +230,24 @@ watch(
   background: var(--bg-muted);
 }
 
-.sd-qr {
+/* 海报：整张图片（Canvas 生成），等比缩放 */
+.sd-poster {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 12px 0 6px;
 }
 
-.sd-qr img {
-  width: 200px;
-  height: 200px;
-  padding: 8px;
-  background: #fff;
-  border: 1px solid var(--border-soft);
+.sd-poster-img {
+  width: 100%;
   border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
-.sd-tip {
+.sd-poster-tip {
   margin: 0;
-  max-width: 100%;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-light);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .sd-state {
@@ -214,31 +269,23 @@ watch(
   font-size: 26px;
 }
 
-.sd-link {
+.sd-actions {
   display: flex;
-  align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  padding: 8px 10px;
-  background: var(--bg-muted);
-  border-radius: var(--radius);
+  margin-top: 12px;
 }
 
-.sd-link-text {
+.sd-actions .btn {
   flex: 1;
-  min-width: 0;
-  font-size: 11.5px;
-  color: var(--text-soft);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.sd-note {
-  margin: 10px 0 0;
-  font-size: 11px;
-  line-height: 1.6;
+.sd-url {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
   color: var(--text-light);
+  word-break: break-all;
+  user-select: all;
 }
 
 .sd-fade-enter-active,

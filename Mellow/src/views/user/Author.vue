@@ -47,7 +47,7 @@
                 {{ banStatusText }}
               </span>
             </div>
-            <!-- 用户号：对外展示的 10 位数字（主键 id 不再外露），桌面与手机都显示 -->
+            <!-- 用户号：10000 + id（10001 起），桌面与手机都显示 -->
             <div v-if="profile.user_no" class="hero-id">用户号 {{ profile.user_no }}</div>
           </div>
 
@@ -451,7 +451,13 @@
     />
 
     <!-- ==================== 分享主页：二维码 + 链接（用用户号） ==================== -->
-    <ShareDialog v-model:visible="shareOpen" :url="shareUrl" :title="shareTitle" />
+    <ShareDialog
+      v-model:visible="shareOpen"
+      :url="shareUrl"
+      :title="shareTitle"
+      subtitle="主页"
+      :meta="profile.user_no ? `用户号 ${profile.user_no}` : ''"
+    />
   </div>
 </template>
 
@@ -498,16 +504,19 @@ const userStore = useUserStore()
 // 分享出去的链接一律用用户号；进站后先把真实主键解析出来存进 uid，
 // 勋章 / 关注 / 认证这些接口都按主键查，不能直接拿用户号去请求。
 const routeParam = computed(() => String(route.params.id || '').trim())
-const isUserNoRoute = computed(() => /^\d{10,}$/.test(routeParam.value))
+// 分享链接形如 /author/n10001（n + 用户号）；纯数字仍按主键 id 解析。
+// 用户号从 10001 起，与自增 id 完全可能落在同一段数字上，只靠位数已经分不开。
+const byUserNo = computed(() => /^n\d+$/i.test(routeParam.value))
 const uid = ref(0)
 
 // 分享弹窗：链接与二维码都用用户号
 const shareOpen = ref(false)
 const shareUrl = computed(() => {
-  const key = profile.value.user_no || profile.value.id || ''
-  if (!key) return ''
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  return `${origin}/author/${key}`
+  // 用户号带 n 前缀：号码从 10001 起，与自增 id 会撞段，纯数字分不清是哪种
+  if (profile.value.user_no) return `${origin}/author/n${profile.value.user_no}`
+  if (profile.value.id) return `${origin}/author/${profile.value.id}`
+  return ''
 })
 const shareTitle = computed(() => `${profile.value.nickname || '用户'}的主页`)
 
@@ -923,9 +932,9 @@ async function loadBadges() {
 
 async function loadProfile() {
   try {
-    // 10 位以上纯数字按用户号查，其余按主键查（两种地址都能直接打开）
-    const res = isUserNoRoute.value
-      ? await getUserByNo(routeParam.value)
+    // n 前缀按用户号查，纯数字按主键查（两种地址都能直接打开）
+    const res = byUserNo.value
+      ? await getUserByNo(routeParam.value.slice(1))
       : await getUser(Number(routeParam.value))
 
     const u = res.data || {}
@@ -935,7 +944,7 @@ async function loadProfile() {
     profile.value = {
       // 补上 id：手机端的「ID xxx」行依赖它，之前漏了字段导致这一行永远不显示
       id: u.id || uid.value,
-      // 用户号：对外展示的 10 位数字（1000000000 + id），模板里靠它决定要不要渲染那一行
+      // 用户号：10000 + id（10001 起），模板里靠它决定要不要渲染那一行
       user_no: u.user_no || 0,
       nickname: u.nickname || '匿名用户',
       avatar: u.avatar || '',
@@ -1646,7 +1655,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   font-weight: 600;
   color: #fff;
 }
-/* 用户号：10 位数字，桌面与手机都展示（等宽数字，方便抄给客服 / 加好友） */
+/* 用户号：等宽数字，桌面与手机都展示，方便抄给客服 / 加好友 */
 .hero-id {
   display: block;
   margin-top: 4px;
