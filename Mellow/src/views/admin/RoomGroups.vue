@@ -5,7 +5,8 @@
         <div>
           <h2 class="block-title">群聊管理</h2>
           <p class="block-desc">
-            公共大厅与用户自建的群聊：查看群主与成员数、发布或清除公告、解散违规群聊
+            公共大厅与用户自建的群聊：点击卡片查看群资料、成员与最近消息（可撤回），并发布公告、解散违规群聊；
+            公共大厅的资料与自动清空设置也在它的详情里
           </p>
         </div>
 
@@ -45,7 +46,17 @@
       </div>
 
       <ul v-else class="group-list">
-        <li v-for="item in list" :key="item.id" class="group-row">
+        <li
+          v-for="item in list"
+          :key="item.id"
+          class="group-row"
+          role="button"
+          tabindex="0"
+          :aria-label="`查看群聊「${item.name}」的详情与消息`"
+          @click="openDetail(item)"
+          @keydown.enter.prevent="openDetail(item)"
+          @keydown.space.prevent="openDetail(item)"
+        >
           <span class="group-avatar">
             <img v-if="item.avatar" :src="fullUrl(item.avatar)" alt="" loading="lazy" />
             <i v-else :class="item.is_official ? 'bi bi-people-fill' : 'bi bi-chat-square-text'" aria-hidden="true" />
@@ -86,17 +97,20 @@
           </div>
 
           <div class="group-actions">
-            <RouterLink :to="`/chat/room/${item.id}`" class="btn btn-ghost btn-sm" target="_blank">
-              <i class="bi bi-box-arrow-up-right" /> 查看
+            <button class="btn btn-ghost btn-sm" @click.stop="openDetail(item)">
+              <i class="bi bi-chat-square-text" /> 消息
+            </button>
+            <RouterLink :to="`/chat/room/${item.id}`" class="btn btn-ghost btn-sm" target="_blank" @click.stop>
+              <i class="bi bi-box-arrow-up-right" /> 前台
             </RouterLink>
-            <button class="btn btn-ghost btn-sm" @click="openNotice(item)">
+            <button class="btn btn-ghost btn-sm" @click.stop="openDetail(item, 'notice')">
               <i class="bi bi-megaphone" /> 公告
             </button>
             <button
               v-if="!item.is_official"
               class="btn btn-ghost btn-sm group-remove"
               :disabled="dissolving === item.id"
-              @click="askDissolve(item)"
+              @click.stop="askDissolve(item)"
             >
               <i class="bi bi-trash3" /> {{ dissolving === item.id ? '解散中…' : '解散' }}
             </button>
@@ -111,35 +125,14 @@
       </div>
     </section>
 
-    <!-- ==================== 群公告 ==================== -->
-    <div v-if="noticeTarget" class="notice-modal">
-      <div class="notice-mask" @click="noticeTarget = null" />
-      <div class="notice-card">
-        <header class="notice-head">
-          <span>群公告 · {{ noticeTarget.name }}</span>
-          <button class="btn btn-ghost btn-sm" title="关闭" @click="noticeTarget = null">
-            <i class="bi bi-x-lg" />
-          </button>
-        </header>
-
-        <FormTextarea
-          v-model="noticeDraft"
-          class="notice-textarea"
-          rows="6"
-          maxlength="500"
-          placeholder="最多 500 字，留空即清除公告" />
-
-        <div class="notice-foot">
-          <span class="meta-text">{{ noticeDraft.length }} / 500</span>
-          <div class="notice-actions">
-            <button class="btn btn-ghost" @click="noticeTarget = null">取消</button>
-            <button class="btn btn-primary" :disabled="noticeSaving" @click="saveNotice">
-              {{ noticeSaving ? '保存中…' : '发布公告' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- ==================== 群聊详情：资料 + 成员 + 消息 + 公告 ==================== -->
+    <RoomDetailDialog
+      v-model:visible="detailVisible"
+      :room="detailRoom"
+      :focus="detailFocus"
+      @dissolve="askDissolve"
+      @changed="onRoomChanged"
+    />
 
     <ConfirmDialog
       v-model:visible="confirm.visible"
@@ -154,7 +147,6 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 /**
  * 群聊管理（/admin/chat/groups）
@@ -162,11 +154,15 @@ import FormInput from '@/components/form/FormInput.vue'
  * 只对超级管理员开放：room/list?scope=all 在后端用 IsRootAdmin 校验，
  * 解散复用 room/dissolve（超级管理员可解散任意群），公告复用 room/announce。
  * 定时自动清空只作用于公共大厅，用户自建的群不参与（见 app/timer/room.go）。
+ *
+ * 原来独立的「群聊消息」标签已并入这里：点击任一卡片打开详情弹窗，
+ * 在里面看资料 / 成员 / 最近消息（可直接撤回）并管理公告、解散。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import { announceRoom, dissolveRoom, listRooms } from '@/api/room'
+import RoomDetailDialog from '@/components/admin/RoomDetailDialog.vue'
+import { dissolveRoom, listRooms } from '@/api/room'
 import { toast } from '@/utils/toast'
 import { formatTime } from '@/utils/time'
 import { getFullUrl } from '@/utils/emoji'
@@ -180,9 +176,10 @@ const size = ref(20)
 const total = ref(0)
 const dissolving = ref(0)
 
-const noticeTarget = ref(null)
-const noticeDraft = ref('')
-const noticeSaving = ref(false)
+// 详情弹窗：detailFocus='notice' 表示从「公告」快捷按钮进来，直接展开公告编辑
+const detailVisible = ref(false)
+const detailRoom = ref(null)
+const detailFocus = ref('')
 
 const confirm = reactive({
   visible: false,
@@ -237,27 +234,19 @@ function turn(delta) {
   load()
 }
 
-function openNotice(item) {
-  noticeTarget.value = item
-  noticeDraft.value = item.notice || ''
+/** 打开详情；focus='notice' 时详情里直接展开公告编辑 */
+function openDetail(item, focus = '') {
+  detailRoom.value = item
+  detailFocus.value = focus
+  detailVisible.value = true
 }
 
-async function saveNotice() {
-  if (!noticeTarget.value || noticeSaving.value) return
-
-  noticeSaving.value = true
-  try {
-    const res = await announceRoom(noticeTarget.value.id, noticeDraft.value.trim())
-    if (res?.code !== 200) return
-
-    noticeTarget.value.notice = res.data?.notice || ''
-    toast.success(noticeDraft.value.trim() ? '公告已发布' : '公告已清除')
-    noticeTarget.value = null
-  } catch {
-    /* 错误已由 request.js 提示 */
-  } finally {
-    noticeSaving.value = false
-  }
+/** 详情里改完公告 / 大厅资料后回写列表，避免关掉弹窗后卡片上还是旧值 */
+function onRoomChanged(payload) {
+  const row = list.value.find((item) => Number(item.id) === Number(payload?.id))
+  if (!row) return
+  if ('notice' in payload) row.notice = payload.notice
+  if ('name' in payload) row.name = payload.name
 }
 
 function askDissolve(item) {
@@ -281,8 +270,10 @@ async function runConfirm() {
     if (res?.code !== 200) return
 
     toast.success('群聊已解散')
-    list.value = list.value.filter((row) => row.id !== item.id)
+    list.value = list.value.filter((row) => Number(row.id) !== Number(item.id))
     total.value = Math.max(0, total.value - 1)
+    // 从详情里点的解散：详情本身也要关掉，否则会停在一个已不存在的群上
+    if (Number(detailRoom.value?.id) === Number(item.id)) detailVisible.value = false
     confirm.visible = false
   } catch {
     /* 错误已由 request.js 提示 */
@@ -417,11 +408,18 @@ onMounted(load)
   background: var(--bg);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 .group-row:hover {
   border-color: var(--border);
   background: var(--bg-muted);
+}
+/* 整卡可点（打开详情），键盘用户也要有可见的焦点框 */
+.group-row:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .group-avatar {
   display: grid;
@@ -528,72 +526,6 @@ onMounted(load)
   justify-content: flex-end;
   gap: 8px;
   padding-top: 14px;
-}
-
-/* ==================== 公告弹窗 ==================== */
-.notice-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-.notice-mask {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-}
-.notice-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(440px, 100%);
-  padding: 16px 18px 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md, 0 18px 48px rgba(0, 0, 0, 0.2));
-}
-.notice-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.notice-textarea {
-  width: 100%;
-  padding: 10px 12px;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--text);
-  background: var(--bg-muted);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  outline: none;
-  resize: vertical;
-}
-.notice-textarea:focus {
-  border-color: var(--primary);
-}
-.notice-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 12px;
-}
-.notice-actions {
-  display: flex;
-  gap: 8px;
 }
 
 /* ==================== 窄屏 ==================== */

@@ -189,7 +189,7 @@ func (this *ChatAdmin) revoke(ctx *gin.Context) {
 	}
 
 	if scene := strings.TrimSpace(cast.ToString(this.param(ctx, "scene", model.ChatMuteScopeDM))); scene == model.SceneChat {
-		// 多群：后台从「群聊消息」列表进来时会带上 room_id；
+		// 多群：后台「群聊管理」的群详情里撤回会带上 room_id；
 		// 不带则按公共大厅处理，保持旧行为。
 		roomId := cast.ToInt(this.param(ctx, "room_id", 0))
 		if roomId <= 0 {

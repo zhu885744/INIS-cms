@@ -332,10 +332,12 @@ const routes = [
           { path: '', redirect: '/admin/chat/conversations' },
           { path: 'conversations', name: 'admin-chat-conversations', component: () => import('@/views/admin/ChatConversations.vue'), meta: { title: '私信会话' } },
           { path: 'moderation', name: 'admin-chat-moderation', component: () => import('@/views/admin/ChatModeration.vue'), meta: { title: '聊天审核' } },
-          { path: 'room', name: 'admin-chat-room', component: () => import('@/views/admin/RoomMessages.vue'), meta: { title: '群聊消息' } },
+          // 「群聊消息」已并入「群聊管理」（点群卡片看消息），旧地址直接重定向，别让收藏夹里的链接 404
+          { path: 'room', redirect: '/admin/chat/groups' },
           { path: 'groups', name: 'admin-chat-groups', component: () => import('@/views/admin/RoomGroups.vue'), meta: { title: '群聊管理' } },
           { path: 'mutes', name: 'admin-chat-mutes', component: () => import('@/views/admin/RoomMutes.vue'), meta: { title: '禁言名单' } },
-          { path: 'settings', name: 'admin-chat-settings', component: () => import('@/views/admin/RoomSettings.vue'), meta: { title: '群聊设置' } }
+          // 「群聊设置」只针对公共大厅，已并入大厅的详情弹窗（群聊管理里点大厅卡片）
+          { path: 'settings', redirect: '/admin/chat/groups' }
         ]
       },
       // ==================== 举报管理 ====================

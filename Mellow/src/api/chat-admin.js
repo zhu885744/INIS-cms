@@ -38,9 +38,15 @@ export const listAdminChatMessages = (conversationId, params = {}) =>
  *
  * scene=dm（默认）撤回私信，scene=chat 撤回群聊消息（后者走 room_revoke 广播，
  * 所有人立刻看到「已撤回」）。撤回只清内容并置标记，不做物理删除。
+ *
+ * roomId 只在 scene=chat 时有意义：多群部署下必须带上，否则后端按公共大厅（id=1）
+ * 定位，会把「群 A 的 123 号消息」当成「大厅的 123 号消息」撤回，撤错群甚至撤不到。
  */
-export const revokeAdminChatMessage = (msgId, scene = 'dm') =>
-  call('chat-admin', 'revoke', { method: 'POST', data: { msg_id: Number(msgId), scene } })
+export const revokeAdminChatMessage = (msgId, scene = 'dm', roomId = 0) =>
+  call('chat-admin', 'revoke', {
+    method: 'POST',
+    data: { msg_id: Number(msgId), scene, room_id: Number(roomId) || 0 }
+  })
 
 /**
  * 禁言用户（minutes=0 永久）
