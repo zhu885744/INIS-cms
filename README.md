@@ -66,7 +66,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 | 数据库 | MySQL | 5.7+ / 8.x | 驱动 `go-sql-driver/mysql` v1.10.0 |
 | 缓存 | Redis / BigCache / 本地 / 文件 | go-redis v9.21.0、BigCache v3.1.0 | 四驱动，`cache.toml` 切换 |
 | 鉴权 | 服务端会话 | - | Cookie / `Authorization`，权限规则走 `auth_rules` |
-| WebSocket | gorilla/websocket | v1.5.3 | `/socket` 实时通道 |
+| WebSocket | gorilla/websocket | v1.5.4-0.20240701034025-d67f41855da4 | `/socket` 实时通道（上游修复 GO-2026-6278 的提交，暂无正式版） |
 | HTTP/3 | quic-go（间接） | v0.61.0 | Gin 的 QUIC 支持 |
 | 安全 | bluemonday / unrolled/secure | v1.0.27 / v1.17.0 | XSS 过滤、安全响应头 |
 | 定时任务 | gocron | v0.0.1 | 封禁解封、装扮到期、日志清理等 |
