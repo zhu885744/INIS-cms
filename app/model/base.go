@@ -19,9 +19,8 @@ const (
 
 // task - 定时任务（每秒一次）：安装完成的那一刻接管数据库初始化，装完不用重启服务
 func task() {
-	// 未完成安装时什么都不做。以前这里只看 install.lock，只拷一个二进制的部署
-	// （既没有锁也没有数据库配置）会被判成「已安装」，立刻去连空数据库并 panic。
-	// 口径见 facade.Installed：安装锁已解除且 database.toml 已生成。
+	// 未完成安装时什么都不做。口径见 facade.Installed：app.toml 的 installed 为 true
+	// 且 database.toml 已生成，两个条件缺一都不能去连库（空 DSN 会直接 panic）。
 	if !facade.Installed() {
 		return
 	}
@@ -175,7 +174,7 @@ func init() {
 	gocron.Start()
 
 	// 尚未完成安装时跳过数据库初始化，避免空 DSN 直接 panic（连安装向导都打不开）。
-	// 判定口径见 facade.Installed：安装锁已解除且数据库配置已生成才算装好。
+	// 判定口径见 facade.Installed：installed 为 true 且数据库配置已生成才算装好。
 	if !facade.Installed() {
 		return
 	}

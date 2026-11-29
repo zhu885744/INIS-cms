@@ -148,7 +148,7 @@ func InitAuthGroup() {
 func EnsureAuthGroups() {
 
 	// 这里**不判断 facade.Installed()**：安装向导的 initDB 步骤会直接调 model.InitTable()，
-	// 此时 install.lock 还没删除（Installed 为 false），判断的话全新安装就拿不到
+	// 此时 installed 还是 false（安装的最后一步才置 true），判断的话全新安装就拿不到
 	// 超级管理员分组。调用方（InitAuthGroup）已经保证「表已迁移、DB 可用」。
 	// 维护任务：任何异常都不应影响服务启动
 	defer func() {

@@ -171,18 +171,27 @@ func (this *Install) createDefaultAdmin() {
 	}
 }
 
-// lock - 上锁（安装锁）
+// lock - 完成安装
+//
+// 安装状态现在写在 config/app.toml 的 [app] installed 开关里（见 facade.Installed），
+// 不再依赖根目录那个空的 install.lock。这里只改配置，不改数据库。
 func (this *Install) lock(ctx *gin.Context) {
 	if ok := utils.File().Exist(databaseConfigFile); !ok {
 		this.json(ctx, nil, facade.Lang(ctx, "请先完成数据库配置！"), DefaultErrorCode)
 		return
 	}
 
-	// 删除安装锁
-	item := utils.File().Path(installLockFile).Remove()
-	if item.Error != nil {
-		this.json(ctx, nil, facade.Lang(ctx, "解除安装锁失败：%v", item.Error.Error()), DefaultErrorCode)
+	if err := facade.WriteInstalled(true); err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "写入安装状态失败：%v", err.Error()), DefaultErrorCode)
 		return
+	}
+
+	// 兼容旧版本：install.lock 曾经是唯一判据，降级回旧二进制时仍然认它。
+	// 新版部署根本不会生成这个文件，不存在不算失败。
+	if utils.File().Exist(installLockFile) {
+		if item := utils.File().Path(installLockFile).Remove(); item.Error != nil {
+			facade.Log.Error(map[string]any{"error": item.Error.Error()}, "移除历史安装锁失败（不影响安装）")
+		}
 	}
 
 	this.json(ctx, nil, facade.Lang(ctx, defaultResponseMsg), DefaultSuccessCode)
@@ -190,7 +199,7 @@ func (this *Install) lock(ctx *gin.Context) {
 
 // check - 安装状态
 //
-// data 为 true 表示已完成安装（口径见 facade.Installed：安装锁已解除且数据库配置已生成）。
+// data 为 true 表示已完成安装（口径见 facade.Installed：installed 为 true 且数据库配置已生成）。
 func (this *Install) check(ctx *gin.Context) {
 	this.json(ctx, facade.Installed(), facade.Lang(ctx, defaultResponseMsg), DefaultSuccessCode)
 }

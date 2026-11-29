@@ -27,7 +27,7 @@ const (
 
 // Install - 安装引导中间件
 //
-// 两种状态（判定口径统一在 facade.Installed：安装锁已解除且数据库配置已生成）：
+// 两种状态（判定口径统一在 facade.Installed：app.toml 的 installed 为 true 且数据库配置已生成）：
 //   - 未安装：首页与老安装页路径 302 到前端安装向导 /install，
 //     同时拦住 /api（此时还没有站点数据可用），安装接口 /dev/install/* 保持可访问；
 //   - 已安装：安装向导页与 /dev/install/* 都不可用（302 回首页 / 412）。

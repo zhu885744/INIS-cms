@@ -3,7 +3,9 @@ package facade
 import (
 	"fmt"
 	"os"
+	"regexp"
 
+	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
 )
 
@@ -34,20 +36,101 @@ const (
 
 // 安装状态相关文件（安装向导、中间件、启动自检共用同一口径）
 const (
-	// InstallLockFile 安装锁：存在表示尚未完成安装
+	// InstallLockFile 历史安装锁：仅用于兼容老站点（其 app.toml 里还没有 installed 键），
+	// 存在表示尚未完成安装；新版本不再生成这个文件，判据见 Installed
 	InstallLockFile = "install.lock"
-	// DatabaseConfigFile 数据库配置：由安装向导的第一步写入
+	// DatabaseConfigFile 数据库配置：由安装向导的第二步写入
 	DatabaseConfigFile = "config/database.toml"
 )
 
 // Installed - 是否已完成安装
 //
-// 判定口径：安装锁已解除（install.lock 不存在）**且**数据库配置已生成。
+// 判定口径：`config/app.toml` 的 `[app] installed` 为 true，**且**数据库配置已生成。
+//
+// 为什么用配置项而不是继续用 install.lock：
+//   - 安装锁是个「文件是否存在」的隐式约定，发布包里不带它，运维看到根目录少个文件
+//     根本不知道这意味着什么；配置项写在同一份 app.toml 里，语义自解释、可备份可审查；
+//   - 只把二进制拷到服务器（没有任何锁）时同样会被引导去安装向导 —— 因为模板里
+//     installed 默认就是 false，不必依赖「文件不存在」这种反推。
+//
 // 两个条件缺一不可：
-//   - 只把二进制拷到服务器（连 install.lock 都没有）时会被判为「未安装」，引导去安装向导；
-//   - 已安装的站点若 database.toml 丢失，同样回到安装向导，而不是带着空 DSN 启动后各种报错。
+//   - database.toml 丢失时一律判「未安装」，否则会带着空 DSN 启动，连安装向导都打不开；
+//   - 老配置（升级上来的站点）没有 installed 键，回退旧口径 install.lock 是否存在。
 func Installed() bool {
-	return !utils.File().Exist(InstallLockFile) && utils.File().Exist(DatabaseConfigFile)
+	if !utils.File().Exist(DatabaseConfigFile) {
+		return false
+	}
+
+	// 配置还没加载起来（启动最早期）：一律按未安装处理。
+	// 这里不能落到下面的旧口径兜底 —— 那样「database.toml 已写、installed 还是 false」
+	// 的全新安装会被误判成已装好，直接去连一个还没初始化的库。
+	if AppToml == nil || AppToml.Viper == nil {
+		return false
+	}
+
+	// 直接读底层 viper：utils.ViperResponse.Get 把 bool 的 false 当成空值会回退默认值
+	//（与 SocketEnabled 同一类坑），这里用 nil 判断「配置项是否存在」
+	if value := AppToml.Viper.Get("app.installed"); value != nil {
+		return cast.ToBool(value)
+	}
+
+	// 兼容：老站点的 app.toml 里还没有 installed 这一行
+	return !utils.File().Exist(InstallLockFile)
+}
+
+// installedLinePattern - app.toml 里 installed 的键值行（只替换值，保留行尾注释）
+var installedLinePattern = regexp.MustCompile(`(?m)^(\s*installed\s*=\s*)(true|false)\b`)
+
+// appSectionPattern - app.toml 的 [app] 段头
+var appSectionPattern = regexp.MustCompile(`(?m)^\[app\]\s*$`)
+
+// WriteInstalled - 把 config/app.toml 的 installed 开关写成指定值
+//
+// 安装向导最后一步与「重新安装」都走这里：只改这一行，文件其余内容（注释、顺序、
+// 其它配置）原样保留；老配置没有该键时补到 [app] 段首。
+//
+// 写完立刻 ReadInConfig 刷新内存值：fsnotify 有毫秒级延迟，而安装向导紧接着就会
+// 回读安装状态，不能等热更新。config 包的 app.toml 监听会顺带重建 HTTP 服务
+//（既有行为，Shutdown 会等当前请求返回，安装响应不会被打断）。
+func WriteInstalled(value bool) error {
+	path := fmt.Sprintf("%s/%s.%s", ConfigPath, ConfigNameApp, ModeToml)
+
+	content := appTomlContent()
+	if utils.File().Exist(path) {
+		if raw := utils.File().Byte(path).Byte; len(raw) > 0 {
+			content = string(raw)
+		}
+	}
+
+	line := fmt.Sprintf("installed   = %t", value)
+	switch {
+	case installedLinePattern.MatchString(content):
+		// $1 保留原有的缩进、键名与等号，只换值（行尾注释同理不受影响）
+		content = installedLinePattern.ReplaceAllString(content, "${1}"+fmt.Sprintf("%t", value))
+	case appSectionPattern.MatchString(content):
+		content = appSectionPattern.ReplaceAllString(content, "[app]\n"+line)
+	default:
+		content = "[app]\n" + line + "\n\n" + content
+	}
+
+	// 保留原文件权限：有的部署会把 config 收紧成 600
+	mode := os.FileMode(0644)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+
+	if err := os.WriteFile(path, []byte(content), mode); err != nil {
+		return err
+	}
+
+	if AppToml != nil && AppToml.Viper != nil {
+		if err := AppToml.Viper.ReadInConfig(); err != nil {
+			// 读失败不影响已经写进磁盘的值，下一次热更新/重启仍会生效
+			fmt.Printf("[inis] 重新读取 app.toml 失败：%v\n", err)
+		}
+	}
+
+	return nil
 }
 
 // ensureBootstrap - 确保目录与配置文件就绪（幂等）

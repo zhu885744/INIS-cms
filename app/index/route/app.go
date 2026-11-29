@@ -14,7 +14,6 @@ import (
 const (
 	templateStatusPath = "/api/template-status"
 	indexPath          = "/"
-	installLockFile    = "install.lock"
 	templateFile       = "public/index.html"
 )
 

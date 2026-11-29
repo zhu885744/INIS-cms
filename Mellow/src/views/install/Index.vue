@@ -16,7 +16,7 @@
         <p class="install-done-hint">
           {{
             installed
-              ? '如需重新安装，请删除程序根目录下的 install.lock 后重启服务。'
+              ? '如需重新安装，请把 config/app.toml 的 installed 改为 false 后重启服务。'
               : '默认管理员账号 admin / admin123456，请登录后立即修改密码。'
           }}
         </p>
@@ -47,7 +47,7 @@
           <!-- 1. 环境检查 -->
           <section v-if="current === 1" class="install-step">
             <p class="install-desc">
-              先确认运行环境与安装状态：程序根目录下的 <code>install.lock</code> 存在表示尚未安装。
+              先确认运行环境与安装状态：安装状态取 <code>config/app.toml</code> 的 <code>installed</code> 开关，<code>false</code> 表示尚未安装（同时要求 <code>config/database.toml</code> 已生成）。
             </p>
 
             <ul class="install-env">
@@ -145,10 +145,10 @@
           <!-- 4. 完成安装 -->
           <section v-else class="install-step">
             <p class="install-desc">
-              最后一步：解除安装锁（删除 <code>install.lock</code>），完成后即可正常访问站点。
+              最后一步：把 <code>config/app.toml</code> 的 <code>installed</code> 置为 <code>true</code>，完成后即可正常访问站点。
             </p>
             <ul class="install-tips">
-              <li><i class="bi bi-shield-lock" /> 解除后安装接口会自动关闭（返回 412），无需再手动处理</li>
+              <li><i class="bi bi-shield-lock" /> 写入后安装接口会自动关闭（返回 412），无需再手动处理</li>
             </ul>
             <button
               class="btn btn-success btn-block"
@@ -237,7 +237,7 @@ const envList = computed(() => [
       ? '检测中…'
       : installed.value
         ? '已完成安装'
-        : '待安装（install.lock 存在）'
+        : '待安装（installed = false）'
   }
 ])
 
@@ -267,7 +267,7 @@ function showMessage(text, type = 'info') {
   message.icon = icons[type] || icons.info
 }
 
-/** 检查安装锁状态：data 为 true 表示已安装（安装锁已解除） */
+/** 检查安装状态：data 为 true 表示已安装（config/app.toml 的 installed 为 true） */
 async function check(manual = false) {
   if (loading.value) return
 
@@ -284,7 +284,7 @@ async function check(manual = false) {
 
     // 停在第一步：让用户看清环境与安装状态，点「下一步」再进入数据库配置
     current.value = 1
-    showMessage(manual ? '安装锁状态正常，可以继续安装' : '环境检测完成，可以继续安装', 'success')
+    showMessage(manual ? '安装状态正常，可以继续安装' : '环境检测完成，可以继续安装', 'success')
   } catch (err) {
     showMessage(err?.msg || '检查失败：请确认服务已正常启动后重试', 'danger')
   } finally {
@@ -334,7 +334,7 @@ async function initDB() {
   }
 }
 
-/** 解除安装锁，完成安装 */
+/** 写入安装状态（installed = true），完成安装 */
 async function lock() {
   if (loading.value) return
 
@@ -347,9 +347,9 @@ async function lock() {
       showMessage('安装完成', 'success')
       return
     }
-    showMessage(res?.msg || '解除安装锁失败', 'danger')
+    showMessage(res?.msg || '写入安装状态失败', 'danger')
   } catch (err) {
-    showMessage(err?.msg || '解除安装锁失败，请查看服务端日志', 'danger')
+    showMessage(err?.msg || '写入安装状态失败，请查看服务端日志', 'danger')
   } finally {
     loading.value = false
   }

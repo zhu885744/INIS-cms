@@ -5,6 +5,10 @@ const TempApp = `# ======== 基础服务配置 - 修改此文件建议重启服�
 
 # 应用配置
 [app]
+# 安装状态：false 表示尚未安装，访问站点与接口都会被引导到安装向导（/install）
+# 安装向导最后一步会把它置为 true；需要重新安装时改回 false 并重启服务，
+# 同时要求 config/database.toml 存在 —— 两者缺一都会被判为「未安装」
+installed   = false
 # 项目运行端口
 port        = 8642
 # 调试模式
