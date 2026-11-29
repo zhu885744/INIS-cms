@@ -108,6 +108,62 @@
               </div>
             </section>
 
+            <!-- ==================== 群管理（群号 / 全群禁言 / 发言频率 / 人数上限） ==================== -->
+            <section class="rd-section">
+              <header class="rd-section-head">
+                <h4 class="rd-section-title">群管理</h4>
+                <span class="rd-meta">改动即时生效，并广播给正在聊天的成员</span>
+              </header>
+
+              <dl class="rd-info">
+                <div>
+                  <dt>群号</dt>
+                  <dd>{{ detail?.room_no || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>人数</dt>
+                  <dd>{{ isOfficial || !detail?.max_members ? '不限' : `${detail?.member_count || 0} / ${detail.max_members} 人` }}</dd>
+                </div>
+                <div>
+                  <dt>群主等级</dt>
+                  <dd>
+                    {{ isOfficial ? '—' : `${limits.level} 级${detail?.max_members ? `（可解锁 ${limits.allowed} 人）` : '（当前不限人数）'}` }}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="rd-form">
+                <label v-if="!isOfficial" class="rd-field">
+                  <span class="rd-field-label">手动设置人数上限<span class="rd-field-hint">0 = 不限；可越过等级档位</span></span>
+                  <div class="rd-inline">
+                    <FormInput v-model="membersDraft" type="number" min="0" :max="limits.hardCap" />
+                    <button class="btn btn-primary btn-sm" type="button" :disabled="membersSaving" @click="saveMembers">
+                      {{ membersSaving ? '保存中…' : '保存' }}
+                    </button>
+                  </div>
+                </label>
+
+                <label class="rd-field">
+                  <span class="rd-field-label">全群禁言<span class="rd-field-hint">开启后仅群主与管理员可发言</span></span>
+                  <button
+                    class="rd-switch"
+                    :class="{ 'is-on': Number(detail?.mute_all) === 1 }"
+                    type="button"
+                    :disabled="limitsSaving"
+                    @click="toggleMuteAll"
+                  >
+                    <span class="rd-switch-dot" aria-hidden="true" />
+                    {{ Number(detail?.mute_all) === 1 ? '已开启：仅群主与管理员可发言' : '已关闭：所有人可发言' }}
+                  </button>
+                </label>
+
+                <label class="rd-field">
+                  <span class="rd-field-label">每分钟发言上限<span class="rd-field-hint">0 = 不限制</span></span>
+                  <FormSelect v-model="rateDraft" :options="rateLimitOptions" placeholder="选择发言频率" @change="saveRate" />
+                </label>
+              </div>
+            </section>
+
             <!-- ==================== 大厅设置（仅公共大厅） ==================== -->
             <!-- 原「群聊设置」页并入这里：它本来就只改 id=1 的大厅，没必要单开一个标签 -->
             <section v-if="isOfficial" class="rd-section">
@@ -337,9 +393,13 @@ import {
   announceRoom,
   getRoomAutoClear,
   getRoomInfo,
+  getRoomLimits,
   listRoomMembers,
   listRoomMessages,
   saveRoomAutoClear,
+  saveRoomRateLimit,
+  setRoomMaxMembers,
+  setRoomMuteAll,
   updateRoom
 } from '@/api/room'
 import { revokeAdminChatMessage } from '@/api/chat-admin'
@@ -395,6 +455,22 @@ const hall = reactive({
 })
 const hallSaving = ref(false)
 const clearSaving = ref(false)
+
+// 群管理：人数上限 / 全群禁言 / 发言频率
+const limits = reactive({ level: 0, allowed: 0, hardCap: 10000 })
+const membersDraft = ref('')
+const rateDraft = ref(0)
+const membersSaving = ref(false)
+const limitsSaving = ref(false)
+
+// 与后端 model.RoomRateLimitOptions() 对齐
+const rateLimitOptions = [
+  { value: 0, label: '不限制' },
+  { value: 5, label: '每分钟 5 条' },
+  { value: 10, label: '每分钟 10 条' },
+  { value: 20, label: '每分钟 20 条' },
+  { value: 50, label: '每分钟 50 条' }
+]
 
 const confirm = reactive({
   visible: false,
@@ -603,6 +679,76 @@ async function saveClear(value) {
   }
 }
 
+/** 群管理：人数上限与群主等级（room/info 里没有等级，单独拉一次 limits） */
+async function loadManage() {
+  membersDraft.value = String(detail.value?.max_members ?? 0)
+  rateDraft.value = Number(detail.value?.rate_limit) || 0
+
+  try {
+    const res = await getRoomLimits(detail.value.id)
+    if (res?.code !== 200) return
+    limits.level = Number(res.data?.level) || 0
+    limits.allowed = Number(res.data?.allowed) || 0
+    if (Number(res.data?.max_members) >= 0) {
+      detail.value.max_members = Number(res.data.max_members) || 0
+      membersDraft.value = String(detail.value.max_members)
+    }
+  } catch {
+    /* 拦截器已提示；不影响其它区块 */
+  }
+}
+
+async function saveMembers() {
+  if (membersSaving.value) return
+
+  membersSaving.value = true
+  try {
+    const res = await setRoomMaxMembers(detail.value.id, Number(membersDraft.value))
+    if (res?.code !== 200) return
+
+    detail.value.max_members = Number(res.data?.max_members) || 0
+    membersDraft.value = String(detail.value.max_members)
+    toast.success(`人数上限已设为 ${detail.value.max_members || '不限'}`)
+    emit('changed', { id: detail.value.id })
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    membersSaving.value = false
+  }
+}
+
+async function toggleMuteAll() {
+  if (limitsSaving.value) return
+
+  const next = Number(detail.value?.mute_all) !== 1
+  limitsSaving.value = true
+  try {
+    const res = await setRoomMuteAll(detail.value.id, next)
+    if (res?.code !== 200) return
+
+    detail.value.mute_all = Number(res.data?.mute_all) || (next ? 1 : 0)
+    toast.success(next ? '已开启全群禁言' : '已关闭全群禁言')
+    emit('changed', { id: detail.value.id })
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    limitsSaving.value = false
+  }
+}
+
+async function saveRate(value) {
+  const limit = Number(value ?? rateDraft.value)
+  try {
+    const res = await saveRoomRateLimit(detail.value.id, limit)
+    if (res?.code !== 200) return
+
+    detail.value.rate_limit = Number(res.data?.rate_limit) || limit
+    toast.success(limit > 0 ? `已限制为每分钟 ${limit} 条` : '已取消发言频率限制')
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
 function askRevoke(item) {
   const preview = item.msg_type === 'image' ? '[图片]' : String(item.content || '').slice(0, 40)
   confirm.title = '撤回消息'
@@ -687,7 +833,12 @@ async function load() {
 
   await loadInfo()
   // 资料拿回来才知道是不是大厅（大厅没有成员表，但多了资料与自动清空设置）
-  await Promise.all([loadMembers(), loadMessages(), isOfficial.value ? loadHall() : Promise.resolve()])
+  await Promise.all([
+    loadMembers(),
+    loadMessages(),
+    loadManage(),
+    isOfficial.value ? loadHall() : Promise.resolve()
+  ])
 
   if (props.focus === 'notice') {
     await startEditNotice()
@@ -960,6 +1111,57 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.rd-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rd-inline :deep(.input) {
+  flex: 1;
+  min-width: 0;
+}
+
+.rd-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text-soft);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.rd-switch.is-on {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+.rd-switch:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rd-switch-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--text-light);
+}
+
+.rd-switch.is-on .rd-switch-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
 }
 
 .rd-field {

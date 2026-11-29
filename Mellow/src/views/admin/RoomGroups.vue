@@ -12,6 +12,9 @@
 
         <div class="head-actions">
           <span class="meta-text">共 {{ total }} 个</span>
+          <button class="btn btn-sm" @click="limitOpen = true">
+            <i class="bi bi-sliders2" /> 人数门槛
+          </button>
           <button class="btn btn-sm" :disabled="loading" @click="reload">
             <i class="bi bi-arrow-clockwise" :class="{ 'is-spin': loading }" /> 刷新
           </button>
@@ -68,7 +71,8 @@
               <span v-if="item.is_official" class="group-tag is-official">大厅</span>
               <span class="group-tag">{{ joinTypeName(item.join_type) }}</span>
               <span v-if="Number(item.status) !== 1" class="group-tag is-danger">已关闭</span>
-              <span class="group-id">#{{ item.id }}</span>
+              <span v-if="Number(item.mute_all) === 1" class="group-tag is-danger">全群禁言</span>
+              <span class="group-id">#{{ item.id }}<template v-if="item.room_no"> · 群号 {{ item.room_no }}</template></span>
             </div>
 
             <div class="group-meta">
@@ -134,6 +138,9 @@
       @changed="onRoomChanged"
     />
 
+    <!-- ==================== 人数门槛（群主等级 → 单群人数上限） ==================== -->
+    <RoomLimitRulesDialog v-model:visible="limitOpen" />
+
     <ConfirmDialog
       v-model:visible="confirm.visible"
       :title="confirm.title"
@@ -162,6 +169,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import RoomDetailDialog from '@/components/admin/RoomDetailDialog.vue'
+import RoomLimitRulesDialog from '@/components/admin/RoomLimitRulesDialog.vue'
 import { dissolveRoom, listRooms } from '@/api/room'
 import { toast } from '@/utils/toast'
 import { formatTime } from '@/utils/time'
@@ -180,6 +188,9 @@ const dissolving = ref(0)
 const detailVisible = ref(false)
 const detailRoom = ref(null)
 const detailFocus = ref('')
+
+// 人数门槛档位表（群主等级 → 单群人数上限）
+const limitOpen = ref(false)
 
 const confirm = reactive({
   visible: false,

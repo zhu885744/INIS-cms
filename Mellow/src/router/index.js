@@ -54,6 +54,8 @@ const routes = [
         component: () => import('@/views/room/Index.vue'),
         meta: { title: '群聊' }
       },
+      // 发现群聊已改为消息页的弹窗（Layout 的罗盘按钮），旧地址回消息列表
+      { path: 'discover', redirect: '/chat' },
       {
         // 私信不强制登录：游客直接访问 /chat/2 时，页面里显示「登录后即可查看私信」
         // 的引导（去登录 / 先进公共大厅），而不是被守卫一把甩到登录页
