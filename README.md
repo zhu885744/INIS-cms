@@ -133,7 +133,7 @@ go run main.go
 
 访问 <http://localhost:8642>：未安装时首页会自动 302 到图形化安装向导（`/install`）。
 
-> 安装流程：检查环境 → 填写数据库 → 初始化数据 → 完成安装（自动解除安装锁）
+> 安装流程：检查环境 → 填写数据库 → 初始化数据 → 完成安装（把 `config/app.toml` 的 `installed` 置为 true）
 > 默认管理员账号：`admin` / `admin123456`（首次登录后请立即修改）
 
 ### 3. 开发前台主题
@@ -210,16 +210,19 @@ checkout → setup-go(1.27.4) → setup-node(22) → govulncheck → goreleaser 
 
 - 标签：`<version>`，非预发布版本额外打 `latest`
 - 运行镜像基于 `alpine`，非 root 用户，暴露 `8642`
-- 需要持久化 `/app/config`（数据库 / 短信 / 存储密钥都在这里）、`/app/storage`、`/app/runtime`
+- 需要持久化 `/app/config`（数据库 / 短信 / 存储密钥都在这里）、`/app/public/storage`（上传文件）、`/app/runtime`（缓存与日志）
 
 ```bash
 docker run -d --name inis -p 8642:8642 \
   -v "$PWD/inis/config:/app/config" \
-  -v "$PWD/inis/storage:/app/storage" \
+  -v "$PWD/inis/storage:/app/public/storage" \
   -v "$PWD/inis/runtime:/app/runtime" \
   -e TZ=Asia/Shanghai \
   ghcr.io/zhu885744/inis:latest
 ```
+
+> 上传文件落在 `public/storage/`（`storage.toml` 的 `[local] path = "storage"` 是 `public/` 下的子目录），
+> 所以挂的是 `/app/public/storage`，挂 `/app/storage` 不会保存附件。
 
 首次启动会自动生成 `config/`，访问 <http://localhost:8642> 跳转 `/install` 完成安装。
 本地手动构建见仓库根 `Dockerfile` 头部注释（`docker build -t inis:local .`，需要先有一个叫 `inis` 的二进制）。
@@ -232,8 +235,8 @@ docker run -d --name inis -p 8642:8642 \
 inis_linux_amd64     # 二进制（内含 Mellow 前端产物 + 安装向导 + 语言包）
 ```
 
-首次启动会自动创建 `config/`、`config/i18n/`、`runtime/`、`storage/`，并释放内置语言包；
-随后访问首页跳转 `/install` 完成安装即可。
+首次启动会自动创建 `config/`、`config/i18n/`、`runtime/`，并释放内置语言包；
+随后访问首页跳转 `/install` 完成安装即可（上传文件之后落在 `public/storage/`，首次上传时自动创建）。
 
 ### 手动编译
 
@@ -287,6 +290,7 @@ go build -tags embed -o inis main.go
 - 在线接口文档：<https://zhuxu.asia/docs/inisdocs>
 - 仓库内文档更详细：`docs/API docs/`（按模块划分）、`docs/功能清单.md`、`docs/socket.md`、`docs/topics.md`、
   `docs/cache.md`、`docs/database-index.md`、`docs/二次开发规范.md`、`docs/前端主题开发及API调用规范.md`、
+  [`docs/安装部署教程.md`](docs/安装部署教程.md)（部署方式选型 / MySQL 准备 / systemd / Docker / 反代 / 升级与排错）、
   [`docs/GoReleaser构建与发布.md`](docs/GoReleaser构建与发布.md)（交叉编译 / 内嵌前端 / Docker 镜像 / 发版流程）、
   [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)（公告 / 广告位 / 社交 / 快捷入口等 HTML 模块示例）
 
@@ -317,7 +321,6 @@ INIS-cms/
 ├── main.go                     # 程序入口（启动 / 配置热重载 / 优雅退出）
 ├── go.mod / go.sum             # Go 依赖
 ├── build.bat / build.sh        # 本地编译脚本（可内嵌前端）
-├── install.sh / install.lock   # Linux 安装脚本 / 安装锁
 ├── .goreleaser.yaml            # 多平台发布配置
 ├── .github/workflows/release.yml  # 推 tag 自动发布（含 govulncheck 阻断）
 ├── scripts/prepare-frontend.mjs   # 构建 Mellow 并同步到 theme/dist（Goreleaser before hook）
