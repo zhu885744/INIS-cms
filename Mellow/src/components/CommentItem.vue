@@ -125,31 +125,46 @@
 
       <!-- 回复框（禁止评论时不展示） -->
       <div v-if="allowComment && replyTo && replyTo.id === comment.id" class="comment-reply-box">
+        <!-- hide-toolbar：工具按钮改为下方图标行，窄屏不会把文字按钮挤成一团 -->
         <EmojiEditor
+          ref="editorRef"
           v-model="replyText"
           :placeholder="`回复 @${replyTo.name}：`"
-        >
-          <template #extra>
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              :class="{ 'is-loading': uploading }"
-              title="上传图片"
-              @click="fileInput?.click()"
-            >
-              <i class="bi bi-image" />
-              {{ uploading ? '上传中…' : '上传图片' }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              title="从附件库选择已有图片"
-              @click="showLibrary = true"
-            >
-              <i class="bi bi-folder2-open" /> 附件库
-            </button>
-          </template>
-        </EmojiEditor>
+          inline-picker
+          hide-toolbar
+        />
+
+        <div class="reply-tools">
+          <button
+            type="button"
+            class="reply-tool"
+            title="插入表情"
+            @mousedown.prevent
+            @click="editorRef?.openEmoji()"
+          >
+            <i class="bi bi-emoji-smile" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="reply-tool"
+            title="上传图片"
+            :disabled="uploading"
+            @mousedown.prevent
+            @click="fileInput?.click()"
+          >
+            <i class="bi" :class="uploading ? 'bi-hourglass-split' : 'bi-image'" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="reply-tool"
+            title="从附件库选择已有图片"
+            @mousedown.prevent
+            @click="showLibrary = true"
+          >
+            <i class="bi bi-folder2-open" aria-hidden="true" />
+          </button>
+          <span v-if="replyImages.length" class="reply-tool-tip">已选 {{ replyImages.length }} 张</span>
+        </div>
         <div v-if="replyImages.length" class="comment-reply-images">
           <div v-for="(img, i) in replyImages" :key="img.image || i" class="reply-thumb">
             <img :src="img.image" alt="" loading="lazy" />
@@ -179,7 +194,6 @@
         <div class="comment-reply-actions">
           <!-- 回复可见范围：公开 / 登录可见 / 仅作者可见（评论不支持付费可见），用单选框平铺 -->
           <ScopeRadio v-model="replyScope" :options="scopeOptions" class="reply-scope" />
-          <span v-if="replyImages.length" class="img-tip">已选 {{ replyImages.length }} 张</span>
           <button class="btn btn-sm" @click="cancelReply">取消</button>
           <button
             class="btn btn-primary btn-sm"
@@ -356,6 +370,8 @@ watch(
 const replyImages = ref([])
 const uploading = ref(false)
 const fileInput = ref(null)
+// EmojiEditor 实例：回复框的图标工具栏要调 openEmoji
+const editorRef = ref(null)
 
 async function onPickImages(e) {
   const files = Array.from(e.target.files || [])
@@ -647,6 +663,41 @@ function submitReply() {
   gap: 8px;
   margin-top: 6px;
 }
+/* 回复框工具栏：图标按钮，与根评论、发布动态保持同一套观感 */
+.reply-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.reply-tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.reply-tool:hover:not(:disabled) {
+  color: var(--primary);
+  border-color: var(--primary-soft);
+  background: var(--accent-wash);
+}
+.reply-tool:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.reply-tool-tip {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-light);
+}
+
 /* 回复可见范围：选择器靠左，取消 / 发送靠右 */
 .reply-scope {
   margin-right: auto;
@@ -758,6 +809,16 @@ function submitReply() {
   .comment-item {
     gap: 10px;
     padding: 14px 0;
+  }
+  /* 触屏上按钮要大一些，32px 的图标按钮太难点 */
+  .reply-tools {
+    gap: 8px;
+    margin: 8px 0 10px;
+  }
+  .reply-tool {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
   }
   /* AvatarFrame 的尺寸是内联 style（40px），移动端要缩小只能 !important */
   .comment-avatar :deep(.avatar-frame) {

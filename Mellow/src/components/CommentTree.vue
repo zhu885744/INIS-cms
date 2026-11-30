@@ -17,31 +17,56 @@
           <span v-else-if="myTitle" :class="['title-tag', myTitleClass]">{{ myTitle }}</span>
         </div>
         <template v-if="userStore.isLogged">
+          <!-- hide-toolbar：工具栏改为下方那排图标按钮（与发布动态同一套观感），
+               窄屏也不会把「上传图片 / 附件库」的文字按钮挤成一团 -->
           <EmojiEditor
+            ref="editorRef"
             v-model="newComment"
             placeholder="写下你的评论…"
-          >
-            <template #extra>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
-                :class="{ 'is-loading': uploading }"
-                title="上传图片"
-                @click="fileInput?.click()"
-              >
-                <i class="bi bi-image" />
-                {{ uploading ? '上传中…' : '上传图片' }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
-                title="从附件库选择已有图片"
-                @click="showLibrary = true"
-              >
-                <i class="bi bi-folder2-open" /> 附件库
-              </button>
-            </template>
-          </EmojiEditor>
+            inline-picker
+            hide-toolbar
+          />
+
+          <div class="root-tools">
+            <button
+              type="button"
+              class="root-tool"
+              title="插入表情"
+              @mousedown.prevent
+              @click="editorRef?.openEmoji()"
+            >
+              <i class="bi bi-emoji-smile" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="root-tool"
+              title="@ 提及用户"
+              @mousedown.prevent
+              @click="editorRef?.openMention()"
+            >
+              <i class="bi bi-at" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="root-tool"
+              title="上传图片"
+              :disabled="uploading"
+              @mousedown.prevent
+              @click="fileInput?.click()"
+            >
+              <i class="bi" :class="uploading ? 'bi-hourglass-split' : 'bi-image'" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="root-tool"
+              title="从附件库选择已有图片"
+              @mousedown.prevent
+              @click="showLibrary = true"
+            >
+              <i class="bi bi-folder2-open" aria-hidden="true" />
+            </button>
+            <span v-if="newImages.length" class="root-tool-tip">已选 {{ newImages.length }} 张</span>
+          </div>
           <!-- 已选图片预览（实况图只显示封面 + LIVE 角标） -->
           <div v-if="newImages.length" class="img-preview">
             <div v-for="(img, i) in newImages" :key="img.image || i" class="img-thumb">
@@ -63,7 +88,6 @@
             <ScopeRadio v-model="scope" :options="scopeOptions" />
           </div>
           <div class="root-actions">
-            <span v-if="newImages.length" class="img-tip">已选 {{ newImages.length }} 张图片</span>
             <button
               class="btn btn-primary btn-sm btn-block"
               :disabled="(!newComment.trim() && !newImages.length) || uploading"
@@ -444,6 +468,8 @@ function onReply(comment) {
 const newImages = ref([])
 const uploading = ref(false)
 const fileInput = ref(null)
+// EmojiEditor 实例：工具栏按钮要调它的 openEmoji / openMention
+const editorRef = ref(null)
 
 // 选择图片后立即上传，仅保存返回的 URL
 async function onPickImages(e) {
@@ -825,6 +851,67 @@ defineExpose({ load })
   justify-content: flex-end;
   gap: 10px;
   margin-top: 8px;
+}
+/* 评论工具栏：图标按钮，观感与发布动态一致；窄屏加大到 40px 方便点 */
+.root-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.root-tool {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.root-tool:hover:not(:disabled) {
+  color: var(--primary);
+  border-color: var(--primary-soft);
+  background: var(--accent-wash);
+}
+.root-tool:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.root-tool-tip {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-light);
+}
+
+@media (max-width: 640px) {
+  .root-comment-box {
+    padding: 10px;
+    gap: 8px;
+  }
+  .root-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .root-tools {
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+  .root-tool {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+  .root-actions {
+    margin-top: 10px;
+  }
+  .root-actions .btn {
+    min-height: 40px;
+    font-size: 14px;
+  }
 }
 .hidden-file {
   display: none;
