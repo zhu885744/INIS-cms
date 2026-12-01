@@ -144,7 +144,7 @@ func (this *Notification) fromUserSync(wg *sync.WaitGroup, result *any) {
 
 	if this.FromUid > 0 {
 		user, _ := facade.DB.Model(&Users{}).Find(this.FromUid)
-		*result = utils.Map.WithField(user, []string{"id", "nickname", "avatar", "description", "title"})
+		*result = utils.Map.WithField(user, []string{"id", "user_no", "nickname", "avatar", "description", "title"})
 	}
 }
 

@@ -182,6 +182,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { fromNow } from '@/utils/time'
+import { authorPath } from '@/utils/author'
 import {
   isAdmin as helperIsAdmin,
   pickUserLevel,
@@ -393,8 +394,9 @@ watch(
 const author = computed(() => props.moment.result?.author || props.moment.user)
 // 作者信息：等级/头衔 + 跳转作者主页（与评论一致）
 const authorLink = computed(() => {
-  const id = author.value?.id || props.moment.uid
-  return id ? `/author/${id}` : ''
+  // 作者对象里带 user_no：优先 /author/n10001，缺失时回退主键
+  const user = author.value || { id: props.moment.uid }
+  return authorPath(user)
 })
 const authorLevel = computed(() => pickUserLevel(author.value))
 const authorTitle = computed(() => pickUserTitle(author.value))

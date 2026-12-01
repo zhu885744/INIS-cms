@@ -203,6 +203,7 @@ import FormInput from '@/components/form/FormInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { call } from '@/api/request'
 import { fromNow } from '@/utils/time'
+import { authorPath } from '@/utils/author'
 
 const route = useRoute()
 const router = useRouter()
@@ -657,7 +658,8 @@ function goResult(item) {
       if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer')
       break
     case 'users':
-      if (item.id) router.push(`/author/${item.id}`)
+      // 用户号优先：搜索结果里已带 user_no，地址栏直接就是 /author/n10001
+      if (authorPath(item)) router.push(authorPath(item))
       break
     case 'moments':
       // 动态列表页已下线，直接进动态详情（/moments/:id）

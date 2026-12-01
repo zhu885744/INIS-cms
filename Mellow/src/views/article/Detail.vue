@@ -216,6 +216,7 @@ import { renderMarkdown } from '@/utils/markdown'
 import { sanitizeHtml, isRichTextEditor } from '@/utils/html'
 import { toast } from '@/utils/toast'
 import { stripArticleMarkup } from '@/utils/helper'
+import { authorPath } from '@/utils/author'
 import { openLightbox } from '@/utils/lightbox'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 
@@ -317,11 +318,8 @@ function onContentClick(e) {
 }
 
 const author = computed(() => article.value?.result?.author || null)
-// 作者主页链接（无 id 时标题区退化为不可点击的纯文本）
-const authorLink = computed(() => {
-  const id = author.value?.id
-  return id ? `/author/${id}` : ''
-})
+// 作者主页链接（无 id 时标题区退化为不可点击的纯文本）；优先用户号
+const authorLink = computed(() => authorPath(author.value))
 // 上一篇 / 下一篇：后端在详情里按发布顺序给出相邻文章（只含已发布且审核通过的）
 const prevArticle = computed(() => article.value?.prev || null)
 const nextArticle = computed(() => article.value?.next || null)

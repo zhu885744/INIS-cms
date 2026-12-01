@@ -235,6 +235,7 @@ import { useRouter } from 'vue-router'
 import { formatDate } from '@/utils/time'
 import { useUserStore } from '@/stores/user'
 import { isAdmin, pickCommentAuthor, getTitleColorClass, pickUserTitlePayload } from '@/utils/helper'
+import { authorPath } from '@/utils/author'
 import AvatarFrame from './AvatarFrame.vue'
 import TitleBadge from './TitleBadge.vue'
 import WearingBadge from './WearingBadge.vue'
@@ -308,11 +309,8 @@ function preview(index) {
   openLightbox(images.value, index)
 }
 
-// 作者主页链接（作者 id 存在时才可点击）
-const authorLink = computed(() => {
-  const id = author.value?.id
-  return id ? `/author/${id}` : ''
-})
+// 作者主页链接：优先用户号（/author/n10001），缺失时回退主键
+const authorLink = computed(() => authorPath(author.value))
 function goAuthor() {
   if (authorLink.value) router.push(authorLink.value)
 }

@@ -266,7 +266,7 @@ func (this *UserBlocks) userBrief(uid int) map[string]any {
 		return map[string]any{"id": uid}
 	}
 
-	user := utils.Map.WithField(item, []string{"id", "nickname", "avatar", "description", "title"})
+	user := utils.Map.WithField(item, []string{"id", "user_no", "nickname", "avatar", "description", "title"})
 	model.SanitizeAuthor(user)
 
 	return user

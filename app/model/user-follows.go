@@ -61,7 +61,7 @@ func (this *UserFollows) followUser(wg *sync.WaitGroup, result *any, uid int) {
 	defer wg.Done()
 
 	user := make(map[string]any)
-	allow := []string{"id", "nickname", "avatar", "description", "json", "result", "title", "exp"}
+	allow := []string{"id", "user_no", "nickname", "avatar", "description", "json", "result", "title", "exp"}
 	item, _ := facade.DB.Model(&Users{}).Find(uid)
 
 	if !utils.Is.Empty(item) {
@@ -315,8 +315,9 @@ func (this *UserFollows) FilterFollowerUids(uid int, uids []int) map[int]bool {
 // filterUidSet - 批量筛出「uid 关注了 uids 里的哪些人」/「uids 里的哪些人关注了 uid」
 //
 // field 为被统计的一方：
-//   scopeFollowUid=true  → 查 uid 关注的 follow_uid 落在 uids 里的记录（返回 follow_uid）
-//   scopeFollowUid=false → 查 uid 的粉丝 uid 落在 uids 里的记录（返回 uid）
+//
+//	scopeFollowUid=true  → 查 uid 关注的 follow_uid 落在 uids 里的记录（返回 follow_uid）
+//	scopeFollowUid=false → 查 uid 的粉丝 uid 落在 uids 里的记录（返回 uid）
 func (this *UserFollows) filterUidSet(field string, uid int, uids []int, scopeFollowUid bool) map[int]bool {
 	result := make(map[int]bool)
 	if uid <= 0 || len(uids) == 0 {

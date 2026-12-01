@@ -48,7 +48,7 @@
             <ul v-else class="af-list">
               <li v-for="item in list" :key="item.id" class="af-item">
                 <RouterLink
-                  :to="`/author/${item.id}`"
+                  :to="authorPath(item)"
                   class="af-avatar"
                   :title="`查看 ${plainName(item) || 'TA'} 的主页`">
                   <img v-if="item.avatar" :src="fullUrl(item.avatar)" alt="" loading="lazy" />
@@ -112,6 +112,7 @@ import FormInput from '@/components/form/FormInput.vue'
 import { nextTick, ref, watch } from 'vue'
 import { call } from '@/api/request'
 import { getFullUrl } from '@/utils/emoji'
+import { authorPath } from '@/utils/author'
 import { toast } from '@/utils/toast'
 import { useUserStore } from '@/stores/user'
 

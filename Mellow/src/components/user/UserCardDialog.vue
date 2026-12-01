@@ -32,7 +32,7 @@
             <p class="uc-desc">{{ profile.description || '这个人很懒，什么都没写' }}</p>
 
             <footer class="uc-actions">
-              <RouterLink :to="`/author/${profile.id}`" class="btn btn-sm" @click="close">
+              <RouterLink :to="authorPath(profile)" class="btn btn-sm" @click="close">
                 <i class="bi bi-person-badge" aria-hidden="true" />查看主页
               </RouterLink>
               <RouterLink v-if="!isSelf" :to="`/chat/${profile.id}`" class="btn btn-primary btn-sm" @click="close">
@@ -63,6 +63,7 @@
 import { computed, ref, watch } from 'vue'
 import { getUser } from '@/api/users'
 import { getFullUrl } from '@/utils/emoji'
+import { authorPath } from '@/utils/author'
 import { useUserStore } from '@/stores/user'
 
 const props = defineProps({

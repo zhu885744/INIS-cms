@@ -12,6 +12,7 @@
  * 共用本模块，避免两处维护两份跳转规则。
  */
 import { getComment } from '@/api/comment'
+import { authorPath } from '@/utils/author'
 
 /**
  * 内容类型 → 详情地址
@@ -82,8 +83,8 @@ export async function notificationLink(n) {
       // 认证（审核结果 / 后台改资料）：去「我的认证」看状态与最新资料
       return '/user/verification'
     case 'user':
-      // 用户主页打赏 / 关注 / 提及
-      return bindId ? `/author/${bindId}` : ''
+      // 用户主页打赏 / 关注 / 提及：通知里带了用户对象就优先用用户号
+      return authorPath(n?.user) || (bindId ? `/author/${bindId}` : '')
     case 'comment':
       return commentLink(bindId)
     default:

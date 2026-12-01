@@ -149,6 +149,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fromNow } from '@/utils/time'
+import { authorPath } from '@/utils/author'
 import {
   truncate,
   pickUserLevel,
@@ -196,8 +197,9 @@ const defaultAvatar =
 
 const author = computed(() => props.article.result?.author || props.article.user || null)
 const authorLink = computed(() => {
-  const id = author.value?.id || props.article.uid
-  return id ? `/author/${id}` : ''
+  // 作者对象里带 user_no（后端已补）：优先 /author/n10001，缺失时回退主键
+  const user = author.value || { id: props.article.uid }
+  return authorPath(user)
 })
 const authorLevel = computed(() => pickUserLevel(author.value))
 const authorTitle = computed(() => pickUserTitle(author.value))

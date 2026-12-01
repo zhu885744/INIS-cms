@@ -287,6 +287,7 @@ import { useSiteStore } from '@/stores/site'
 import { normalizeSidebarConfig } from '@/utils/sidebar'
 import { canEnterAdmin, pickUserLevel } from '@/utils/helper'
 import { safeUrl } from '@/utils/url'
+import { authorPath } from '@/utils/author'
 import { useRouter, useRoute } from 'vue-router'
 
 const userStore = useUserStore()
@@ -319,11 +320,8 @@ const userMenuOpen = ref(false)
 const userMenuRef = ref(null)
 const loggingOut = ref(false)
 
-// 我的主页：有 uid 就去作者主页，取不到就退回用户中心
-const profileLink = computed(() => {
-  const id = userStore.user?.id
-  return id ? `/author/${id}` : '/user'
-})
+// 我的主页：有 uid 就去作者主页（优先用户号），取不到就退回用户中心
+const profileLink = computed(() => authorPath(userStore.user) || '/user')
 
 // 等级展示用统一取值（result.level.current / users_rating 两种结构都兼容）
 const userLevel = computed(() => pickUserLevel(userStore.user))

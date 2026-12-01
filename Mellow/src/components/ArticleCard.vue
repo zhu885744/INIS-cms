@@ -36,7 +36,7 @@
         </p>
         <div class="article-foot">
           <span v-if="author" class="meta-stat">
-            <router-link :to="`/author/${author.id}`">{{ author.nickname }}</router-link>
+            <router-link :to="authorPath(author)">{{ author.nickname }}</router-link>
           </span>
           <span class="meta-stat">{{ article.views || 0 }} 次阅读</span>
           <span v-if="showComment" class="meta-stat">{{ commentCount }} 评论</span>
@@ -51,6 +51,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatDate } from '@/utils/time'
 import { truncate, stripArticleMarkup } from '@/utils/helper'
+import { authorPath } from '@/utils/author'
 import EmojiText from '@/components/EmojiText.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
 import { thumbUrl } from '@/utils/image'

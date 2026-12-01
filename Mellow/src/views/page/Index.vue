@@ -133,6 +133,7 @@ import {
 } from '@/api/tags'
 import { useUserStore } from '@/stores/user'
 import { formatDate } from '@/utils/time'
+import { authorPath } from '@/utils/author'
 import { renderMarkdown } from '@/utils/markdown'
 import { toast } from '@/utils/toast'
 import { openLightbox } from '@/utils/lightbox'
@@ -206,10 +207,8 @@ const tagList = computed(() => {
   return Array.isArray(t) ? t : []
 })
 
-const authorLink = computed(() => {
-  const id = author.value?.id
-  return id ? `/author/${id}` : ''
-})
+// 作者主页链接：优先用户号，缺失时回退主键
+const authorLink = computed(() => authorPath(author.value))
 
 // 点击页面内容中的图片时打开灯箱（事件委托，兼容 v-html 渲染的图片）
 function onContentClick(e) {

@@ -68,11 +68,11 @@ func initCommentData() {
 
 	// 确保默认文章已存在，避免异步初始化顺序问题
 	article := Article{
-		Uid:    1,
-		Title:  "欢迎使用 inis",
+		Uid:     1,
+		Title:   "欢迎使用 inis",
 		Content: "如果您看到这篇文章，表示您的 blog 已经安装成功.",
-		Audit:  1,
-		Status: 1,
+		Audit:   1,
+		Status:  1,
 	}
 	exist, _ := facade.DB.Model(&Article{}).Where("title", "欢迎使用 inis").Exist()
 	if !exist {
@@ -129,7 +129,7 @@ func (this *Comment) syncResult() (result map[string]any) {
 
 func (this *Comment) authorSync(result *any) {
 	user, _ := facade.DB.Model(&Users{}).Find(this.Uid)
-	author := utils.Map.WithField(user, []string{"id", "nickname", "avatar", "title", "description", "json", "result"})
+	author := utils.Map.WithField(user, []string{"id", "user_no", "nickname", "avatar", "title", "description", "json", "result"})
 	// 公开内容里内嵌的作者：清洗 result.auth（权限组）与封禁记录里的管理侧字段
 	SanitizeAuthor(author)
 	*result = author

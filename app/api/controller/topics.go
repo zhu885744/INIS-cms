@@ -852,7 +852,7 @@ func (this *Topics) moderator(uid int) any {
 		return nil
 	}
 
-	author := utils.Map.WithField(user, []string{"id", "nickname", "avatar", "description", "title"})
+	author := utils.Map.WithField(user, []string{"id", "user_no", "nickname", "avatar", "description", "title"})
 	model.SanitizeAuthor(author)
 
 	return author

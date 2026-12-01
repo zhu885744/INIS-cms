@@ -18,7 +18,7 @@
       <div class="user-desc">{{ user?.description || '这个人很懒，什么都没留下' }}</div>
       <div class="user-actions">
         <RouterLink to="/user" class="btn btn-sm btn-ghost"><i class="bi bi-person" /> 用户中心</RouterLink>
-        <RouterLink :to="`/author/${user?.id}`" class="btn btn-sm btn-ghost"><i class="bi bi-person-square" /> 用户主页</RouterLink>
+        <RouterLink :to="authorPath(user)" class="btn btn-sm btn-ghost"><i class="bi bi-person-square" /> 用户主页</RouterLink>
         <RouterLink to="/manage" class="btn btn-sm btn-ghost"><i class="bi bi-grid-1x2" /> 创作中心</RouterLink>
         <RouterLink to="/manage/posts/write" class="btn btn-sm btn-ghost"><i class="bi bi-pencil-square" /> 写文章</RouterLink>
       </div>
@@ -49,6 +49,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { resolveFrameRender } from '@/utils/frameRender'
+import { authorPath } from '@/utils/author'
 import AvatarFrame from '@/components/AvatarFrame.vue'
 import touxiang from '@/assets/img/touxiang.webp'
 

@@ -204,7 +204,7 @@
             <i class="bi bi-chevron-left" aria-hidden="true" />
           </button>
 
-          <RouterLink v-if="target?.id" :to="`/author/${target.id}`" class="msg-peer" title="查看 TA 的主页">
+          <RouterLink v-if="target?.id" :to="authorPath(target)" class="msg-peer" title="查看 TA 的主页">
             <img class="msg-peer-avatar" :src="target.avatar || defaultAvatar" alt="" loading="lazy" />
             <span class="msg-peer-info">
               <span class="msg-peer-name">{{ target.nickname || `用户 #${activeUid}` }}</span>
@@ -506,6 +506,7 @@ import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { fromNow, formatTime } from '@/utils/time'
 import { openLightbox } from '@/utils/lightbox'
+import { authorPath } from '@/utils/author'
 import { getFullUrl, renderEmojiWithBreaks } from '@/utils/emoji'
 import { uploadAttachments } from '@/api/attachment'
 import { useDesktopNotice } from '@/composables/useDesktopNotice'
