@@ -162,10 +162,10 @@
             <strong>{{ stats.article }}</strong>
             <span>文章</span>
           </button>
-          <div class="hero-stat is-static">
+          <button type="button" class="hero-stat" @click="switchTab('moment')">
             <strong>{{ stats.moment }}</strong>
             <span>动态</span>
-          </div>
+          </button>
           <button type="button" class="hero-stat" @click="switchTab('follow')">
             <strong>{{ stats.follow }}</strong>
             <span>关注</span>
@@ -238,6 +238,25 @@
           </template>
         </template>
 
+        <!-- 动态列表：复用首页的动态卡片（compact 模式：正文截断、图片只展示前几张） -->
+        <template v-else-if="tab === 'moment'">
+          <div v-if="!list.length" class="empty-row">
+            <EmptyState :text="emptyText" />
+          </div>
+          <template v-else>
+            <div class="flow">
+              <MomentCard v-for="m in list" :key="m.id" :moment="m" />
+            </div>
+            <div v-if="!finished" class="load-more">
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="loading" @click="loadMore">
+                <span v-if="loading" class="spinner spinner-sm" />
+                {{ loading ? '加载中…' : '加载更多' }}
+              </button>
+            </div>
+            <p v-else class="list-end">没有更多了</p>
+          </template>
+        </template>
+
         <!-- 粉丝 / 关注 列表 -->
         <template v-else-if="tab === 'fans' || tab === 'follow'">
           <!-- 粉丝管理条：只有本人在自己的粉丝列表里看得到 -->
@@ -289,7 +308,10 @@
                 class="row-check"
                 :value="item.id"
                 :aria-label="`选择 ${item.nickname || '用户'}`" />
-              <RouterLink :to="`/author/${item.uid || item.user_id || item.id}`" class="row-link">
+              <RouterLink
+                :to="authorPath({ user_no: item.user_no, uid: item.uid || item.user_id || item.id })"
+                class="row-link"
+              >
                 <img
                   :src="thumbUrl(item.avatar || defaultAvatar, 88)"
                   class="row-avatar"
@@ -379,7 +401,7 @@
           @wheel="onSuggestWheel"
         >
         <article v-for="u in suggestions" :key="u.id" class="suggest-card">
-          <RouterLink :to="`/author/${u.id}`" class="suggest-card-link">
+          <RouterLink :to="authorPath(u)" class="suggest-card-link">
             <img
               :src="thumbUrl(u.avatar || defaultAvatar, 96)"
               class="suggest-avatar"
@@ -466,6 +488,8 @@ import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ArticleCard from '@/components/ArticleCard.vue'
+import MomentCard from '@/components/MomentCard.vue'
+import { listMoments } from '@/api/moments'
 import AvatarFrame from '@/components/AvatarFrame.vue'
 import CardActionMenu from '@/components/CardActionMenu.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -481,6 +505,7 @@ import RewardDialog from '@/components/RewardDialog.vue'
 import { blockUser, unblockUser, blockStatus } from '@/api/user-blocks'
 import { createReport } from '@/api/report'
 import { getUser, getUserByNo } from '@/api/users'
+import { authorPath } from '@/utils/author'
 import ShareDialog from '@/components/ShareDialog.vue'
 import { getAuthorArticles } from '@/api/article'
 import { myLikes, myCollects } from '@/api/tags'
@@ -741,6 +766,7 @@ const who = computed(() => (isSelf.value ? '我' : 'TA'))
 // 标签文案不再带「TA的」前缀：主页已经是这个人的主页，前缀只会让 5 个标签排不下
 const TABS = computed(() => [
   { key: 'article', label: '文章', count: stats.value.article },
+  { key: 'moment', label: '动态', count: stats.value.moment },
   { key: 'fans', label: '粉丝', count: stats.value.fans },
   { key: 'follow', label: '关注', count: stats.value.follow },
   { key: 'like', label: '点赞', count: null },
@@ -749,6 +775,7 @@ const TABS = computed(() => [
 
 const emptyText = computed(() => {
   if (tab.value === 'article') return `${who.value}还没有发布文章`
+  if (tab.value === 'moment') return `${who.value}还没有发布动态`
   if (tab.value === 'fans') return `${who.value}还没有粉丝`
   if (tab.value === 'follow') return `${who.value}还没有关注任何人`
   if (tab.value === 'like') return `${who.value}还没有点赞内容`
@@ -952,6 +979,18 @@ async function loadProfile() {
       title: u.title || '',
       json: u.json || {}
     }
+    // 地址栏统一成用户号：/author/12 → /author/n10001
+    //
+    // 用 replace 而不是 push：不进历史栈，刷新 / 复制地址拿到的都是用户号，
+    // 站内仍可以继续用 /author/{id} 的旧链接（进来后自动纠正）。
+    if (!byUserNo.value && profile.value.user_no) {
+      router.replace({
+        name: 'author',
+        params: { id: `n${profile.value.user_no}` },
+        query: route.query
+      })
+    }
+
     // 等级：兼容 result.level.current 与 users_rating.grade 两种结构
     const lv = u.result?.level?.current || u.users_rating?.users_grade
     level.value = lv?.value || u.users_rating?.grade || u.grade || 0
@@ -1401,6 +1440,16 @@ async function load() {
       res = await getAuthorArticles(uid.value, { page: page.value, limit: pageSize })
       list.value = page.value === 1 ? (res.data?.data || []) : [...list.value, ...(res.data?.data || [])]
       finished.value = (res.data?.data || []).length < pageSize
+    } else if (tab.value === 'moment') {
+      // 只看该用户已发布且审核通过的动态；置顶优先（order 用 listMoments 的默认值）
+      res = await listMoments({
+        page: page.value,
+        limit: pageSize,
+        where: { uid: uid.value, audit: 1, status: 1 }
+      })
+      const items = res.data?.data || []
+      list.value = page.value === 1 ? items : [...list.value, ...items]
+      finished.value = items.length < pageSize
     } else if (tab.value === 'fans' || tab.value === 'follow') {
       await loadFollowList(tab.value)
     } else if (tab.value === 'like') {
@@ -1506,6 +1555,12 @@ onMounted(async () => {
 })
 
 watch(() => route.params.id, async () => {
+  // 上面那次 replace 只是把 /author/12 换成 /author/n10001，人没变：
+  // 命中同一个用户号时直接返回，避免整页重新加载一次
+  if (byUserNo.value && profile.value.user_no && routeParam.value.slice(1) === String(profile.value.user_no)) {
+    return
+  }
+
   // 切换用户主页：重置封禁状态，新主页若被封禁会重新自动弹窗
   banInfo.value = null
   banShown.value = false
@@ -1939,6 +1994,8 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
 .panel-body {
   padding: 4px 18px 18px;
 }
+
+
 
 /* ---------- 子分类（点赞 / 收藏） ---------- */
 .sub-tab-bar {
