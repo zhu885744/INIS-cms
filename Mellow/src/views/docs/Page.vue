@@ -1,6 +1,29 @@
 <template>
   <article v-if="loading" class="docs-state">加载中…</article>
 
+  <!-- 需要访问密码：正文不下发，先让访客解锁 -->
+  <article v-else-if="needPassword" class="docs-pass">
+    <i class="bi bi-shield-lock" aria-hidden="true" />
+    <h1 class="docs-pass-title">{{ needPassword.label }}需要访问密码</h1>
+    <p class="docs-pass-desc">验证后 7 天内免输入</p>
+
+    <form class="docs-pass-form" @submit.prevent="submitPassword">
+      <input
+        v-model="passwordInput"
+        type="password"
+        class="docs-pass-input"
+        placeholder="请输入访问密码"
+        autocomplete="current-password"
+        aria-label="访问密码"
+      />
+      <button type="submit" class="btn btn-primary btn-sm" :disabled="unlocking">
+        {{ unlocking ? '验证中…' : '解锁' }}
+      </button>
+    </form>
+
+    <p v-if="passwordError" class="docs-pass-error">{{ passwordError }}</p>
+  </article>
+
   <article v-else-if="!page" class="docs-state">
     <h1 class="docs-state-title">文档不存在</h1>
     <p class="docs-state-desc">这篇文档可能已下线，或需要登录后查看。</p>
@@ -119,6 +142,56 @@ const feedbackDone = ref(false)
 const contentRef = ref(null)
 const toc = ref([])
 
+// 访问密码：后端返回 need_password 时，正文不渲染，先展示解锁卡片
+const needPassword = ref(null)
+const passwordInput = ref('')
+const passwordError = ref('')
+const unlocking = ref(false)
+
+/** 后端用 403 + data.need_password 标记「需要密码」，两种返回路径（正常响应 / reject）都要认 */
+function isNeedPassword(payload) {
+  return payload?.code === 403 && payload?.data?.need_password
+}
+
+function applyNeedPassword(data) {
+  needPassword.value = {
+    label: data?.label || '该内容',
+    scope: data?.scope || ''
+  }
+  page.value = null
+}
+
+async function submitPassword() {
+  const password = passwordInput.value.trim()
+  if (!password) {
+    passwordError.value = '请输入访问密码'
+    return
+  }
+
+  unlocking.value = true
+  passwordError.value = ''
+  try {
+    const res = await call('docs', 'unlock', {
+      method: 'POST',
+      // 密码错误在卡片里提示，不要额外弹一个全局 toast
+      config: { silent: true },
+      data: { version: props.version, password }
+    })
+    if (res?.code !== 200) {
+      passwordError.value = res?.msg || '访问密码不正确'
+      return
+    }
+
+    // 解锁成功后服务端已写好 cookie，重新拉一次正文
+    await load()
+    await afterRender()
+  } catch (err) {
+    passwordError.value = err?.msg || '访问密码不正确'
+  } finally {
+    unlocking.value = false
+  }
+}
+
 const commentsCount = ref(0)
 
 // 评论开关：show 决定整块是否展示，allow 只隐藏发表框（与文章详情页口径一致）
@@ -140,15 +213,41 @@ async function afterRender() {
     return
   }
 
-  const headings = Array.from(root.querySelectorAll('h2, h3'))
-  toc.value = headings.map((el, index) => {
-    if (!el.id) el.id = `docs-heading-${index + 1}`
-    return {
-      level: Number(el.tagName.slice(1)),
-      id: el.id,
-      text: (el.textContent || '').trim()
-    }
-  })
+  // 优先用后端生成的 TOC：h2~h4、锚点稳定、中文标题也能用。
+  // 前端只负责按文档顺序把 id 贴到对应级别的标题上，不再自己猜锚点。
+  const serverToc = Array.isArray(page.value?.toc) ? page.value.toc : []
+  const headings = Array.from(root.querySelectorAll('h2, h3, h4'))
+
+  if (serverToc.length) {
+    let cursor = 0
+    headings.forEach((el) => {
+      const level = Number(el.tagName.slice(1))
+      const expect = serverToc[cursor]
+
+      // 级别对得上才消费一条，避免正文里混入的非标题 h 元素把顺序带偏
+      if (expect && Number(expect.level) === level) {
+        if (expect.id) el.id = expect.id
+        cursor += 1
+      } else if (!el.id) {
+        el.id = `docs-heading-${cursor + 1}`
+      }
+    })
+
+    toc.value = serverToc.map((item) => ({
+      level: Number(item.level) || 2,
+      id: item.id,
+      text: item.text
+    }))
+  } else {
+    toc.value = headings.map((el, index) => {
+      if (!el.id) el.id = `docs-heading-${index + 1}`
+      return {
+        level: Number(el.tagName.slice(1)),
+        id: el.id,
+        text: (el.textContent || '').trim()
+      }
+    })
+  }
 
   root.querySelectorAll('a[href^="http"]').forEach((link) => {
     link.target = '_blank'
@@ -187,16 +286,33 @@ async function load() {
   try {
     const res = await call('docs', 'one', {
       method: 'GET',
+      // 需要密码不算错误：由页面展示解锁卡片，别弹全局 toast。
+      // 解锁后要重新请求同一个 URL，关掉 GET 去重，避免拿到上一轮的 403。
+      config: { silent: true, dedupe: false },
       params: {
         version: props.version,
         group: props.group,
         slug: props.slug
       }
     })
+
+    if (isNeedPassword(res)) {
+      applyNeedPassword(res.data)
+      return
+    }
+
+    needPassword.value = null
     page.value = res?.data || null
     // 评论数先取详情里的口径，CommentTree 加载完会再覆盖一次
     commentsCount.value = Number(page.value?.comment?.count) || 0
-  } catch {
+  } catch (err) {
+    // 拦截器对 code=403 是 reject，密码标记只能从错误对象里取
+    if (isNeedPassword(err)) {
+      applyNeedPassword(err.data)
+      return
+    }
+
+    needPassword.value = null
     page.value = null
   } finally {
     loading.value = false
@@ -310,6 +426,11 @@ watch(
 .docs-toc-link.is-lv3 {
   padding-left: 12px;
 }
+/* 后端 TOC 现在到 h4，多一级缩进 */
+.docs-toc-link.is-lv4 {
+  padding-left: 24px;
+  font-size: 12px;
+}
 
 /* 反馈 */
 .docs-feedback {
@@ -372,6 +493,63 @@ watch(
   padding: 40px 0;
   text-align: center;
   color: var(--text-muted);
+}
+
+/* 访问密码解锁卡片 */
+.docs-pass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  margin: 48px auto;
+  padding: 28px 24px;
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+}
+.docs-pass > .bi {
+  font-size: 30px;
+  color: var(--primary);
+}
+.docs-pass-title {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.docs-pass-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-light);
+}
+.docs-pass-form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+.docs-pass-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  outline: none;
+}
+.docs-pass-input:focus {
+  border-color: var(--primary-soft);
+}
+.docs-pass-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
 }
 .docs-state-title {
   margin: 0 0 8px;

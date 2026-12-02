@@ -30,15 +30,40 @@
     <p v-else-if="!loading" class="docs-empty">
       还没有可访问的文档项目，请先在后台「文档库」中创建并启用。
     </p>
+
+    <!-- 最近更新：跨项目，按更新时间倒序 -->
+    <section v-if="recent.length" class="docs-recent">
+      <h2 class="docs-recent-title">
+        <i class="bi bi-clock-history" aria-hidden="true" /> 最近更新
+      </h2>
+      <ul class="docs-recent-list">
+        <li v-for="item in recent" :key="item.id">
+          <RouterLink :to="item.path" class="docs-recent-item">
+            <span class="docs-recent-name">{{ item.title }}</span>
+            <span class="docs-recent-meta">
+              <span class="docs-recent-project">{{ projectName(item.version) }}</span>
+              <span>{{ fromNow(item.update_time) }}</span>
+            </span>
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
   </article>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { listDocsProjects } from '@/api/docs'
+import { listDocsProjects, recentDocs } from '@/api/docs'
+import { fromNow } from '@/utils/time'
 
 const projects = ref([])
+const recent = ref([])
 const loading = ref(true)
+
+// 最近更新里只有项目 slug，这里映射成项目名展示
+function projectName(slug) {
+  return projects.value.find((item) => item.slug === slug)?.name || slug
+}
 
 // 后台自定义图标为空时给个兜底，避免出现空白方块
 const DEFAULT_ICON = 'bi bi-journal-bookmark'
@@ -51,8 +76,13 @@ function iconOf(item) {
 async function load() {
   loading.value = true
   try {
-    const res = await listDocsProjects()
-    projects.value = res?.data || []
+    // 两个请求互不依赖，并行拉；最近更新失败不影响项目列表
+    const [projectRes, recentRes] = await Promise.all([
+      listDocsProjects(),
+      recentDocs({ limit: 6 }).catch(() => null)
+    ])
+    projects.value = projectRes?.data || []
+    recent.value = recentRes?.data || []
   } catch {
     projects.value = []
   } finally {
@@ -155,6 +185,67 @@ onMounted(load)
   margin: 24px 0 0;
   font-size: 14px;
   color: var(--text-light);
+}
+
+/* 最近更新 */
+.docs-recent {
+  margin-top: 36px;
+}
+.docs-recent-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.docs-recent-title .bi {
+  color: var(--text-light);
+}
+.docs-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.docs-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.docs-recent-item:hover {
+  background: var(--bg-muted);
+}
+.docs-recent-name {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.docs-recent-meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-light);
+}
+.docs-recent-project {
+  padding: 0 6px;
+  line-height: 17px;
+  color: var(--primary);
+  background: var(--accent-wash);
+  border-radius: 4px;
 }
 
 @media (max-width: 900px) {

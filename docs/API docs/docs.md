@@ -72,9 +72,11 @@
 
 | 方法 | 路径 | 权限 | 说明 |
 | :--- | :--- | :--- | :--- |
-| GET | `/api/docs/one` | 公开 | 详情：`version` + `group`(目录 slug) + `slug`，或 `id` |
-| GET | `/api/docs/all` | 公开 | 列表，支持 `gid`、`status`、分页 |
-| GET | `/api/docs/search` | 公开 | 搜索：`keyword`，可选 `version`、`gid`、分页 |
+| GET | `/api/docs/one` | 公开 | 详情：`version` + `group`(目录 slug) + `slug`，或 `id`；返回含 `toc`（h2~h4 目录）与同目录的 `prev` / `next` |
+| GET | `/api/docs/all` | 公开 | 列表，支持 `gid`、`status`、分页；**默认不返回 `content`**，需要正文请传 `field` |
+| GET | `/api/docs/search` | 公开 | 搜索：`keyword`，可选 `version`、`gid`、分页；结果含 `snippet`（命中摘要）与 `title_hit`，标题命中排前面 |
+| GET | `/api/docs/recent` | 公开 | 最近更新的文档（跨项目）：`limit`（默认 6，上限 20） |
+| POST | `/api/docs/unlock` | 公开 | 访问密码解锁：`{"version":"latest","password":"xxx","id":1}`，成功写 7 天 cookie |
 | POST | `/api/docs/feedback` | 公开 | 反馈：`{"docs_id":1,"useful":1}` |
 | POST/PUT | `/api/docs/save` | 权限点 | 新建 / 更新，保存后写历史快照 |
 | POST/PUT | `/api/docs/sort` | 权限点 | 批量排序 |
@@ -86,6 +88,17 @@
 | PUT | `/api/docs/restore` | 权限点 | 恢复 |
 | GET | `/api/docs/feedback-stats` | 权限点 | 单篇反馈统计 |
 | POST | `/api/docs/import` | 权限点 | 导入 Markdown（单个 `.md` 或 `.zip`），`multipart/form-data` |
+| DELETE | `/api/docs/clear` | 权限点 | 清空回收站 |
+| GET | `/api/docs/export` | 权限点 | 导出 zip：`version` 必填，`gid` 可选（只导某个目录及其子目录） |
+
+### 访问密码
+
+项目级密码（`docs-project` 的 `password` 字段）作用于该项目下所有文档；文档级密码（`docs` 的 `password`）优先。
+
+- 保存时传明文 `password`：至少 4 个字符，入库前转 bcrypt；传空串表示取消密码，**不传表示保持原密码**
+- 未解锁时 `/api/docs/one` 返回 `code=403` + `data.need_password=true`，**不包含正文**
+- 解锁走 `/api/docs/unlock`，成功后写入 `inis_docs_pass`（HttpOnly，7 天）；同一 IP 10 分钟内最多尝试 10 次
+- 只对「公开」文档生效；`visible` 的登录 / 角色组限制优先级更高
 
 ### 导入接口
 

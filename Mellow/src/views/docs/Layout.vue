@@ -18,6 +18,39 @@
           @update:model-value="switchProject" />
       </div>
 
+      <!-- 项目内搜索：标题 + 正文，结果带命中摘要 -->
+      <div v-if="version" class="docs-search">
+        <input
+          v-model="keyword"
+          type="search"
+          class="docs-search-input"
+          placeholder="搜索本项目文档…"
+          aria-label="搜索本项目文档"
+        />
+        <div v-if="searching" class="docs-search-state">
+          <span class="spinner" aria-hidden="true" /> 搜索中…
+        </div>
+        <ul v-else-if="results.length" class="docs-search-list">
+          <li v-for="item in results" :key="item.id">
+            <RouterLink :to="item.path" class="docs-search-item" @click="closeSearch">
+              <span class="docs-search-title">
+                <template v-for="(part, index) in splitHit(item.title, keyword)" :key="index">
+                  <mark v-if="part.hit">{{ part.text }}</mark>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </span>
+              <span v-if="item.snippet" class="docs-search-snippet">
+                <template v-for="(part, index) in splitHit(item.snippet, keyword)" :key="index">
+                  <mark v-if="part.hit">{{ part.text }}</mark>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-else-if="searched && keyword.trim()" class="docs-search-empty">没有找到相关文档</p>
+      </div>
+
       <nav class="docs-nav" aria-label="文档目录">
         <RouterLink
           to="/docs"
@@ -83,7 +116,7 @@ import FormSelect from '@/components/form/FormSelect.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call } from '@/api/request'
-import { listDocsProjects } from '@/api/docs'
+import { listDocsProjects, searchDocs } from '@/api/docs'
 import NavNode from './NavNode.vue'
 
 const route = useRoute()
@@ -96,6 +129,78 @@ const drawerOpen = ref(false)
 
 // 未带项目名（/docs）时展示项目列表，不加载目录树
 const version = computed(() => String(route.params.version || ''))
+
+/* ---------------- 项目内搜索 ---------------- */
+
+const keyword = ref('')
+const results = ref([])
+const searching = ref(false)
+const searched = ref(false)
+let searchTimer = 0
+
+watch(keyword, (value) => {
+  window.clearTimeout(searchTimer)
+  results.value = []
+  searched.value = false
+
+  const word = value.trim()
+  if (!word || !version.value) return
+
+  // 输入停顿 300ms 再请求，避免每敲一个字都打一次接口
+  searchTimer = window.setTimeout(runSearch, 300)
+})
+
+async function runSearch() {
+  const word = keyword.value.trim()
+  if (!word || !version.value) return
+
+  searching.value = true
+  try {
+    const res = await searchDocs({ version: version.value, keyword: word, limit: 8 })
+    results.value = res?.code === 200 ? res.data?.data || [] : []
+    searched.value = true
+  } catch {
+    results.value = []
+  } finally {
+    searching.value = false
+  }
+}
+
+function closeSearch() {
+  keyword.value = ''
+  results.value = []
+  searched.value = false
+  drawerOpen.value = false
+}
+
+/**
+ * 按关键词切分文本并标记命中
+ *
+ * 不用 v-html：摘要来自文档正文，直接当 HTML 渲染等于允许正文里的标签执行。
+ */
+function splitHit(text, word) {
+  const raw = String(text || '')
+  const key = String(word || '').trim()
+  if (!raw || !key) return [{ text: raw, hit: false }]
+
+  const parts = []
+  const lower = raw.toLowerCase()
+  const lowerKey = key.toLowerCase()
+  let from = 0
+
+  while (from < raw.length) {
+    const at = lower.indexOf(lowerKey, from)
+    if (at < 0) {
+      parts.push({ text: raw.slice(from), hit: false })
+      break
+    }
+    if (at > from) parts.push({ text: raw.slice(from, at), hit: false })
+    parts.push({ text: raw.slice(at, at + key.length), hit: true })
+    from = at + key.length
+  }
+
+  return parts.length ? parts : [{ text: raw, hit: false }]
+}
 
 // 项目切换下拉（SelectMenu 选项格式：{ value, label }）
 const projectOptions = computed(() =>
@@ -147,6 +252,11 @@ function switchProject(next) {
 watch(
   version,
   (val) => {
+    // 切了项目，上一个项目的搜索结果与关键词都清掉
+    keyword.value = ''
+    results.value = []
+    searched.value = false
+
     if (val) loadTree()
     else {
       tree.value = []
@@ -207,6 +317,77 @@ onMounted(loadProjects)
 }
 .docs-version-row {
   padding: 0 8px 10px;
+}
+
+/* ---------- 项目内搜索 ---------- */
+.docs-search {
+  padding: 0 8px 8px;
+}
+.docs-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--bg-muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.docs-search-input:focus {
+  background: var(--bg-card);
+  border-color: var(--primary-soft);
+}
+.docs-search-state,
+.docs-search-empty {
+  margin: 8px 2px 0;
+  font-size: 11.5px;
+  color: var(--text-light);
+}
+.docs-search-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.docs-search-list {
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  list-style: none;
+}
+.docs-search-item {
+  display: block;
+  padding: 7px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.docs-search-item:hover {
+  background: var(--bg-muted);
+}
+.docs-search-title {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.docs-search-snippet {
+  display: -webkit-box;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-light);
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.docs-search mark {
+  padding: 0;
+  font-weight: 600;
+  color: var(--primary);
+  background: transparent;
 }
 
 .docs-nav {

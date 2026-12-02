@@ -22,6 +22,9 @@
           <button type="button" class="btn btn-sm" @click="openImportDialog">
             <i class="bi bi-upload" /> 导入
           </button>
+          <button type="button" class="btn btn-sm" :disabled="exporting" @click="exportProject">
+            <i class="bi bi-download" /> {{ exporting ? '导出中…' : '导出' }}
+          </button>
           <button type="button" class="btn btn-sm" @click="openGroupDialog(null, null)">
             <i class="bi bi-folder-plus" /> 新建目录
           </button>
@@ -360,7 +363,7 @@ import { toast } from '@/utils/toast'
 import {
   docsGroupTree, saveDocsGroup, removeDocsGroup,
   listDocs, removeDocs, sortDocs,
-  docsHistory, rollbackDocs, importDocs,
+  docsHistory, rollbackDocs, importDocs, downloadDocs,
   getDocsProject,
   restoreDocs, deleteDocs, clearDocsRecycle
 } from '@/api/docs'
@@ -435,6 +438,22 @@ const groupDialog = reactive({ open: false, form: emptyGroup() })
 const historyDialog = reactive({ open: false, loading: false, title: '', docsId: 0, list: [] })
 const importDialog = reactive({ open: false, file: null, gid: 0, overwrite: 1, result: null })
 const importing = ref(false)
+const exporting = ref(false)
+
+/** 导出当前项目：zip（Markdown + front-matter + 目录结构），可直接喂回导入或迁移到别的文档站 */
+async function exportProject() {
+  if (exporting.value || !slug.value) return
+
+  exporting.value = true
+  try {
+    await downloadDocs({ version: slug.value })
+    toast.success('导出包已开始下载')
+  } catch (err) {
+    toast.error(err?.message || '导出失败')
+  } finally {
+    exporting.value = false
+  }
+}
 const importFileRef = ref(null)
 
 const groupOptions = computed(() => {

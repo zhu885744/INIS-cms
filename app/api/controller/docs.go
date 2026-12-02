@@ -3,9 +3,11 @@ package controller
 import (
 	"crypto/md5"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
@@ -24,6 +26,16 @@ var docsAllowFields = []string{
 	"visible", "role_ids", "seo_title", "seo_keywords", "seo_description", "json", "text",
 }
 
+// docsListFields - 列表默认返回的字段（刻意不含 content）
+//
+// 列表页只用来渲染标题、目录、状态与时间，正文由详情接口按需取，
+// 否则 content 这个 longtext 会随每一次列表请求全量传输。
+var docsListFields = []string{
+	"id", "gid", "version", "slug", "title", "sort", "status",
+	"visible", "role_ids", "views", "useful", "useless", "uid",
+	"create_time", "update_time", "publish_time",
+}
+
 func (this *Docs) IGET(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
@@ -35,6 +47,10 @@ func (this *Docs) IGET(ctx *gin.Context) {
 		"search":         this.search,
 		"history":        this.history,
 		"feedback-stats": this.feedbackStats,
+		// 最近更新的文档（跨项目）：给首页 / 侧栏做「最近更新」列表
+		"recent": this.recent,
+		// 导出 zip：项目 / 目录 → Markdown + 目录结构（后台备份、迁移用）
+		"export": this.export,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -57,6 +73,8 @@ func (this *Docs) IPOST(ctx *gin.Context) {
 		"rollback": this.rollback,
 		"feedback": this.feedback,
 		"import":   this.importDocs,
+		// 访问密码解锁：校验通过后写 7 天 cookie
+		"unlock": this.unlock,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -75,6 +93,8 @@ func (this *Docs) IDEL(ctx *gin.Context) {
 		"remove":  this.remove,
 		"delete":  this.delete,
 		"restore": this.restore,
+		// 清空回收站：函数早就写了，但没进白名单，前端调用一直是 405
+		"clear": this.clear,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -160,6 +180,18 @@ func (this *Docs) one(ctx *gin.Context) {
 		return
 	}
 
+	// 访问密码：文档级 > 项目级；未验证时只回标记，正文一个字都不下发
+	if !isAdminPreview {
+		if pass := this.docsPassOf(&item); pass.Key != "" && !docsPassAllowed(ctx, pass.Key, pass.Hash) {
+			this.json(ctx, gin.H{
+				"need_password": true,
+				"scope":         pass.Key,
+				"label":         pass.Label,
+			}, facade.Lang(ctx, "该内容需要访问密码！"), 403)
+			return
+		}
+	}
+
 	// 浏览量：与文章一致，同一 IP + UA 每天只计一次（后台预览不计）
 	if !isAdminPreview {
 		go this.updateViews(ctx.ClientIP(), ctx.Request.UserAgent(), item.Id)
@@ -200,7 +232,14 @@ func (this *Docs) all(ctx *gin.Context) {
 	}
 
 	items, _ := query.Select()
-	data := utils.ArrayMapWithField(items, params["field"])
+
+	// 列表默认不返回正文：content 是 longtext，百篇文档全量吐回会让列表和编辑器都变慢。
+	// 需要正文的场景（后台编辑器）请显式传 field=id,title,content。
+	field := params["field"]
+	if utils.Is.Empty(field) {
+		field = docsListFields
+	}
+	data := utils.ArrayMapWithField(items, field)
 
 	if utils.Is.Empty(data) {
 		this.json(ctx, nil, facade.Lang(ctx, "无数据！"), 204)
@@ -276,7 +315,16 @@ func (this *Docs) search(ctx *gin.Context) {
 		}
 	}
 
+	// 标题命中排前面：搜「安装」时，标题就叫《安装》的文档显然比正文里顺带提到一次的相关
+	titleHits := make(map[int]bool, len(byTitle))
+	for _, item := range byTitle {
+		titleHits[item.Id] = true
+	}
+
 	sort.Slice(merged, func(i, j int) bool {
+		if titleHits[merged[i].Id] != titleHits[merged[j].Id] {
+			return titleHits[merged[i].Id]
+		}
 		if merged[i].Sort != merged[j].Sort {
 			return merged[i].Sort < merged[j].Sort
 		}
@@ -308,7 +356,11 @@ func (this *Docs) search(ctx *gin.Context) {
 			"title":       item.Title,
 			"group_slug":  this.groupSlug(item.Gid),
 			"update_time": item.UpdateTime,
-			"path":        "/docs/" + item.Version + "/" + this.groupSlug(item.Gid) + "/" + item.Slug,
+			// 命中摘要：纯文本，前端自己按关键词切分高亮（不下发 HTML，避免注入）
+			"snippet": docsSnippet(item.Content, keyword),
+			// 标题命中：前端可以把标题也高亮，与正文命中区分开
+			"title_hit": titleHits[item.Id],
+			"path":      "/docs/" + item.Version + "/" + this.groupSlug(item.Gid) + "/" + item.Slug,
 		})
 	}
 
@@ -853,19 +905,7 @@ func (this *Docs) nextSort(version string, gid int) int {
 
 // buildDetail - 详情响应：正文 + TOC + 面包屑 + 上一篇 / 下一篇
 func (this *Docs) buildDetail(item model.Docs) gin.H {
-	// 面包屑：从所属目录一路向上
-	breadcrumb := make([]gin.H, 0, 4)
-	current := item.Gid
-	for depth := 0; depth < 16 && current > 0; depth++ {
-		var group model.DocsGroup
-		facade.DB.Model(&model.DocsGroup{}).Where("id", current).Scan(&group)
-		if group.Id == 0 {
-			break
-		}
-		breadcrumb = append([]gin.H{{"id": group.Id, "name": group.Name, "slug": group.Slug}}, breadcrumb...)
-		current = group.Pid
-	}
-
+	breadcrumb := this.breadcrumbOf(item)
 	prev, next := this.prevNext(item)
 
 	return gin.H{
@@ -888,12 +928,254 @@ func (this *Docs) buildDetail(item model.Docs) gin.H {
 		"update_time":     item.UpdateTime,
 		"publish_time":    item.PublishTime,
 		"breadcrumb":      breadcrumb,
+		"toc":             tocOf(item.Content),
 		"prev":            prev,
 		"next":            next,
 		"uid":             item.Uid,
 		"comment":         this.docsComment(item),
 		"path":            "/docs/" + item.Version + "/" + this.groupSlug(item.Gid) + "/" + item.Slug,
 	}
+}
+
+// tocOf - 从 Markdown 正文提取目录（h2 ~ h4）
+//
+// 为什么放在后端：前端原来是从渲染后的 HTML 反推的，遇到标题重复、
+// 纯中文标题或 h4 都会漏，而且锚点与正文 id 是两套逻辑，容易对不上。
+// 这里一次生成 [{level,text,id}]，前端渲染后按顺序把 id 贴到对应标题上。
+//
+// 规则：
+//   - 跳过 ``` / ~~~ 围栏代码块里的 #（那不是标题）
+//   - 标题文本去掉行内标记（加粗 / 行内代码 / 链接 / HTML）
+//   - id 由标题生成（保留中英文数字），重复时追加 -2、-3
+func tocOf(content string) []gin.H {
+
+	items := make([]gin.H, 0, 8)
+	seen := make(map[string]int, 8)
+	inFence := false
+
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+
+		level := 0
+		for level < len(trimmed) && trimmed[level] == '#' {
+			level++
+		}
+		if level < 2 || level > 4 {
+			continue
+		}
+		// ATX 标题要求 # 后面有空格，否则可能是 #话题# 这类正文
+		if level >= len(trimmed) || trimmed[level] != ' ' {
+			continue
+		}
+
+		text := tocPlainText(strings.TrimSpace(trimmed[level:]))
+		if text == "" {
+			continue
+		}
+
+		id := tocSlug(text)
+		if id == "" {
+			id = "section"
+		}
+		if count, ok := seen[id]; ok {
+			seen[id] = count + 1
+			id = fmt.Sprintf("%s-%d", id, count+1)
+		} else {
+			seen[id] = 1
+		}
+
+		items = append(items, gin.H{"level": level, "text": text, "id": id})
+	}
+
+	return items
+}
+
+var (
+	tocImagePattern = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
+	tocLinkPattern  = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	tocTagPattern   = regexp.MustCompile(`<[^>]+>`)
+	tocMarkPattern  = regexp.MustCompile("[*_~`]+")
+)
+
+// tocPlainText - 去掉标题里的行内 Markdown 标记
+func tocPlainText(text string) string {
+
+	text = tocImagePattern.ReplaceAllString(text, "")
+	text = tocLinkPattern.ReplaceAllString(text, "$1")
+	text = tocTagPattern.ReplaceAllString(text, "")
+	text = tocMarkPattern.ReplaceAllString(text, "")
+	text = strings.TrimSpace(strings.TrimRight(strings.TrimSpace(text), "#"))
+
+	return text
+}
+
+// tocSlug - 标题转锚点：保留中英文数字，空格与下划线转 -，其余丢弃
+func tocSlug(text string) string {
+
+	var builder strings.Builder
+	lastDash := false
+
+	for _, char := range strings.ToLower(text) {
+		switch {
+		case (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9'):
+			builder.WriteRune(char)
+			lastDash = false
+		case char > 127 && (unicode.IsLetter(char) || unicode.IsNumber(char)):
+			// 中文、日文等直接保留，锚点里带中文在浏览器里是可用的
+			builder.WriteRune(char)
+			lastDash = false
+		case char == ' ' || char == '-' || char == '_':
+			if !lastDash && builder.Len() > 0 {
+				builder.WriteRune('-')
+				lastDash = true
+			}
+		}
+	}
+
+	return strings.Trim(builder.String(), "-")
+}
+
+var (
+	docsFencePattern = regexp.MustCompile("(?s)```.*?```")
+	docsCodePattern  = regexp.MustCompile("`[^`]*`")
+	docsImagePattern = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
+	docsLinkPattern  = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	docsTagPattern   = regexp.MustCompile(`<[^>]+>`)
+	docsHeadPattern  = regexp.MustCompile(`(?m)^#{1,6}\s*`)
+	docsMarkPattern  = regexp.MustCompile("[*_~>|]+")
+)
+
+// docsSnippet - 搜索命中摘要（纯文本）
+//
+// 返回去掉 Markdown 标记后的纯文本，围绕第一个命中位置前后各取一段；
+// 正文里没命中（标题命中）时退回开头一段。不下发 HTML，
+// 高亮交给前端按关键词切分，避免正文内容里混入标签被执行。
+func docsSnippet(content, keyword string) string {
+
+	const (
+		before = 40
+		after  = 90
+	)
+
+	text := docsFencePattern.ReplaceAllString(content, " ")
+	text = docsCodePattern.ReplaceAllString(text, " ")
+	text = docsImagePattern.ReplaceAllString(text, " ")
+	text = docsLinkPattern.ReplaceAllString(text, "$1")
+	text = docsTagPattern.ReplaceAllString(text, " ")
+	text = docsHeadPattern.ReplaceAllString(text, "")
+	text = docsMarkPattern.ReplaceAllString(text, " ")
+	text = strings.Join(strings.Fields(text), " ")
+
+	runes := []rune(text)
+	if len(runes) == 0 {
+		return ""
+	}
+
+	index := 0
+	if keyword != "" {
+		// 字节位置 → 字符位置，避免中文被切半
+		if at := strings.Index(strings.ToLower(text), strings.ToLower(keyword)); at >= 0 {
+			index = len([]rune(text[:at]))
+		}
+	}
+
+	start := index - before
+	if start < 0 {
+		start = 0
+	}
+	end := index + after
+	if end > len(runes) {
+		end = len(runes)
+	}
+
+	snippet := string(runes[start:end])
+	if start > 0 {
+		snippet = "…" + snippet
+	}
+	if end < len(runes) {
+		snippet += "…"
+	}
+
+	return snippet
+}
+
+// recent - 最近更新的文档（跨项目，只取已发布）
+//
+// 首页 / 侧栏的「最近更新」用它：不需要先知道项目名，
+// 一次请求拿回标题 + 前台路径，点进去就能读。
+func (this *Docs) recent(ctx *gin.Context) {
+
+	limit := this.meta.limit(ctx)
+	if limit <= 0 || limit > 20 {
+		limit = 6
+	}
+
+	var docs []model.Docs
+	facade.DB.Model(&docs).
+		Where("status", 1).
+		Order("update_time desc, id desc").
+		Limit(limit).
+		Select()
+
+	result := make([]gin.H, 0, len(docs))
+	for _, item := range docs {
+		result = append(result, gin.H{
+			"id":          item.Id,
+			"version":     item.Version,
+			"slug":        item.Slug,
+			"title":       item.Title,
+			"group_slug":  this.groupSlug(item.Gid),
+			"update_time": item.UpdateTime,
+			"path":        "/docs/" + item.Version + "/" + this.groupSlug(item.Gid) + "/" + item.Slug,
+		})
+	}
+
+	if len(result) == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "无数据！"), 204)
+		return
+	}
+
+	this.json(ctx, result, facade.Lang(ctx, "数据请求成功！"), 200)
+}
+
+// breadcrumbOf - 面包屑：从所属目录一路向上
+//
+// 原来是逐层查一次（最多 16 次查询），目录总数本来就只有几十个，
+// 一次取全再在内存里回溯更快，也不会因为某层被删而断链。
+func (this *Docs) breadcrumbOf(item model.Docs) []gin.H {
+
+	breadcrumb := make([]gin.H, 0, 4)
+	if item.Gid <= 0 {
+		return breadcrumb
+	}
+
+	var groups []model.DocsGroup
+	facade.DB.Model(&groups).Where("version", item.Version).Select()
+
+	index := make(map[int]model.DocsGroup, len(groups))
+	for _, group := range groups {
+		index[group.Id] = group
+	}
+
+	current := item.Gid
+	for depth := 0; depth < 16 && current > 0; depth++ {
+		group, ok := index[current]
+		if !ok {
+			break
+		}
+		breadcrumb = append([]gin.H{{"id": group.Id, "name": group.Name, "slug": group.Slug}}, breadcrumb...)
+		current = group.Pid
+	}
+
+	return breadcrumb
 }
 
 // docsComment - 文档页评论开关与数量
@@ -970,12 +1252,16 @@ func docsCommentConfig(key ...any) map[string]any {
 	return json
 }
 
-// prevNext - 按 sort 顺序取上一篇 / 下一篇（同版本、已发布）
+// prevNext - 按 sort 顺序取上一篇 / 下一篇（同版本、同目录、已发布）
+//
+// 限定同目录：跨目录的上一篇/下一篇对读者没有意义（从「快速开始」跳到「更新日志」
+// 只会让人以为漏看了什么），同一目录内按 sort 顺序才是真正的「前后」。
 func (this *Docs) prevNext(item model.Docs) (gin.H, gin.H) {
 	query := func(compare string) map[string]any {
 		var row model.Docs
 		q := facade.DB.Model(&model.Docs{}).
 			Where("version", item.Version).
+			Where("gid", item.Gid).
 			Where("status", 1)
 
 		if compare == "prev" {

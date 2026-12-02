@@ -1,16 +1,39 @@
 package controller
 
 import (
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
+	"golang.org/x/crypto/bcrypt"
 	"inis/app/facade"
 	"inis/app/model"
 	"inis/app/validator"
 )
+
+// docsProjectPassHash - 明文密码 → bcrypt 哈希
+//
+// 空串表示「取消密码」；非空至少 4 个字符，避免把项目锁在一个字符的密码后面。
+func docsProjectPassHash(plain string) (string, error) {
+
+	plain = strings.TrimSpace(plain)
+	if plain == "" {
+		return "", nil
+	}
+	if len([]rune(plain)) < 4 {
+		return "", errors.New("密码至少 4 个字符")
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(plain), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+
+	return string(hashed), nil
+}
 
 type DocsProject struct {
 	base
@@ -65,6 +88,8 @@ func (this *DocsProject) IDEL(ctx *gin.Context) {
 		"remove":  this.remove,
 		"delete":  this.delete,
 		"restore": this.restore,
+		// 清空回收站：同上，函数已存在但没进白名单
+		"clear": this.clear,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -228,6 +253,13 @@ func (this *DocsProject) create(ctx *gin.Context) {
 		}
 	}
 
+	// 访问密码：明文只在提交时出现一次，入库前转 bcrypt 哈希
+	if value, ok := params["password"]; ok {
+		if hash, err := docsProjectPassHash(cast.ToString(value)); err == nil {
+			table.PassHash = hash
+		}
+	}
+
 	// 未指定排序时排到末尾
 	if table.Sort == 0 {
 		table.Sort = this.nextSort()
@@ -285,6 +317,16 @@ func (this *DocsProject) update(ctx *gin.Context) {
 		}
 	}
 	data["update_time"] = time.Now().Unix()
+
+	// 访问密码：传空字符串表示取消密码，不传则保持原样
+	if value, ok := params["password"]; ok {
+		hash, err := docsProjectPassHash(cast.ToString(value))
+		if err != nil {
+			this.json(ctx, nil, facade.Lang(ctx, "密码设置失败：%v", err.Error()), 400)
+			return
+		}
+		data["pass_hash"] = hash
+	}
 
 	// 改了别名就同步把 docs / docs_group 里的 version 一起改，
 	// 否则老链接会指向一个不存在的项目

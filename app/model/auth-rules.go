@@ -556,6 +556,8 @@ func createAuthRules() (result []AuthRules) {
 				"path=count&name=文档统计&type=default",
 				"path=history&name=文档历史&type=default",
 				"path=feedback-stats&name=文档反馈统计&type=default",
+				"path=export&name=导出文档&type=default",
+				"path=recent&name=最近更新文档&type=common",
 			},
 			"POST": {
 				"path=save&name=保存文档&type=default",
@@ -569,6 +571,7 @@ func createAuthRules() (result []AuthRules) {
 				"path=rollback&name=回滚文档&type=default",
 				"path=feedback&name=文档反馈&type=common",
 				"path=import&name=导入文档&type=default",
+				"path=unlock&name=文档访问密码&type=common",
 			},
 			"PUT": {
 				"path=save&name=保存文档&type=default",

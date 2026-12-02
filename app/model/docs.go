@@ -38,6 +38,8 @@ type Docs struct {
 	SeoTitle       string `gorm:"size:256; comment:SEO标题; default:Null;" json:"seo_title"`
 	SeoKeywords    string `gorm:"size:512; comment:SEO关键词; default:Null;" json:"seo_keywords"`
 	SeoDescription string `gorm:"size:512; comment:SEO描述; default:Null;" json:"seo_description"`
+	// 访问密码哈希（bcrypt）：空表示继承项目设置；只存哈希，绝不下发给前端
+	PassHash string `gorm:"size:100; comment:访问密码哈希; default:'';" json:"-"`
 	// 以下为公共字段
 	Json        any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
 	Text        any                   `gorm:"type:longtext; comment:用于存储文本数据;" json:"text"`

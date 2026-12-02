@@ -1,4 +1,5 @@
 import { call } from './request'
+import { API_BASE_URL } from '@/utils/runtimeConfig'
 
 // ===== 文档项目（docs-project）=====
 // 一个项目 = 一套独立文档站，前台通过 /docs/:slug 访问，slug 同时也是 docs.version
@@ -79,6 +80,59 @@ export const listDocs = (params = {}) =>
 
 export const getDocs = (params = {}) =>
   call('docs', 'one', { method: 'GET', params })
+
+/** 最近更新的文档（跨项目）：标题 + 项目 + 前台路径 */
+export const recentDocs = (params = {}) =>
+  call('docs', 'recent', { method: 'GET', params: { limit: 6, ...params } })
+
+/**
+ * 文档搜索（标题 + 正文）
+ *
+ * 返回项含 title_hit（是否标题命中）、snippet（命中摘要纯文本），
+ * 高亮由前端按关键词切分，接口不下发 HTML。
+ */
+export const searchDocs = (params = {}) =>
+  call('docs', 'search', { method: 'GET', params: { version: 'latest', limit: 8, ...params } })
+
+/**
+ * 下载导出包（Markdown + 目录结构的 zip）
+ *
+ * 走 fetch 而不是 axios：要拿二进制，且需要自己带 Authorization
+ * （后端校验的是裸 token，不加 Bearer 前缀）。
+ */
+export async function downloadDocs(params = {}) {
+  const query = new URLSearchParams({ version: 'latest', ...params }).toString()
+
+  const cookie = document.cookie.match(/(?:^|;\s*)INIS_LOGIN_TOKEN=([^;]+)/)?.[1]
+  const token = cookie ? decodeURIComponent(cookie) : localStorage.getItem('mellow_token') || ''
+
+  const res = await fetch(`${API_BASE_URL}/docs/export?${query}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: token ? { Authorization: token } : {}
+  })
+
+  // 权限不足 / 项目不存在时后端返回的是 JSON（HTTP 200），直接下载会得到一个坏 zip
+  if (!(res.headers.get('content-type') || '').includes('zip')) {
+    let message = '导出失败'
+    try {
+      message = JSON.parse(await res.text())?.msg || message
+    } catch {
+      /* 非 JSON 就保留默认文案 */
+    }
+    throw new Error(message)
+  }
+
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${params.version || 'docs'}.zip`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
 
 export const saveDocs = (data) =>
   call('docs', 'save', { method: 'POST', data })

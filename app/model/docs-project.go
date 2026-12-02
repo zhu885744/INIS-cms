@@ -38,6 +38,8 @@ type DocsProject struct {
 	RoleIds string `gorm:"size:256; comment:可见角色组ID，逗号分隔; default:Null;" json:"role_ids"`
 	// 启用评论：0-禁止 1-允许（作用于该项目下的所有文档页）
 	CommentEnabled int `gorm:"type:int(12); comment:启用评论 0-禁止 1-允许; default:1;" json:"comment_enabled"`
+	// 访问密码哈希（bcrypt）：空表示整个项目不需要密码；只存哈希，绝不下发
+	PassHash string `gorm:"size:100; comment:访问密码哈希; default:'';" json:"-"`
 	// 以下为公共字段
 	Json       any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
 	Text       any                   `gorm:"type:longtext; comment:用于存储文本数据;" json:"text"`

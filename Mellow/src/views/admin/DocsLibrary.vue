@@ -133,6 +133,21 @@
             <p class="form-hint">填Bootstrap Icons 类名，如 bi bi-file-earmark-lock；留空使用默认图标。</p>
           </div>
 
+          <div class="form-row">
+            <label>访问密码</label>
+            <FormInput
+              v-model="dialog.form.password"
+              type="password"
+              :placeholder="dialog.form.id ? '留空表示不修改' : '留空表示不需要密码'"
+              autocomplete="new-password" />
+            <label v-if="dialog.form.id" class="pass-clear">
+              <input v-model="dialog.form.clearPassword" type="checkbox" /> 清除已设置的密码
+            </label>
+            <p class="form-hint">
+              设置后访客打开该项目下任何文档都要先输入密码（验证一次 7 天免输入）；至少 4 个字符。
+            </p>
+          </div>
+
           <label class="switch-row">
             <FormCheckbox v-model="commentEnabled" />
             <span>
@@ -251,7 +266,9 @@ const commentEnabled = computed({
 function emptyForm() {
   return {
     id: 0, name: '', slug: '', description: '', icon: '',
-    sort: 0, status: 1, visible: 1, role_ids: '', comment_enabled: 1
+    sort: 0, status: 1, visible: 1, role_ids: '', comment_enabled: 1,
+    // 密码只在本次提交里出现：编辑时不回显，留空表示保持原密码
+    password: '', clearPassword: false
   }
 }
 
@@ -308,9 +325,15 @@ async function save() {
     return
   }
 
+  const password = String(dialog.form.password || '').trim()
+  if (password && password.length < 4) {
+    toast.error('访问密码至少 4 个字符')
+    return
+  }
+
   saving.value = true
   try {
-    const res = await saveDocsProject({
+    const payload = {
       id: Number(dialog.form.id) || 0,
       name,
       slug,
@@ -321,7 +344,13 @@ async function save() {
       visible: Number(dialog.form.visible) || 1,
       role_ids: dialog.form.role_ids || '',
       comment_enabled: Number(dialog.form.comment_enabled) ? 1 : 0
-    })
+    }
+
+    // 不传 password = 保持原密码；传空串才是取消
+    if (password) payload.password = password
+    else if (dialog.form.clearPassword) payload.password = ''
+
+    const res = await saveDocsProject(payload)
 
     if (res?.code !== 200) {
       toast.error(res?.msg || '保存失败')
@@ -719,6 +748,17 @@ onMounted(load)
   color: #dc2626;
   font-style: normal;
 }
+/* 「清除已设置的密码」：跟在密码框下面，弱化处理 */
+.pass-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-light);
+  cursor: pointer;
+}
+
 .form-hint {
   margin: 0;
   font-size: 11.5px;

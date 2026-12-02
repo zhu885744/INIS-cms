@@ -106,4 +106,8 @@ func registerRoutes(group gin.IRoutes, controllers map[string]controller.ApiInte
 func Route(Gin *gin.Engine) {
 	group := Gin.Group("/api/", defaultMiddleware...)
 	registerRoutes(group, controllers)
+
+	// 对外分发的固定地址（不走 /api 前缀）：爬虫与阅读器习惯直接访问这两个
+	Gin.GET("/sitemap.xml", controller.Sitemap)
+	Gin.GET("/docs/rss.xml", controller.DocsFeed)
 }
