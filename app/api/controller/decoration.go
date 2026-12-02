@@ -169,10 +169,8 @@ func (this *Decoration) config(ctx *gin.Context) {
 func (this *Decoration) shop(ctx *gin.Context) {
 	params := this.params(ctx)
 
-	if !model.DecorationEnabled() {
-		this.json(ctx, nil, facade.Lang(ctx, "装扮商城未开启！"), 200)
-		return
-	}
+	// 不再有「装扮功能总开关」：这个开关本来就没被任何页面消费，
+	// 反而有人关掉后前台永远进不去商城。
 
 	// price_type：free 只看免费 / paid 只看付费（= 非免费），空=全部
 	// 注：装扮已不做「每人限购」，因此这里不再需要传入当前用户

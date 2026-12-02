@@ -87,23 +87,44 @@ func DecorationTypeSupported(typ string) bool {
 // ============================== 配置 ==============================
 
 // defaultDecorationConfig - 默认装扮配置
+//
+// 只保留真正需要配置的两项：
+//   - currency      积分商城里的结算货币
+//   - title.presets 内置头衔（后台可编辑）
+//
+// 「装扮功能 / 商城分区 / 头像框 / 头衔 / 自填文字 / 字数上限」六个开关已移除：
+// 前四个没有任何代码消费（纯摆设），后两个直接按「允许自填 + 最多 10 字」固定。
 func defaultDecorationConfig() facade.H {
 	return facade.H{
-		"enabled":       1,
-		"show_in_goods": 1,
-		"currency":      DecorationPriceIntegral,
-		// 头像框的缩放/对齐是逐个装扮配置的（payload.hole / offset_x / offset_y），
-		// 这里只保留全局开关，不再提供「默认缩放比例」
-		"avatar_frame": facade.H{
-			"enabled": 1,
-		},
+		"currency": DecorationPriceIntegral,
 		"title": facade.H{
-			"enabled":      1,
-			"allow_custom": 1,
-			"max_length":   10,
-			"presets":      defaultTitles(),
+			"presets": defaultTitles(),
 		},
 	}
+}
+
+// normalizeDecorationConfig - 清掉已废弃的开关
+//
+// 老版本的配置里存着 enabled / show_in_goods / avatar_frame.enabled /
+// title.enabled / title.allow_custom / title.max_length，其中有人把「装扮功能」
+// 关成 0 之后前台就永远进不去。现在统一按「永远开启」处理，这些键读出来即丢弃，
+// 不需要迁移数据库。
+func normalizeDecorationConfig(config facade.H) facade.H {
+
+	delete(config, "enabled")
+	delete(config, "show_in_goods")
+	delete(config, "avatar_frame")
+
+	title := asStringMap(config["title"])
+	if title == nil {
+		title = map[string]any{}
+	}
+	delete(title, "enabled")
+	delete(title, "allow_custom")
+	delete(title, "max_length")
+	config["title"] = title
+
+	return config
 }
 
 // mergeDecorationConfig - 用后台配置覆盖默认配置（含一级子对象合并）
@@ -135,27 +156,22 @@ func GetDecorationConfig() facade.H {
 
 	if facade.Cache.Has(DecorationConfigKey) {
 		if data, ok := facade.Cache.Get(DecorationConfigKey).(map[string]any); ok {
-			return mergeDecorationConfig(config, data)
+			return normalizeDecorationConfig(mergeDecorationConfig(config, data))
 		}
 		if data, ok := facade.Cache.Get(DecorationConfigKey).(facade.H); ok {
-			return mergeDecorationConfig(config, data)
+			return normalizeDecorationConfig(mergeDecorationConfig(config, data))
 		}
 	}
 
 	item, _ := facade.DB.Model(&Config{}).Where("key", DecorationConfigKey).Find()
 	if !utils.Is.Empty(item) {
 		if jsonData, ok := item["json"].(map[string]any); ok {
-			config = mergeDecorationConfig(config, jsonData)
+			config = normalizeDecorationConfig(mergeDecorationConfig(config, jsonData))
 			facade.Cache.Set(DecorationConfigKey, config)
 		}
 	}
 
 	return config
-}
-
-// DecorationEnabled - 装扮功能总开关
-func DecorationEnabled() bool {
-	return cast.ToInt(GetDecorationConfig()["enabled"]) == 1
 }
 
 // ============================== 列表 ==============================
@@ -533,6 +549,12 @@ const (
 // DecorationPricePaid - 「付费」筛选用的伪类型：非免费（积分 / 经验）即付费。
 // 前台与后台只暴露「全部 / 免费 / 付费」三档，具体价格类型仍由 price_type 精确匹配兜底。
 const DecorationPricePaid = "paid"
+
+// DecorationTitleTextLimit - 「纯样式头衔」用户自填文字的字数上限
+//
+// 以前是后台配置项（title.max_length），但只有装扮配置页一个入口在管、
+// 实际没人会去改，固定成 10 字更省事。
+const DecorationTitleTextLimit = 10
 
 // FilterDecorationPrice - 装扮「免费 / 付费」筛选（商城列表与后台列表共用同一口径，避免两处判断不一致）
 //
@@ -1640,12 +1662,8 @@ func WearDecoration(uid int, decorationId int, text string) (facade.H, error) {
 			if utils.Is.Empty(customText) {
 				return nil, errors.New("请填写头衔文字！")
 			}
-			maxLength := 10
-			if typeConfig != nil && cast.ToInt(typeConfig["max_length"]) > 0 {
-				maxLength = cast.ToInt(typeConfig["max_length"])
-			}
-			if utf8.RuneCountInString(customText) > maxLength {
-				return nil, fmt.Errorf("头衔最多 %d 个字！", maxLength)
+			if utf8.RuneCountInString(customText) > DecorationTitleTextLimit {
+				return nil, fmt.Errorf("头衔最多 %d 个字！", DecorationTitleTextLimit)
 			}
 		}
 	}

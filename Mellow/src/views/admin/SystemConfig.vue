@@ -210,69 +210,6 @@
             </div>
           </section>
 
-          <!-- ============ 装扮（头像框 / 头衔，SYSTEM_DECORATION）============ -->
-          <section v-else-if="tab === 'decoration'" class="card card-pad">
-            <header class="config-head">
-              <div>
-                <h3 class="config-title">装扮配置</h3>
-                <p class="config-desc">
-                  头衔 / 头像框的全局开关；具体装扮的增删改查、价格与样式在「装扮管理」中维护
-                </p>
-              </div>
-              <RouterLink class="btn btn-sm" to="/admin/goods/decoration">
-                <i class="bi bi-box-arrow-up-right" /> 装扮管理
-              </RouterLink>
-            </header>
-
-            <div class="form-grid">
-              <div class="form-item">
-                <label class="form-label">装扮功能</label>
-                <FormSelect v-model="cfg.decoration.enabled" :options="ON_OFF" />
-                <p class="form-hint">关闭后所有用户都无法佩戴 / 卸下装扮，已佩戴的样式仍会正常展示</p>
-              </div>
-              <div class="form-item">
-                <label class="form-label">商城显示装扮分区</label>
-                <FormSelect v-model="cfg.decoration.showInGoods" :options="ON_OFF" />
-                <p class="form-hint">关闭后积分商城只显示普通商品，装扮仍可通过后台发放</p>
-              </div>
-            </div>
-
-            <h4 class="config-sub-title">头像框</h4>
-            <div class="form-grid">
-              <div class="form-item">
-                <label class="form-label">启用头像框</label>
-                <FormSelect v-model="cfg.decoration.frameEnabled" :options="ON_OFF" />
-              </div>
-            </div>
-            <!-- 缩放/对齐不再走全局默认值：每个头像框在「装扮管理」里用对齐器单独调洞大小与偏移 -->
-
-            <h4 class="config-sub-title">头衔</h4>
-            <div class="form-grid">
-              <div class="form-item">
-                <label class="form-label">启用头衔</label>
-                <FormSelect v-model="cfg.decoration.titleEnabled" :options="ON_OFF" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">允许用户自填文字</label>
-                <FormSelect v-model="cfg.decoration.titleAllowCustom" :options="ON_OFF" />
-                <p class="form-hint">
-                  开启后，未内置文字且没有图片的「纯样式」头衔，可由用户佩戴时自行输入
-                  （图片头衔不需要填字，在「装扮管理」里给头衔配上图片即可）
-                </p>
-              </div>
-              <div class="form-item">
-                <label class="form-label">头衔最大字数</label>
-                <FormInput v-model="cfg.decoration.titleMaxLength" type="number" min="1" max="20" />
-              </div>
-            </div>
-
-            <div class="config-foot">
-              <button class="btn btn-primary btn-sm" :disabled="isSaving('decoration')" @click="saveDecoration">
-                <i class="bi bi-check2" /> 保存
-              </button>
-            </div>
-          </section>
-
           <!-- ============ 登录会话 ============ -->
           <section v-else-if="tab === 'session'" class="card card-pad">
             <header class="config-head">
@@ -1504,7 +1441,6 @@ const modules = [
       { key: 'links', label: '友链配置', icon: 'bi bi-link-45deg' }
     ]
   },
-  { key: 'decoration', label: '装扮', icon: 'bi bi-palette' },
   {
     key: 'service',
     label: '服务与存储',
@@ -1750,20 +1686,6 @@ const cfg = reactive({
   // 友链配置（LINKS 一条记录）：目前只有审核开关
   links: {
     audit: '1'
-  },
-  // 装扮配置（SYSTEM_DECORATION 一条记录，见 app/model/decoration.go）
-  // - enabled         → json.enabled：总开关，关闭后前台不可佩戴任何装扮
-  // - showInGoods     → json.show_in_goods：装扮分区是否显示在商城页
-  // - frame*          → json.avatar_frame：头像框开关与默认缩放
-  // - title*          → json.title：头衔开关、是否允许自填文字、最大字数
-  // 装扮本身的增删改查在「装扮管理」（/admin/decoration），这里只控制全局开关
-  decoration: {
-    enabled: '1',
-    showInGoods: '1',
-    frameEnabled: '1',
-    titleEnabled: '1',
-    titleAllowCustom: '1',
-    titleMaxLength: 10
   },
   // 统一邮件通知（SYSTEM_MAIL_NOTIFY 一条记录）
   // - enabled     → json.enabled：总开关
@@ -2047,23 +1969,6 @@ function readMailConfig(raw) {
   cfg.mail.scenes = form
 }
 
-/**
- * 读取装扮配置（SYSTEM_DECORATION）
- * 用后端默认值打底：后台缺字段时不会把表单清空，保存时再补回完整结构
- */
-function readDecorationConfig(raw) {
-  const json = parseJson(raw?.json, {})
-  const frame = json.avatar_frame && typeof json.avatar_frame === 'object' ? json.avatar_frame : {}
-  const title = json.title && typeof json.title === 'object' ? json.title : {}
-
-  cfg.decoration.enabled = toText(json.enabled, '1')
-  cfg.decoration.showInGoods = toText(json.show_in_goods, '1')
-  cfg.decoration.frameEnabled = toText(frame.enabled, '1')
-  cfg.decoration.titleEnabled = toText(title.enabled, '1')
-  cfg.decoration.titleAllowCustom = toText(title.allow_custom, '1')
-  cfg.decoration.titleMaxLength = Number(title.max_length || 10)
-}
-
 // 第三方登录平台（顺序与前台按钮、后端 model/oauth.go 的平台列表一致）
 const OAUTH_PLATFORMS = [
   { key: 'qq', label: 'QQ', hint: 'QQ 互联 connect.qq.com → 网站应用' },
@@ -2117,7 +2022,6 @@ async function loadConfigs() {
   const comment = read('COMMENT')
   const links = read('LINKS')
   const mailNotify = read('SYSTEM_MAIL_NOTIFY')
-  const decoration = read('SYSTEM_DECORATION')
   const oauth = read('SYSTEM_OAUTH')
 
   if (register) {
@@ -2144,9 +2048,6 @@ async function loadConfigs() {
   cfg.links.audit = links ? toText(parseJson(links.json, {}).audit, '1') : '1'
   if (mailNotify) {
     readMailConfig(mailNotify)
-  }
-  if (decoration) {
-    readDecorationConfig(decoration)
   }
   if (oauth) {
     readOauthConfig(oauth)
@@ -2431,37 +2332,6 @@ async function saveMail() {
   )
 
   cfg.mail.rawScenes = { ...scenes }
-}
-
-/**
- * 保存装扮配置（SYSTEM_DECORATION）
- * 写入完整结构（含 currency / presets 兜底），避免后台只改一个开关就把其它字段清空；
- * 装扮本身的价格、样式等仍在「装扮管理」（/admin/decoration）里维护。
- */
-async function saveDecoration() {
-  await saveConfigItem(
-    'decoration',
-    {
-      key: 'SYSTEM_DECORATION',
-      data: {
-        value: cfg.decoration.enabled,
-        json: {
-          enabled: Number(cfg.decoration.enabled) === 1 ? 1 : 0,
-          show_in_goods: Number(cfg.decoration.showInGoods) === 1 ? 1 : 0,
-          currency: 'integral',
-          avatar_frame: {
-            enabled: Number(cfg.decoration.frameEnabled) === 1 ? 1 : 0
-          },
-          title: {
-            enabled: Number(cfg.decoration.titleEnabled) === 1 ? 1 : 0,
-            allow_custom: Number(cfg.decoration.titleAllowCustom) === 1 ? 1 : 0,
-            max_length: Math.max(1, Number(cfg.decoration.titleMaxLength) || 10)
-          }
-        }
-      }
-    },
-    '已保存'
-  )
 }
 
 /**
