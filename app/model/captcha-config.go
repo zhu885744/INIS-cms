@@ -38,6 +38,9 @@ const (
 	CaptchaSceneChangeAccount = "change_account"
 	// CaptchaSceneDestroy 注销账户（提交验证码时）
 	CaptchaSceneDestroy = "destroy"
+	// CaptchaSceneAdminLogin 进入后台管理（重新输入密码）：
+	// 与前台登录分开配置，后台入口比前台更需要防撞库
+	CaptchaSceneAdminLogin = "admin_login"
 )
 
 // captchaSceneList - 全部场景（顺序与后台展示一致）
@@ -50,6 +53,7 @@ var captchaSceneList = []string{
 	CaptchaSceneChangeContact,
 	CaptchaSceneChangeAccount,
 	CaptchaSceneDestroy,
+	CaptchaSceneAdminLogin,
 }
 
 // defaultCaptchaSettings - 默认配置：仅「发送验证码」防刷开启

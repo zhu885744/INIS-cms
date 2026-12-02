@@ -259,6 +259,20 @@ func Auth() gin.HandlerFunc {
 // 后台请求的失败一律回 auth:"admin"（见 rule.go），前端据此弹「重新验证密码」，
 // 而不是把用户整体登出。
 func authAdmin(ctx *gin.Context) {
+	// CSRF 兜底：后台会话本身是 SameSite=Strict，这里再挡一次跨站来源。
+	// 用 403 直接中止而不是交给 Rule()：这不是「会话过期」，
+	// 不该触发前端「重新验证密码」的弹窗。
+	if !sameOriginRequest(ctx) {
+		facade.Log.Warn(map[string]any{
+			"path":   ctx.Request.URL.Path,
+			"origin": ctx.GetHeader("Origin"),
+			"site":   ctx.GetHeader("Sec-Fetch-Site"),
+			"ip":     ctx.ClientIP(),
+		}, "已拒绝跨站后台请求")
+		ctx.AbortWithStatusJSON(403, gin.H{"code": 403, "msg": "跨站请求被拒绝", "data": nil})
+		return
+	}
+
 	token, _ := ctx.Cookie(getAdminTokenName())
 	if utils.Is.Empty(token) {
 		ctx.Set(authErrorKey, facade.ErrAdminSessionRequired)

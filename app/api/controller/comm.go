@@ -1316,6 +1316,16 @@ func (this *Comm) adminLogin(ctx *gin.Context) {
 		return
 	}
 
+	// 失败锁定：IP 与账号双维度，15 分钟内各 5 次。
+	// 放在校验之前，避免锁定期间还去查库、比对密码。
+	if adminLoginLocked(ctx.ClientIP(), identity.Uid) {
+		facade.Log.Warn(map[string]any{
+			"uid": identity.Uid, "ip": ctx.ClientIP(),
+		}, "后台登录被拒绝：失败次数过多，已临时锁定")
+		this.json(ctx, nil, facade.Lang(ctx, "密码错误次数过多，请 15 分钟后再试！"), 429)
+		return
+	}
+
 	table := model.Users{}
 	item, _ := facade.DB.Model(&table).Where("id", identity.Uid).Find()
 	if utils.Is.Empty(item) || table.Id <= 0 {
@@ -1330,7 +1340,10 @@ func (this *Comm) adminLogin(ctx *gin.Context) {
 
 	// 重新验证密码：这是「后台入口」的唯一凭证，失败不做任何暗示性提示
 	if !utils.Password.Verify(table.Password, password) {
-		facade.Log.Warn(map[string]any{"uid": table.Id, "ip": ctx.ClientIP()}, "后台管理会话验证失败：密码错误")
+		adminLoginFail(ctx.ClientIP(), table.Id)
+		facade.Log.Warn(map[string]any{
+			"uid": table.Id, "ip": ctx.ClientIP(), "ua": ctx.Request.UserAgent(),
+		}, "后台管理会话验证失败：密码错误")
 		this.json(ctx, nil, facade.Lang(ctx, "密码错误！"), 400)
 		return
 	}
@@ -1360,6 +1373,9 @@ func (this *Comm) adminLogin(ctx *gin.Context) {
 	}
 
 	setAdminToken(ctx, sid)
+
+	// 验证通过：清掉失败计数，避免「错 4 次后成功」还留着一个快触发的锁
+	adminLoginReset(ctx.ClientIP(), table.Id)
 
 	facade.Log.Info(map[string]any{
 		"uid":   table.Id,
@@ -1449,13 +1465,39 @@ func (this *Comm) adminLogout(ctx *gin.Context) {
 // Secure：HTTPS（含反代回源）下才加，避免后台会话在明文链路里被顺带传出去。
 func setAdminToken(ctx *gin.Context, token string) {
 	expire := facade.SessionCookieExpireFor(facade.SessionScopeAdmin)
-	secure := ctx.Request.TLS != nil || strings.EqualFold(ctx.GetHeader("X-Forwarded-Proto"), "https")
-	ctx.SetCookie(facade.AdminTokenName(), token, expire, "/", "", secure, true)
+
+	// 反代终止 TLS 时 Go 看不到 TLS，靠头判断。
+	// 宝塔的 nginx 只设 X-Scheme（不是 X-Forwarded-Proto），两个都要认，
+	// 否则 HTTPS 站点上的后台 cookie 会缺 Secure 标志。
+	scheme := ctx.GetHeader("X-Forwarded-Proto")
+	if scheme == "" {
+		scheme = ctx.GetHeader("X-Scheme")
+	}
+	secure := ctx.Request.TLS != nil || strings.EqualFold(scheme, "https")
+
+	// 用 http.SetCookie 而不是 ctx.SetCookie：gin 的封装不支持 SameSite。
+	// 后台会话必须是 Strict —— 跨站请求根本不带这个 cookie，
+	// 配合 authAdmin 里的 Origin 校验，构成 CSRF 的两道防线。
+	http.SetCookie(ctx.Writer, &http.Cookie{
+		Name:     facade.AdminTokenName(),
+		Value:    token,
+		Path:     "/",
+		MaxAge:   expire,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+	})
 }
 
 // clearAdminToken 清除后台管理会话 cookie（删除只按 name+domain+path 匹配，HttpOnly 不影响）
 func clearAdminToken(ctx *gin.Context) {
-	ctx.SetCookie(facade.AdminTokenName(), "", -1, "/", "", false, false)
+	http.SetCookie(ctx.Writer, &http.Cookie{
+		Name:     facade.AdminTokenName(),
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		SameSite: http.SameSiteStrictMode,
+	})
 }
 
 // 设置登录token到客户的cookie中

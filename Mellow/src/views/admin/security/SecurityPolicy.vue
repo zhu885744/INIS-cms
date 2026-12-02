@@ -238,7 +238,8 @@ const CAPTCHA_SCENE_OPTIONS = [
   { key: 'reset_password', label: '重置 / 找回密码', hint: '提交新密码时校验' },
   { key: 'change_contact', label: '修改邮箱 / 手机号', hint: '提交验证码改绑时校验' },
   { key: 'change_account', label: '修改账号', hint: '提交修改账号时校验（该接口没有发码阶段，命中即校验）' },
-  { key: 'destroy', label: '注销账户', hint: '提交注销验证时校验' }
+  { key: 'destroy', label: '注销账户', hint: '提交注销验证时校验' },
+  { key: 'admin_login', label: '进入后台管理', hint: '后台重新输入密码时校验（后台入口防撞库）' }
 ]
 
 const loading = ref(false)
@@ -258,7 +259,8 @@ const cfg = reactive({
     reset_password: 0,
     change_contact: 0,
     change_account: 0,
-    destroy: 0
+    destroy: 0,
+    admin_login: 0
   }
 })
 

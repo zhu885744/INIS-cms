@@ -58,6 +58,8 @@ var captchaSceneRoutes = map[string]string{
 	//   - register：会创建新账号（等价于注册的提交阶段）。
 	"POST /api/oauth/bind-account": model.CaptchaSceneLogin,
 	"POST /api/oauth/register":     model.CaptchaSceneRegister,
+	// 后台管理入口（重新输入密码换后台会话）：独立场景，默认关闭，可在后台单独开启
+	"POST /api/comm/admin-login": model.CaptchaSceneAdminLogin,
 }
 
 const (

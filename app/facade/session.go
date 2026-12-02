@@ -301,7 +301,15 @@ func SessionGet(sid string) (Session, bool) {
 }
 
 // SessionTouch 滑动续期：距上次活跃超过 1 小时才回写，降低 Redis 写压力
+//
+// 后台会话不参与续期：后台默认 2 小时的短有效期本来就是「必须重新验证密码」的设计，
+// 每 1 小时续一次等于让它在持续操作时永不过期，等于把这道防线架空了。
 func SessionTouch(sid string, session Session) {
+
+	if session.Scope == SessionScopeAdmin {
+		return
+	}
+
 	now := time.Now().Unix()
 	if session.LastSeen > 0 && now-session.LastSeen < sessionTouchInterval {
 		return
