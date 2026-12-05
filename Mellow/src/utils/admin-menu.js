@@ -36,8 +36,15 @@ export const ADMIN_MENU_GROUPS = [
         pages: ['/admin/pages', '/admin/pages/write']
       },
       {
+        path: '/admin/moments',
+        name: '动态管理',
+        icon: 'bi bi-chat-square-quote',
+        // 权限仍挂在「内容管理」页面下：勾了内容管理即可见，老分组不用迁移
+        pages: ['/admin/moments', '/admin/content']
+      },
+      {
         path: '/admin/docs',
-        name: '文档库',
+        name: '文档管理',
         icon: 'bi bi-journal-bookmark',
         pages: ['/admin/docs']
       },
@@ -45,7 +52,7 @@ export const ADMIN_MENU_GROUPS = [
         path: '/admin/content',
         name: '内容管理',
         icon: 'bi bi-collection-play',
-        pages: ['/admin/moments', '/admin/placard', '/admin/banner', '/admin/tags']
+        pages: ['/admin/placard', '/admin/banner', '/admin/tags']
       }
     ]
   },

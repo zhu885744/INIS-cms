@@ -68,8 +68,9 @@ const HUB_TABS = {
     { label: '经验', to: '/admin/users/exp', icon: 'bi bi-star-half' },
     { label: '勋章', to: '/admin/users/badges', icon: 'bi bi-award' }
   ],
+  // 动态已独立为 /admin/moments（与文章同构），这里只剩公告 / 轮播 / 话题
+  moments: [{ label: '动态管理', to: '/admin/moments', icon: 'bi bi-chat-square-quote' }],
   content: [
-    { label: '动态', to: '/admin/content/moments', icon: 'bi bi-chat-square-quote' },
     { label: '公告', to: '/admin/content/placard', icon: 'bi bi-megaphone' },
     { label: '轮播', to: '/admin/content/banner', icon: 'bi bi-images' },
     { label: '话题', to: '/admin/content/tags', icon: 'bi bi-tags' }

@@ -171,15 +171,6 @@
         </div>
       </div>
     </section>
-
-    <section class="panel">
-      <div class="panel-title">关于后台</div>
-      <ul class="panel-tips">
-        <li><i class="bi bi-check-circle" /> 统计卡片并行请求各模块的 <code>/count</code> 接口，失败项显示 <code>—</code> 并悬停查看原因</li>
-        <li><i class="bi bi-check-circle" /> 左侧菜单与「菜单权限」由 <code>auth-pages</code> + <code>auth-group</code> 控制，按当前账号权限过滤</li>
-        <li><i class="bi bi-check-circle" /> 评论、内容审核与编辑器等开关集中在「系统配置」中统一管理</li>
-      </ul>
-    </section>
   </div>
 </template>
 
@@ -668,7 +659,7 @@ const todoDefs = [
     key: 'todoAuditMoment',
     label: '待审核动态',
     icon: 'bi bi-chat-square-quote',
-    to: '/admin/content/moments',
+    to: '/admin/moments',
     ctrl: 'moments',
     params: { where: JSON.stringify({ audit: 0, status: 1 }) }
   },

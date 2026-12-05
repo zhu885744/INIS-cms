@@ -269,6 +269,23 @@ const routes = [
           { path: '', name: 'admin-comment', component: () => import('@/views/admin/CommentList.vue'), meta: { title: '评论管理' } }
         ]
       },
+      // ==================== 动态管理 ====================
+      // 与文章一致：独立一级入口 /admin/moments，外层 Moments.vue 带统计卡片
+      {
+        path: 'moments',
+        component: () => import('@/views/admin/AdminHub.vue'),
+        props: { section: 'moments' },
+        meta: { title: '动态管理' },
+        children: [
+          {
+            path: '',
+            component: () => import('@/views/admin/Moments.vue'),
+            children: [
+              { path: '', name: 'admin-moments', component: () => import('@/views/admin/MomentList.vue'), meta: { title: '动态管理' } }
+            ]
+          }
+        ]
+      },
       // ==================== 内容管理 ====================
       {
         path: 'content',
@@ -276,14 +293,9 @@ const routes = [
         props: { section: 'content' },
         meta: { title: '内容管理' },
         children: [
-          { path: '', redirect: '/admin/content/moments' },
-          {
-            path: 'moments',
-            component: () => import('@/views/admin/Moments.vue'),
-            children: [
-              { path: '', name: 'admin-moments', component: () => import('@/views/admin/MomentList.vue'), meta: { title: '动态管理' } }
-            ]
-          },
+          { path: '', redirect: '/admin/content/placard' },
+          // 动态已独立到 /admin/moments：旧地址保留重定向，书签不会断
+          { path: 'moments', redirect: '/admin/moments' },
           { path: 'placard', name: 'admin-placard', component: () => import('@/views/admin/Placard.vue'), meta: { title: '公告管理' } },
           { path: 'banner', name: 'admin-banner', component: () => import('@/views/admin/Banner.vue'), meta: { title: '轮播管理' } },
           { path: 'tags', name: 'admin-tags', component: () => import('@/views/admin/TagList.vue'), meta: { title: '话题管理' } }
@@ -418,7 +430,7 @@ const routes = [
       { path: 'placard', redirect: '/admin/content/placard' },
       { path: 'banner', redirect: '/admin/content/banner' },
       { path: 'tags', redirect: '/admin/content/tags' },
-      { path: 'moments', redirect: '/admin/content/moments' },
+      // moments 已升级为独立一级路由，不再需要重定向
       { path: 'certifications', redirect: '/admin/users/certifications' },
       { path: 'cert-types', redirect: '/admin/users/cert-types' },
       { path: 'level', redirect: '/admin/users/level' },

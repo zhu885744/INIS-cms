@@ -60,9 +60,11 @@ func (this *AuthPages) BeforeCreate(tx *gorm.DB) (err error) {
 var defaultAuthPages = []AuthPages{
 	{Name: "文章管理", Icon: "bi bi-file-earmark-text", Path: "/admin/article", Size: "14px"},
 	{Name: "独立页面", Icon: "bi bi-window", Path: "/admin/pages", Size: "14px"},
-	// 文档站：先「文档库」选项目，再进项目管目录 + 页面，前台 /docs/:项目 阅读
-	{Name: "文档库", Icon: "bi bi-journal-bookmark", Path: "/admin/docs", Size: "14px"},
-	// 内容管理：动态 / 公告 / 轮播 / 话题
+	// 文档管理
+	{Name: "文档管理", Icon: "bi bi-journal-bookmark", Path: "/admin/docs", Size: "14px"},
+	// 动态管理：动态列表 / 审核（与文章管理同构的独立一级入口）
+	{Name: "动态管理", Icon: "bi bi-chat-square-quote", Path: "/admin/moments", Size: "14px"},
+	// 内容管理：公告 / 轮播 / 话题
 	{Name: "内容管理", Icon: "bi bi-collection-play", Path: "/admin/content", Size: "14px"},
 	// 用户管理：用户列表 / 用户认证 / 认证类型 / 等级 / 经验 / 勋章
 	{Name: "用户管理", Icon: "bi bi-people", Path: "/admin/users", Size: "14px"},
@@ -96,8 +98,7 @@ var mergedAuthPages = map[string]string{
 	"/admin/article/group": "/admin/article",
 	// 独立页面
 	"/admin/pages/write": "/admin/pages",
-	// 内容管理
-	"/admin/moments": "/admin/content",
+	// 内容管理（动态已独立为 /admin/moments，不再并入）
 	"/admin/placard": "/admin/content",
 	"/admin/banner":  "/admin/content",
 	"/admin/tags":    "/admin/content",
@@ -189,7 +190,7 @@ func InitAuthPages() {
 	// 兼容旧库：菜单合并后有两个模块换了更贴切的名字（文档多项目化 → 文档库、
 	// 商品管理升级为商城管理），这里把仍是旧默认名的记录对齐一次；管理员自定义过名称的不动。
 	for path, names := range map[string][2]string{
-		"/admin/docs":  {"文档管理", "文档库"},
+		"/admin/docs":  {"文档管理", "文档管理"},
 		"/admin/goods": {"商品管理", "商城管理"},
 	} {
 		facade.DB.Model(&AuthPages{}).
@@ -200,6 +201,56 @@ func InitAuthPages() {
 
 	// 合并前遗留的细粒度页面记录：并入一级模块后软删除（见 mergedAuthPages）
 	mergeAuthPages()
+	// 反过来：重新独立出来的页面要从回收站恢复（见 restoreAuthPages）
+	restoreAuthPages()
+}
+
+// restoreAuthPages - 恢复「重新独立」的页面记录
+//
+// mergeAuthPages 会把并进一级模块的细粒度页面软删除；如果某个路径后来又
+// 从模块里拆出来（例如动态管理从「内容管理」独立成 /admin/moments），
+// 它还在回收站里 —— seed 的「已存在」判定（含回收站）会跳过它，
+// 结果「后台页面管理」里没有这一项，权限也就勾不上。
+// 这里按 defaultAuthPages 白名单恢复，并顺手把名称 / 图标对齐成默认值。
+func restoreAuthPages() {
+
+	// 维护任务：任何异常都不应影响服务启动
+	defer func() {
+		if err := recover(); err != nil {
+			facade.Log.Error(map[string]any{"error": err}, "恢复后台页面权限时发生panic")
+		}
+	}()
+
+	if facade.DB == nil || !facade.Installed() {
+		return
+	}
+
+	total := int64(0)
+	for _, item := range defaultAuthPages {
+		tx, err := facade.DB.Model(&AuthPages{}).WithTrashed().
+			Where("path", item.Path).
+			Where("delete_time", "!=", 0).
+			Update(map[string]any{
+				"delete_time": 0,
+				"name":        item.Name,
+				"icon":        item.Icon,
+			})
+		if err != nil {
+			continue
+		}
+		if tx != nil {
+			total += tx.RowsAffected
+		}
+	}
+
+	if total <= 0 {
+		return
+	}
+
+	facade.Log.Info(map[string]any{"rows": total}, "已恢复重新独立的后台页面")
+	if facade.Cache != nil {
+		facade.Cache.DelTags([]any{"[GET]", "auth-pages"})
+	}
 }
 
 // mergeAuthPages - 把被合并的细粒度页面记录并入一级模块（幂等，可重复执行）

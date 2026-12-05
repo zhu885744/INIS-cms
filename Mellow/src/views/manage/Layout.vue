@@ -472,6 +472,16 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  /* 手机上侧栏是抽屉（fixed），主内容不再走 flex 分栏：
+     之前 .manage 保持 display:flex，内容区只剩「视口 - 侧栏宽度」的一部分，
+     表现为整个页面缩在左边一半、右侧大片空白 */
+  .manage {
+    display: block;
+  }
+  .manage-content {
+    width: 100%;
+    max-width: none;
+  }
   .manage-mask {
     display: block;
     position: fixed;
