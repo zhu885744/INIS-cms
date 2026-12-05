@@ -252,20 +252,21 @@ function discardDraft() {
 }
 
 // ===== 工具栏 =====
+// label 供手机端「格式」面板显示中文名（桌面端只用 title 做悬浮提示）
 const tools = [
-  { key: 'bold', title: '加粗 (Ctrl+B)', icon: 'bi bi-type-bold', apply: (v, s, e) => wrapText(v, s, e, '**', '**', '加粗文字') },
-  { key: 'italic', title: '斜体 (Ctrl+I)', icon: 'bi bi-type-italic', apply: (v, s, e) => wrapText(v, s, e, '*', '*', '斜体文字') },
-  { key: 'strike', title: '删除线', icon: 'bi bi-type-strikethrough', apply: (v, s, e) => wrapText(v, s, e, '~~', '~~', '删除线') },
-  { key: 'h2', title: '二级标题', text: 'H2', apply: (v, s, e) => prefixLines(v, s, e, '## ') },
-  { key: 'h3', title: '三级标题', text: 'H3', apply: (v, s, e) => prefixLines(v, s, e, '### ') },
-  { key: 'quote', title: '引用', icon: 'bi bi-quote', apply: (v, s, e) => prefixLines(v, s, e, '> ') },
-  { key: 'ul', title: '无序列表', icon: 'bi bi-list-ul', apply: (v, s, e) => prefixLines(v, s, e, '- ') },
-  { key: 'ol', title: '有序列表', icon: 'bi bi-list-ol', apply: (v, s, e) => prefixLines(v, s, e, '1. ') },
-  { key: 'code', title: '行内代码', icon: 'bi bi-code', apply: (v, s, e) => wrapText(v, s, e, '`', '`', 'code') },
-  { key: 'block', title: '代码块', icon: 'bi bi-code-square', apply: codeBlockText },
-  { key: 'hr', title: '分割线', icon: 'bi bi-dash-lg', apply: (v, s, e) => insertTextAt(v, s, e, '\n\n---\n\n') },
-  { key: 'link', title: '链接 (Ctrl+K)', icon: 'bi bi-link-45deg', apply: linkText },
-  { key: 'table', title: '表格', icon: 'bi bi-table', apply: tableText }
+  { key: 'bold', title: '加粗 (Ctrl+B)', label: '加粗', icon: 'bi bi-type-bold', apply: (v, s, e) => wrapText(v, s, e, '**', '**', '加粗文字') },
+  { key: 'italic', title: '斜体 (Ctrl+I)', label: '斜体', icon: 'bi bi-type-italic', apply: (v, s, e) => wrapText(v, s, e, '*', '*', '斜体文字') },
+  { key: 'strike', title: '删除线', label: '删除线', icon: 'bi bi-type-strikethrough', apply: (v, s, e) => wrapText(v, s, e, '~~', '~~', '删除线') },
+  { key: 'h2', title: '二级标题', label: '大标题', text: 'H2', apply: (v, s, e) => prefixLines(v, s, e, '## ') },
+  { key: 'h3', title: '三级标题', label: '小标题', text: 'H3', apply: (v, s, e) => prefixLines(v, s, e, '### ') },
+  { key: 'quote', title: '引用', label: '引用', icon: 'bi bi-quote', apply: (v, s, e) => prefixLines(v, s, e, '> ') },
+  { key: 'ul', title: '无序列表', label: '列表', icon: 'bi bi-list-ul', apply: (v, s, e) => prefixLines(v, s, e, '- ') },
+  { key: 'ol', title: '有序列表', label: '编号', icon: 'bi bi-list-ol', apply: (v, s, e) => prefixLines(v, s, e, '1. ') },
+  { key: 'code', title: '行内代码', label: '行内代码', icon: 'bi bi-code', apply: (v, s, e) => wrapText(v, s, e, '`', '`', 'code') },
+  { key: 'block', title: '代码块', label: '代码块', icon: 'bi bi-code-square', apply: codeBlockText },
+  { key: 'hr', title: '分割线', label: '分割线', icon: 'bi bi-dash-lg', apply: (v, s, e) => insertTextAt(v, s, e, '\n\n---\n\n') },
+  { key: 'link', title: '链接 (Ctrl+K)', label: '链接', icon: 'bi bi-link-45deg', apply: linkText },
+  { key: 'table', title: '表格', label: '表格', icon: 'bi bi-table', apply: tableText }
 ]
 
 // ===== 源码 <-> DOM =====
@@ -706,11 +707,11 @@ defineExpose({
 .markdown-editor-content {
   display: block;
   width: 100%;
-  padding: 20px 22px 24px;
+  padding: 18px 24px 28px;
   outline: none;
   min-height: 420px;
   color: var(--text);
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.95;
   font-family: var(--font-sans);
   /* 保留多个空格 / 空格缩进 */
@@ -726,9 +727,9 @@ defineExpose({
   pointer-events: none;
 }
 .markdown-editor-preview {
-  padding: 20px 22px 28px;
+  padding: 18px 24px 32px;
   overflow-y: auto;
-  max-height: 620px;
+  max-height: 680px;
   /* 预览区（尤其分屏时只有半屏宽）比正文窄，视频按 70vh 撑开会占满整列，
      这里用播放器暴露的 CSS 变量收一收高度（自定义属性会穿透 shadow DOM） */
   --md-video-max-height: 360px;
@@ -787,6 +788,9 @@ defineExpose({
   flex: 0 0 auto;
   padding: 8px 18px;
   border-top: none;
+  /* 全屏时工具栏是纵向布局的第一块，不能继承页面里的吸顶偏移 */
+  position: static;
+  top: auto;
 }
 .markdown-editor.is-fullscreen .markdown-editor-body {
   flex: 1 1 auto;
@@ -839,10 +843,16 @@ defineExpose({
 }
 
 @media (max-width: 768px) {
+  /* 手机正文用 16px：低于 16px 时 iOS 聚焦会整页放大 */
   .markdown-editor-content,
   .markdown-editor-preview {
-    font-size: 14px;
-    padding: 16px 14px 20px;
+    font-size: 16px;
+    line-height: 1.85;
+    padding: 14px 14px 26px;
+  }
+  /* 单栏预览跟页面一起滚，不再嵌套内部滚动条 */
+  .markdown-editor-preview {
+    max-height: none;
   }
   /* 窄屏放不下左右两栏：分屏改成上下两半（上写下看） */
   .markdown-editor.is-fullscreen .markdown-editor-body.is-split {
@@ -856,6 +866,15 @@ defineExpose({
   .markdown-editor.is-fullscreen .markdown-editor-body.is-split .markdown-editor-preview {
     border-left: none;
     border-top: 1px solid var(--border-soft);
+  }
+  /* 全屏时工具栏要贴在屏幕顶部，不能带页面上的吸顶偏移 */
+  .markdown-editor.is-fullscreen :deep(.editor-toolbar) {
+    position: static;
+    top: auto;
+  }
+  .markdown-editor.is-fullscreen .markdown-editor-content,
+  .markdown-editor.is-fullscreen .markdown-editor-preview {
+    padding: 18px 16px calc(32px + env(safe-area-inset-bottom));
   }
   .markdown-editor-draft {
     flex-wrap: wrap;

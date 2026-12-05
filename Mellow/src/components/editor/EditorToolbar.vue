@@ -46,7 +46,7 @@
           aria-haspopup="menu"
           :aria-expanded="insertOpen"
           @mousedown.prevent
-          @click="insertOpen = !insertOpen"
+          @click="toggleInsert"
         >
           <i class="bi bi-plus-lg" />
           <span class="editor-toolbar-label">插入</span>
@@ -76,7 +76,7 @@
 
       <button
         type="button"
-        class="editor-toolbar-button"
+        class="editor-toolbar-button editor-toolbar-library"
         title="从附件库插入图片"
         aria-label="从附件库插入图片"
         @mousedown.prevent
@@ -94,7 +94,7 @@
         v-for="tool in tools"
         :key="tool.key"
         type="button"
-        class="editor-toolbar-button"
+        class="editor-toolbar-button editor-toolbar-format-item"
         :title="tool.title"
         :aria-label="tool.title"
         @mousedown.prevent
@@ -103,6 +103,43 @@
         <i v-if="tool.icon" :class="tool.icon" />
         <span v-else class="editor-toolbar-text">{{ tool.text }}</span>
       </button>
+
+      <!-- 窄屏：格式全部收进这个面板，工具栏只占一行，把高度让给正文 -->
+      <div v-if="narrow" ref="formatAnchor" class="editor-toolbar-anchor">
+        <button
+          type="button"
+          class="editor-toolbar-button editor-toolbar-button-wide"
+          :class="{ 'is-active': formatOpen }"
+          title="文字格式"
+          aria-haspopup="menu"
+          :aria-expanded="formatOpen"
+          @mousedown.prevent
+          @click="toggleFormat"
+        >
+          <i class="bi bi-fonts" />
+          <span class="editor-toolbar-label">格式</span>
+        </button>
+
+        <div v-if="formatOpen" class="editor-format-menu" :style="formatMenuStyle" role="menu">
+          <p class="editor-insert-title">文字格式</p>
+          <div class="editor-format-grid">
+            <button
+              v-for="tool in tools"
+              :key="'format-' + tool.key"
+              type="button"
+              class="editor-format-cell"
+              role="menuitem"
+              :title="tool.title"
+              @mousedown.prevent
+              @click="chooseFormat(tool)"
+            >
+              <i v-if="tool.icon" :class="tool.icon" />
+              <b v-else>{{ tool.text }}</b>
+              <em>{{ tool.label }}</em>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <span class="editor-toolbar-flex" />
@@ -163,7 +200,7 @@
  * 所有按钮都带 @mousedown.prevent：点击时不能抢走 contenteditable 的选区，
  * 否则工具会作用不到用户选中的文字。
  */
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import EmojiPicker from '@/components/EmojiPicker.vue'
 
 const props = defineProps({
@@ -197,24 +234,66 @@ const INSERT_ITEMS = [
   { key: 'audio', icon: 'bi bi-music-note-beamed', label: '音频', hint: '从附件库选择' },
   { key: 'file', icon: 'bi bi-paperclip', label: '附件', hint: '任意文件，显示为下载卡' },
   { key: 'live', icon: 'bi bi-record-circle', label: '实况图', hint: '封面图 + 一段短视频' },
-  { key: 'upload', icon: 'bi bi-cloud-arrow-up', label: '上传媒体', hint: '按格式自动识别类型' }
+  { key: 'upload', icon: 'bi bi-cloud-arrow-up', label: '上传媒体', hint: '按格式自动识别类型' },
+  { key: 'library', icon: 'bi bi-folder2-open', label: '附件库', hint: '插入已上传的图片' }
 ]
 
 const previewing = computed(() => props.mode === 'preview' && !props.splitView)
 
+/* 窄屏把格式工具整体收进「格式」面板：
+ * 工具栏在手机上只占一行，把高度留给正文（桌面端行为不变，仍平铺）。 */
+const narrow = ref(false)
+let narrowQuery = null
+
+function onNarrowChange(e) {
+  narrow.value = e.matches
+}
+
 const emojiOpen = ref(false)
 const insertOpen = ref(false)
+const formatOpen = ref(false)
 const insertAnchor = ref(null)
+const formatAnchor = ref(null)
+// 格式面板用 fixed 定位（手机上从按钮下方展开、左右留边，不会被视口切掉）
+const formatMenuStyle = ref({ top: '0px' })
 
 function toggleEmoji() {
   insertOpen.value = false
+  formatOpen.value = false
   emojiOpen.value = !emojiOpen.value
+}
+
+function toggleInsert() {
+  formatOpen.value = false
+  emojiOpen.value = false
+  insertOpen.value = !insertOpen.value
+}
+
+function toggleFormat() {
+  emojiOpen.value = false
+  insertOpen.value = false
+  formatOpen.value = !formatOpen.value
+  if (!formatOpen.value) return
+  const rect = formatAnchor.value?.getBoundingClientRect()
+  formatMenuStyle.value = { top: `${Math.round((rect?.bottom || 0) + 6)}px` }
+}
+
+// 面板是 fixed 定位，页面一滚就跟按钮脱开，干脆收起
+function closeFormatOnScroll() {
+  formatOpen.value = false
+}
+
+/** 手机端格式面板：点一项后收起面板，再交给父级作用到选区 */
+function chooseFormat(tool) {
+  formatOpen.value = false
+  emit('select-tool', tool)
 }
 
 /** 工具栏 @ 按钮：把按钮矩形交给父级算面板坐标 */
 function emitMention(event) {
   insertOpen.value = false
   emojiOpen.value = false
+  formatOpen.value = false
   const rect = event?.currentTarget?.getBoundingClientRect?.() || null
   emit('toggle-mention', rect)
 }
@@ -227,6 +306,10 @@ function isBusy(key) {
 
 function chooseInsert(item) {
   insertOpen.value = false
+  if (item.key === 'library') {
+    emit('open-library')
+    return
+  }
   if (item.key === 'live') {
     emit('pick-live')
     return
@@ -238,37 +321,51 @@ function chooseInsert(item) {
   emit('open-media-library', item.key)
 }
 
-/* 插入面板：点外面 / 按 Esc 关闭，避免浮层一直挂在正文上方 */
+/* 插入 / 格式面板：点外面 / 按 Esc 关闭，避免浮层一直挂在正文上方 */
 function onPointerDownOutside(event) {
   if (!insertAnchor.value?.contains(event.target)) insertOpen.value = false
+  if (!formatAnchor.value?.contains(event.target)) formatOpen.value = false
 }
 function onEscape(event) {
   if (event.key !== 'Escape') return
   insertOpen.value = false
+  formatOpen.value = false
   emojiOpen.value = false
   // 关面板这一下不要顺手把全屏也退掉（全屏的 Esc 监听挂在 window 上）
   event.stopPropagation()
 }
 
-watch(insertOpen, (open) => {
-  if (open) {
+watch([insertOpen, formatOpen], ([insert, format]) => {
+  if (insert || format) {
     document.addEventListener('pointerdown', onPointerDownOutside)
     document.addEventListener('keydown', onEscape)
-    emojiOpen.value = false
     return
   }
   document.removeEventListener('pointerdown', onPointerDownOutside)
   document.removeEventListener('keydown', onEscape)
 })
 
+watch(formatOpen, (open) => {
+  if (open) window.addEventListener('scroll', closeFormatOnScroll, { passive: true })
+  else window.removeEventListener('scroll', closeFormatOnScroll)
+})
+
+onMounted(() => {
+  narrowQuery = window.matchMedia('(max-width: 768px)')
+  narrow.value = narrowQuery.matches
+  narrowQuery.addEventListener('change', onNarrowChange)
+})
+
 onUnmounted(() => {
   document.removeEventListener('pointerdown', onPointerDownOutside)
   document.removeEventListener('keydown', onEscape)
+  window.removeEventListener('scroll', closeFormatOnScroll)
+  narrowQuery?.removeEventListener('change', onNarrowChange)
 })
 
 // 供编辑器判断「面板还开着吗」：此时第一次 Esc 只关面板，不退出全屏
 defineExpose({
-  isPanelOpen: () => emojiOpen.value || insertOpen.value
+  isPanelOpen: () => emojiOpen.value || insertOpen.value || formatOpen.value
 })
 </script>
 
@@ -433,6 +530,69 @@ defineExpose({
   }
 }
 
+/* ---------- 窄屏「格式」面板：按钮下方整幅展开 ---------- */
+.editor-format-menu {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  z-index: 130;
+  width: auto;
+  max-width: 420px;
+  margin: 0 auto;
+  max-height: min(58vh, 420px);
+  padding: 8px 6px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  animation: editorInsertIn var(--dur-fast) var(--ease);
+}
+.editor-format-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.editor-format-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: 58px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-soft);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.editor-format-cell:hover,
+.editor-format-cell:active {
+  background: var(--bg-muted);
+  color: var(--primary-deep);
+}
+.editor-format-cell .bi {
+  font-size: 16px;
+}
+.editor-format-cell b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor-format-cell em {
+  max-width: 100%;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .editor-toolbar-spin {
   display: inline-block;
   animation: editorToolbarSpin 0.8s linear infinite;
@@ -448,14 +608,25 @@ defineExpose({
   .editor-toolbar {
     gap: 4px;
     padding: 6px 8px;
+    row-gap: 4px;
   }
   .editor-toolbar-line,
   .editor-toolbar-flex {
     display: none;
   }
   .editor-toolbar-button {
-    min-width: 30px;
-    height: 30px;
+    min-width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  /* 附件库并进「插入」菜单，省一个按钮的位置 */
+  .editor-toolbar-library,
+  .editor-toolbar-label {
+    display: none;
+  }
+  /* 格式工具整体收进「格式」面板：工具栏只占一行，正文更高 */
+  .editor-toolbar-format-item {
+    display: none;
   }
   .editor-toolbar-group:last-of-type {
     margin-left: auto;

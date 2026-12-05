@@ -129,7 +129,8 @@ const readMinutes = computed(() => Math.max(1, Math.ceil(props.count / 400)))
 
 @media (max-width: 768px) {
   .editor-status-bar {
-    padding: 6px 10px;
+    padding: 8px 12px;
+    font-size: 11.5px;
   }
   /* 窄屏放不下快捷键提示，只留草稿状态与计数 */
   .editor-status-hint {
@@ -140,6 +141,17 @@ const readMinutes = computed(() => Math.max(1, Math.ceil(props.count / 400)))
   }
   .editor-status-read {
     display: none;
+  }
+  /* 全屏时状态栏贴底，给虚拟 Home 条留位置；左侧提示让位给操作按钮 */
+  .editor-status-bar.is-fullscreen {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .editor-status-bar.is-fullscreen .editor-status-left {
+    display: none;
+  }
+  .editor-status-bar.is-fullscreen .btn {
+    height: 34px;
+    padding: 0 14px;
   }
 }
 </style>

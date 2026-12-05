@@ -1,28 +1,51 @@
 <template>
   <div class="write-page">
-    <!-- 顶部返回 -->
-    <div class="write-top">
-      <router-link :to="basePath" class="back-link">
-        <i class="bi bi-arrow-left" /> 返回列表
+    <!-- 顶部：返回 / 模式与保存状态 / 主操作（桌面常驻，手机压缩为一行） -->
+    <header class="write-head">
+      <router-link :to="basePath" class="write-back" aria-label="返回列表">
+        <i class="bi bi-arrow-left" aria-hidden="true" />
+        <span class="write-back-text">返回</span>
       </router-link>
-      <span class="write-mode">{{ modeLabel }}</span>
-    </div>
 
-    <!-- 编辑卡片 -->
-    <div class="card editor-card">
-      <div v-if="loading" class="is-loading">
-        <span class="spinner" /> 加载中...
+      <span class="write-head-line" aria-hidden="true" />
+
+      <div class="write-head-info">
+        <span class="write-mode">{{ modeLabel }}</span>
+        <span class="write-state" :class="{ 'is-dirty': dirty && !saving }">{{ stateLabel }}</span>
       </div>
 
-      <template v-else>
-        <!-- 标题 -->
+      <div class="write-head-actions">
+        <button
+          v-if="!isPage"
+          type="button"
+          class="btn btn-ghost btn-sm btn-draft"
+          :disabled="saving"
+          @click="submit(0)"
+        >
+          {{ saving ? '处理中...' : '存草稿' }}
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="saving" @click="submit(1)">
+          {{ primaryText }}
+        </button>
+      </div>
+    </header>
+
+    <div v-if="loading" class="card write-loading">
+      <span class="spinner" />
+      <p>正在载入内容…</p>
+    </div>
+
+    <div v-else class="write-grid">
+      <!-- 主编辑区：标题 + Markdown 正文 -->
+      <main class="card write-main">
         <div class="title-row">
           <FormInput
             v-model="form.title"
             class="title-input"
             type="text"
             maxlength="50"
-            placeholder="输入长文标题" />
+            placeholder="输入标题"
+            @keydown.enter.prevent="focusBody" />
           <span class="title-count" :class="{ 'is-over': form.title.length >= titleLimit }">
             {{ form.title.length }}/{{ titleLimit }}
           </span>
@@ -33,222 +56,257 @@
         <MarkdownEditor
           ref="editorRef"
           v-model="form.content"
-          placeholder="来说点什么吧..."
-          min-height="420px"
+          placeholder="开始写正文，支持 Markdown 语法…"
+          min-height="clamp(320px, 52vh, 720px)"
           :max-length="contentLimit"
           @save="submit(1)"
         />
         <p v-if="error.content" class="form-error">{{ error.content }}</p>
+      </main>
 
-        <!-- 更多设置 -->
-        <div v-show="showExtra" class="extra-panel">
-          <!-- 封面（置顶，单独一行；仅文章） -->
-          <div v-if="!isPage" class="form-item">
-            <label class="form-label">封面</label>
-            <div class="cover-box">
-              <div v-if="form.cover" class="cover-preview">
-                <img :src="form.cover" alt="封面预览" loading="lazy" />
-                <button type="button" class="cover-del" title="移除封面" @click="form.cover = ''">
-                  <i class="bi bi-x" />
-                </button>
-              </div>
-              <div v-else class="cover-empty" @click="pickCover">
-                <i class="bi bi-image" />
-                <span>点击上传</span>
-              </div>
-              <div class="cover-url">
-                <FormInput
-                  v-model="form.cover"
-                  type="text"
-                  placeholder="或直接粘贴图片链接" />
-                <button type="button" class="btn btn-ghost btn-sm" :disabled="uploading" @click="pickCover">
-                  {{ uploading ? '上传中...' : '上传' }}
-                </button>
-                <button type="button" class="btn btn-ghost btn-sm" title="从附件库选择封面" @click="showCoverLibrary = true">
-                  附件库
-                </button>
-              </div>
-            </div>
-            <input ref="coverFileRef" type="file" accept="image/*" hidden @change="onCoverChange" />
-
-            <!-- 附件库（选择已上传图片作为封面） -->
-            <AttachmentLibrary
-              v-model:visible="showCoverLibrary"
-              title="选择封面图片"
-              accept="image"
-              @select="onCoverLibrarySelect"
-            />
-          </div>
-
-          <!-- 摘要（仅文章） -->
-          <div v-if="!isPage" class="form-item">
-            <label class="form-label">摘要</label>
-            <FormTextarea
-              v-model="form.abstract"
-              rows="3"
-              maxlength="200"
-              placeholder="请勿留空哦" />
-          </div>
-
-          <!-- 唯一标识（仅独立页面）：决定前台访问路径 /{key} -->
-          <div v-if="isPage" class="form-item">
-            <label class="form-label">唯一标识</label>
-            <FormInput
-              v-model="form.key"
-              type="text"
-              maxlength="64"
-              placeholder="如 about，前台访问路径即为 /about" />
-            <p class="form-hint">必填，仅支持字母、数字、下划线、中划线；需全站唯一，前台访问路径为 /{key}</p>
-          </div>
-
-          <!-- 备注（仅独立页面，不在前台展示） -->
-          <div v-if="isPage" class="form-item">
-            <label class="form-label">备注</label>
-            <FormInput
-              v-model="form.remark"
-              type="text"
-              maxlength="200"
-              placeholder="仅后台可见，用于标记页面用途" />
-          </div>
-
-          <div class="form-item">
-            <label class="form-label">发布时间</label>
-            <FormInput
-              v-model="publishAt"
-              type="datetime-local"
-              @input="publishAtTouched = true" />
-          </div>
-
-          <!-- 作者：管理员编辑他人文章 / 独立页面时能看到这条是谁的（与审核状态同一区块） -->
-          <div v-if="isAdminUser && isEdit" class="form-item">
-            <OwnerInfo :uid="ownerUid" label="作者" />
-          </div>
-
-          <!-- 审核状态（仅管理员可见/可改） -->
-          <div v-if="isAdminUser" class="form-item">
-            <label class="form-label">审核状态</label>
-            <FormSelect v-model="articleAudit" :options="auditOptions" />
-            <p class="form-hint">
-              仅管理员可设置：「通过」后{{ isPage ? '该页面对访客可见' : '文章对访客可见' }}；普通作者保存不会覆盖该状态
-            </p>
-          </div>
-
-          <!-- 驳回原因（仅管理员、且选「不通过」时出现，作者会收到通知） -->
-          <div v-if="isAdminUser && Number(articleAudit) === 2" class="form-item">
-            <label class="form-label">驳回原因</label>
-            <FormTextarea
-              v-model="articleReason"
-              rows="2"
-              maxlength="512"
-              :placeholder="`说明不通过的原因，作者会在通知与「我的${isPage ? '页面' : '文章'}」里看到`" />
-          </div>
-
-          <!-- 评论设置（json.comment：allow 允许/禁止，show 显示/隐藏） -->
-          <div class="form-item">
-            <label class="form-label">允许评论</label>
-            <FormSelect
-              v-model="commentAllow"
-              :options="commentAllowOptions" />
-            <p class="form-hint">选「禁止」后仍展示已有评论，只是关闭发表与回复入口</p>
-          </div>
-
-          <div class="form-item">
-            <label class="form-label">显示评论</label>
-            <FormSelect
-              v-model="commentShow"
-              :options="commentShowOptions" />
-            <p class="form-hint">选「隐藏」后{{ isPage ? '该页面' : '文章详情页' }}整个评论模块都不显示</p>
-          </div>
-
-          <!-- 可见范围：1 公开 / 2 登录可见 / 3 付费可见（积分兑换），用单选框平铺 -->
-          <div class="form-item">
-            <label class="form-label">可见范围</label>
-            <ScopeRadio v-model="scope" :options="scopeOptions" />
-            <p class="form-hint">
-              公开：所有用户（含访客）可见；登录可见：访客只看到登录提示；付费可见：登录用户消耗积分兑换后可看全文
-            </p>
-          </div>
-
-          <!-- 付费可见的兑换积分（1 积分起，兑换所得归作者） -->
-          <div v-if="Number(scope) === 3" class="form-item">
-            <label class="form-label">兑换积分</label>
-            <FormInput
-              v-model.number="scopeIntegral"
-              type="number"
-              min="1"
-              max="999999"
-              placeholder="查看全文需消耗的积分，如 10" />
-            <p class="form-hint">同一用户只需兑换一次，兑换所得积分归内容作者</p>
-          </div>
-
-          <div class="form-item">
-            <label class="form-label">话题</label>
-            <div class="tag-picker">
-              <span
-                v-for="t in selectedTags"
-                :key="t.id"
-                class="tag tag-primary tag-removable"
-                @click="toggleTag(t)"
-              >
-                {{ t.name }} <i class="bi bi-x" />
-              </span>
-              <span
-                v-for="t in unselectedTags"
-                :key="'u' + t.id"
-                class="tag"
-                @click="toggleTag(t)"
-              >{{ t.name }}</span>
-              <span class="tag-add">
-                <FormInput
-                  v-model="newTag"
-                  class="tag-input"
-                  type="text"
-                  placeholder="+ 新话题"
-                  maxlength="16"
-                  @keyup.enter="addTag" />
-              </span>
-            </div>
-          </div>
+      <!--
+        设置区：桌面是常驻右侧栏（吸顶、独立滚动），手机变成底部抽屉。
+        同一份 DOM 只靠媒体查询切换形态，字段与保存逻辑不用维护两套。
+      -->
+      <aside class="write-side" :class="{ 'is-open': sideOpen }" aria-label="发布设置">
+        <div class="side-head">
+          <p class="side-title">发布设置</p>
+          <button type="button" class="side-close" aria-label="关闭设置" @click="sideOpen = false">
+            <i class="bi bi-x-lg" aria-hidden="true" />
+          </button>
         </div>
 
-        <!-- 底部操作栏 -->
-        <div class="action-bar">
-          <div class="action-left">
-            <!-- 选择分类（仅文章） -->
-            <FormSelect variant="pill"
-              v-if="!isPage"
-              v-model="form.group"
-              :options="groupSelectOptions"
-              placeholder="选择分类"
-              icon="bi bi-collection" />
+        <div class="side-body">
+          <!-- 发布 -->
+          <section class="side-section">
+            <h3 class="side-section-title">
+              <i class="bi bi-send" aria-hidden="true" />
+              发布
+            </h3>
 
-            <!-- 更多设置 -->
-            <button
-              type="button"
-              class="pill"
-              :class="{ 'is-active': showExtra }"
-              @click="showExtra = !showExtra"
-            >
-              <i class="bi bi-sliders" aria-hidden="true" />
-              更多设置
-              <i :class="showExtra ? 'bi bi-chevron-up caret' : 'bi bi-chevron-down caret'" aria-hidden="true" />
-            </button>
-          </div>
+            <!-- 分类（仅文章） -->
+            <div v-if="!isPage" class="form-item">
+              <label class="form-label">分类</label>
+              <FormSelect
+                v-model="form.group"
+                :options="groupSelectOptions"
+                placeholder="不选择分类"
+                icon="bi bi-collection" />
+            </div>
 
-          <div class="action-right">
-            <span class="save-tip">{{ savedTip }}</span>
-            <!-- 独立页面没有草稿/发布之分，仅保留一个保存按钮 -->
-            <!-- 与右侧主按钮 / 左侧「更多设置」统一为全圆角（.btn-pill） -->
-            <button v-if="!isPage" class="btn btn-ghost btn-pill" :disabled="saving" @click="submit(0)">
-              {{ saving ? '处理中...' : '保存草稿' }}
-            </button>
-            <button class="btn btn-primary btn-pill" :disabled="saving" @click="submit(1)">
-              {{ primaryText }}
-            </button>
-          </div>
+            <div class="form-item">
+              <label class="form-label">发布时间</label>
+              <FormInput
+                v-model="publishAt"
+                type="datetime-local"
+                @input="publishAtTouched = true" />
+            </div>
+
+            <!-- 可见范围：1 公开 / 2 登录可见 / 3 付费可见（积分兑换） -->
+            <div class="form-item">
+              <label class="form-label">可见范围</label>
+              <ScopeRadio v-model="scope" :options="scopeOptions" />
+              <p class="form-hint">
+                公开：所有人可见；登录可见：访客只看到登录提示；付费可见：消耗积分兑换后可看全文
+              </p>
+            </div>
+
+            <!-- 付费可见的兑换积分（1 积分起，兑换所得归作者） -->
+            <div v-if="Number(scope) === 3" class="form-item">
+              <label class="form-label">兑换积分</label>
+              <FormInput
+                v-model.number="scopeIntegral"
+                type="number"
+                min="1"
+                max="999999"
+                placeholder="查看全文需消耗的积分，如 10" />
+              <p class="form-hint">同一用户只需兑换一次，兑换所得积分归内容作者</p>
+            </div>
+
+            <!-- 审核状态（仅管理员可见/可改） -->
+            <div v-if="isAdminUser" class="form-item">
+              <label class="form-label">审核状态</label>
+              <FormSelect v-model="articleAudit" :options="auditOptions" />
+              <p class="form-hint">
+                仅管理员可设置：「通过」后{{ isPage ? '该页面对访客可见' : '文章对访客可见' }}；普通作者保存不会覆盖该状态
+              </p>
+            </div>
+
+            <!-- 驳回原因（仅管理员、且选「不通过」时出现，作者会收到通知） -->
+            <div v-if="isAdminUser && Number(articleAudit) === 2" class="form-item">
+              <label class="form-label">驳回原因</label>
+              <FormTextarea
+                v-model="articleReason"
+                rows="2"
+                maxlength="512"
+                :placeholder="`说明不通过的原因，作者会在通知与「我的${isPage ? '页面' : '文章'}」里看到`" />
+            </div>
+
+            <!-- 作者：管理员编辑他人内容时能看到这条是谁的 -->
+            <div v-if="isAdminUser && isEdit" class="form-item">
+              <OwnerInfo :uid="ownerUid" label="作者" />
+            </div>
+          </section>
+
+          <!-- 展示：封面与摘要 / 页面标识 -->
+          <section class="side-section">
+            <h3 class="side-section-title">
+              <i :class="isPage ? 'bi bi-file-earmark-text' : 'bi bi-card-image'" aria-hidden="true" />
+              {{ isPage ? '页面信息' : '封面与摘要' }}
+            </h3>
+
+            <template v-if="isPage">
+              <!-- 唯一标识：决定前台访问路径 /{key} -->
+              <div class="form-item">
+                <label class="form-label">唯一标识</label>
+                <FormInput
+                  v-model="form.key"
+                  type="text"
+                  maxlength="64"
+                  placeholder="如 about，前台路径即为 /about" />
+                <p class="form-hint">必填，仅支持字母、数字、下划线、中划线；需全站唯一</p>
+              </div>
+
+              <!-- 备注：仅后台可见 -->
+              <div class="form-item">
+                <label class="form-label">备注</label>
+                <FormInput
+                  v-model="form.remark"
+                  type="text"
+                  maxlength="200"
+                  placeholder="仅后台可见，用于标记页面用途" />
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="form-item">
+                <label class="form-label">封面</label>
+                <div class="cover-box">
+                  <div v-if="form.cover" class="cover-preview">
+                    <img :src="form.cover" alt="封面预览" loading="lazy" />
+                    <button type="button" class="cover-del" title="移除封面" @click="form.cover = ''">
+                      <i class="bi bi-x" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div v-else class="cover-empty" @click="pickCover">
+                    <i class="bi bi-image" aria-hidden="true" />
+                    <span>点击上传封面</span>
+                  </div>
+                  <div class="cover-url">
+                    <FormInput
+                      v-model="form.cover"
+                      type="text"
+                      placeholder="或粘贴图片链接" />
+                    <div class="cover-actions">
+                      <button type="button" class="btn btn-ghost btn-sm" :disabled="uploading" @click="pickCover">
+                        {{ uploading ? '上传中...' : '上传' }}
+                      </button>
+                      <button type="button" class="btn btn-ghost btn-sm" title="从附件库选择封面" @click="showCoverLibrary = true">
+                        附件库
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <input ref="coverFileRef" type="file" accept="image/*" hidden @change="onCoverChange" />
+
+                <!-- 附件库（选择已上传图片作为封面） -->
+                <AttachmentLibrary
+                  v-model:visible="showCoverLibrary"
+                  title="选择封面图片"
+                  accept="image"
+                  @select="onCoverLibrarySelect"
+                />
+              </div>
+
+              <div class="form-item">
+                <label class="form-label">摘要</label>
+                <FormTextarea
+                  v-model="form.abstract"
+                  rows="3"
+                  maxlength="200"
+                  placeholder="留空会根据正文自动生成" />
+              </div>
+            </template>
+          </section>
+
+          <!-- 话题与互动 -->
+          <section class="side-section">
+            <h3 class="side-section-title">
+              <i class="bi bi-chat-square-text" aria-hidden="true" />
+              话题与互动
+            </h3>
+
+            <div class="form-item">
+              <label class="form-label">话题</label>
+              <div class="tag-picker">
+                <span
+                  v-for="t in selectedTags"
+                  :key="t.id"
+                  class="tag tag-primary tag-removable"
+                  @click="toggleTag(t)"
+                >
+                  {{ t.name }} <i class="bi bi-x" aria-hidden="true" />
+                </span>
+                <span
+                  v-for="t in unselectedTags"
+                  :key="'u' + t.id"
+                  class="tag"
+                  @click="toggleTag(t)"
+                >{{ t.name }}</span>
+                <span class="tag-add">
+                  <FormInput
+                    v-model="newTag"
+                    class="tag-input"
+                    type="text"
+                    placeholder="+ 新话题"
+                    maxlength="16"
+                    @keyup.enter="addTag" />
+                </span>
+              </div>
+            </div>
+
+            <!-- 评论设置（json.comment：allow 允许/禁止，show 显示/隐藏） -->
+            <div class="form-item">
+              <label class="form-label">允许评论</label>
+              <FormSelect
+                v-model="commentAllow"
+                :options="commentAllowOptions" />
+              <p class="form-hint">选「禁止」后仍展示已有评论，只是关闭发表与回复入口</p>
+            </div>
+
+            <div class="form-item">
+              <label class="form-label">显示评论</label>
+              <FormSelect
+                v-model="commentShow"
+                :options="commentShowOptions" />
+              <p class="form-hint">选「隐藏」后{{ isPage ? '该页面' : '文章详情页' }}整个评论模块都不显示</p>
+            </div>
+          </section>
         </div>
-      </template>
+
+        <!-- 抽屉底部（仅手机可见） -->
+        <div class="side-foot">
+          <button type="button" class="btn btn-block" @click="sideOpen = false">完成</button>
+        </div>
+      </aside>
     </div>
+
+    <!-- 手机端抽屉遮罩 -->
+    <div class="write-mask" :class="{ 'is-open': sideOpen }" @click="sideOpen = false" />
+
+    <!-- 手机端底部操作栏：发布永远在手边 -->
+    <nav class="write-dock" aria-label="发布操作">
+      <button type="button" class="dock-btn" @click="sideOpen = true">
+        <i class="bi bi-sliders" aria-hidden="true" />
+        <span>设置</span>
+      </button>
+      <button v-if="!isPage" type="button" class="dock-btn" :disabled="saving" @click="submit(0)">
+        存草稿
+      </button>
+      <button type="button" class="dock-btn is-primary" :disabled="saving" @click="submit(1)">
+        {{ primaryText }}
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -355,13 +413,21 @@ const publishAt = ref(toLocalInput(Math.floor(Date.now() / 1000)))
 // 用户是否手动改过发布时间（决定保存时用所选时间还是实时时间）
 const publishAtTouched = ref(false)
 
-// 更多设置面板 / 评论开关（json.comment，选项与 admin 端一致）
+// 设置区：桌面是右侧常驻栏，手机上由底部「设置」按钮打开抽屉
+const sideOpen = ref(false)
+// 评论开关（json.comment，选项与 admin 端一致）
 // allow：0 继承总开关 1 允许 2 禁止（禁止仍展示已有评论，只关掉发表与回复入口）
 // show：0 继承总开关 1 显示 2 隐藏（隐藏则整个评论模块不显示）
 // 总开关见「系统配置 → 文章配置 / 动态配置 / 独立页面配置」，设为禁止或隐藏时覆盖此处
-const showExtra = ref(false)
 const commentAllow = ref(0)
 const commentShow = ref(0)
+
+// 顶部保存状态：优先反映「是否有未保存修改」，其次才是上一次保存结果
+const stateLabel = computed(() => {
+  if (saving.value) return '保存中…'
+  if (dirty.value) return '有未保存的修改'
+  return savedTip.value || (isEdit.value ? '已保存' : '尚未保存')
+})
 
 const commentAllowOptions = [
   { value: 0, label: '继承总开关' },
@@ -468,6 +534,20 @@ watch(
     savedTip.value = '有未保存的修改'
   }
 )
+
+/** 标题回车 → 直接进正文，手机上少一次点击 */
+function focusBody() {
+  editorRef.value?.focus?.()
+}
+
+// 手机抽屉打开时锁住背景滚动，避免手指滑动时正文跟着动
+watch(sideOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
+function onSheetKeydown(e) {
+  if (e.key === 'Escape') sideOpen.value = false
+}
 
 function toggleTag(t) {
   const idx = form.tagIds.indexOf(t.id)
@@ -626,6 +706,12 @@ async function submit(status) {
   if (saving.value) return
   if (!validate()) {
     toast.warning(error.title || error.content)
+    // 校验失败时把焦点送回出问题的位置，手机上不用再自己找
+    if (error.title) {
+      document.querySelector('.write-main .title-input')?.focus?.()
+    } else {
+      editorRef.value?.focus?.()
+    }
     return
   }
   // 独立页面的唯一标识为后端必填项（validator: required,alphaDash），这里同步校验
@@ -633,10 +719,12 @@ async function submit(status) {
     const key = form.key.trim()
     if (!key) {
       toast.warning('请填写唯一标识')
+      sideOpen.value = true
       return
     }
     if (!/^[A-Za-z0-9_-]+$/.test(key)) {
       toast.warning('唯一标识只能由字母、数字、- 和 _ 组成')
+      sideOpen.value = true
       return
     }
   }
@@ -672,6 +760,8 @@ async function submit(status) {
       publishAtTouched.value = false
     }
     dirty.value = false
+    // 保存成功：收起手机端设置抽屉，把视线还给正文 / 列表
+    sideOpen.value = false
     // 已落库：清掉编辑器里的本地草稿，避免下次打开误提示「发现本地草稿」
     editorRef.value?.clearDraft?.()
 
@@ -802,10 +892,14 @@ onMounted(async () => {
   if (!isEdit.value) await loadMeta()
   await loadContent()
   window.addEventListener('beforeunload', onBeforeUnload)
+  document.addEventListener('keydown', onSheetKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
+  document.removeEventListener('keydown', onSheetKeydown)
+  // 抽屉打开时离开页面，别把 body 的滚动锁带出去
+  document.body.style.overflow = ''
 })
 
 function onBeforeUnload(e) {
@@ -822,46 +916,155 @@ onBeforeRouteLeave(() => {
 
 <style scoped>
 .write-page {
+  /* 顶部条高度：编辑器工具栏吸顶时要用它来算偏移 */
+  --write-head-h: 46px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  /* 后台内容区没有限宽：这里收一收，避免正文行宽长到难以阅读 */
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
 }
 
-/* ---------- 顶部 ---------- */
-.write-top {
+/* ---------- 顶部：返回 / 模式 / 状态 / 操作 ---------- */
+.write-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--write-head-h);
+}
+.write-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px 0 7px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.write-back .bi {
+  font-size: 15px;
+}
+.write-back:hover {
+  color: var(--primary);
+  background: var(--accent-wash);
+}
+.write-head-line {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+}
+.write-head-info {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.write-mode {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.write-state {
+  font-size: 12px;
+  color: var(--text-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.write-state.is-dirty {
+  color: var(--warning);
+}
+.write-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+
+/* ---------- 载入态 ---------- */
+.write-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 72px 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.write-loading p {
+  margin: 0;
+}
+
+/* ---------- 双栏骨架：桌面右栏 / 手机单列 ---------- */
+.write-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.write-main {
+  padding: 0;
+  overflow: visible;
+  min-width: 0;
+}
+
+/* 标题 */
+.title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 24px 28px 10px;
 }
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--text-muted);
-  text-decoration: none;
+.title-input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  font-family: var(--font-sans);
 }
-.back-link:hover {
-  color: var(--primary);
+.title-input:focus,
+.title-input:focus-visible {
+  border: none;
+  box-shadow: none;
+  outline: none;
 }
-.write-mode {
+.title-input::placeholder {
+  color: var(--text-light);
+  font-weight: 400;
+}
+.title-count {
+  flex-shrink: 0;
+  align-self: flex-end;
+  padding-bottom: 5px;
   font-size: 12px;
   color: var(--text-light);
+  font-variant-numeric: tabular-nums;
+}
+.title-count.is-over {
+  color: var(--danger);
 }
 
-/* ---------- 编辑卡片 ---------- */
-.editor-card {
-  padding: 0;
-  overflow: visible;
-}
-.is-loading {
-  padding: 40px;
-  text-align: center;
-  color: var(--text-muted);
-}
 .form-error {
   margin: 0;
-  padding: 0 18px 10px;
+  padding: 0 28px 8px;
   font-size: 12px;
   color: var(--danger);
 }
@@ -872,113 +1075,76 @@ onBeforeRouteLeave(() => {
   color: var(--text-muted);
 }
 
-/* 标题 */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 18px 16px;
+/* 编辑器与卡片的衔接：标题 → 工具栏 → 正文 → 状态栏 */
+.write-main :deep(.editor-toolbar) {
+  border-top: none;
 }
-.title-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text);
-  font-family: var(--font-sans);
+.write-main :deep(.markdown-editor-content),
+.write-main :deep(.markdown-editor-preview) {
+  padding: 10px 28px 34px;
 }
-.title-input::placeholder {
-  color: var(--text-light);
-  font-weight: 400;
+.write-main :deep(.markdown-editor-preview) {
+  max-height: 760px;
 }
-.title-count {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.title-count.is-over {
-  color: var(--danger);
-}
-
-/* 更多设置面板 */
-.extra-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px 18px 20px;
-  border-top: 1px dashed var(--border-soft);
-}
-
-/* ---------- 底部操作栏 ---------- */
-.action-bar {
-  position: sticky;
-  bottom: 12px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--bg-card);
-  border-top: 1px solid var(--border-soft);
+.write-main :deep(.editor-status-bar) {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.action-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.action-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
 
-/* 胶囊按钮 */
-.pill {
-  display: inline-flex;
+/* ---------- 设置区（桌面常驻右栏 / 手机底部抽屉） ---------- */
+.write-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.side-head {
+  display: none;
+}
+.side-body {
+  display: flex;
+  flex-direction: column;
+}
+.side-section {
+  padding: 16px 18px;
+  border-bottom: 1px dashed var(--border-soft);
+}
+.side-section:last-child {
+  border-bottom: none;
+}
+.side-section-title {
+  display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-soft);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-  transition: all 0.18s;
-}
-.pill:hover:not(:disabled) {
-  border-color: var(--primary-soft);
-  color: var(--primary);
-}
-.pill:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.pill.is-active {
-  background: var(--accent-soft);
-  border-color: var(--primary);
-  color: var(--primary-deep);
+  margin: 0 0 12px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
 }
-
-.save-tip {
+.side-section-title .bi {
+  font-size: 13px;
+  color: var(--text-light);
+}
+.side-section .form-item {
+  margin-bottom: 14px;
+}
+.side-section .form-item:last-child {
+  margin-bottom: 0;
+}
+.side-section .form-label {
+  margin-bottom: 6px;
   font-size: 12px;
   color: var(--text-muted);
 }
-
-/* ---------- 表单（更多设置内） ---------- */
+.write-side :deep(.scope-radio) {
+  gap: 6px 12px;
+}
+.side-foot {
+  display: none;
+}
 
 /* 话题 */
 .tag-picker {
@@ -999,8 +1165,9 @@ onBeforeRouteLeave(() => {
   display: inline-flex;
 }
 .tag-input {
-  width: 90px;
-  padding: 2px 8px;
+  width: 88px;
+  height: 26px;
+  padding: 0 8px;
   font-size: 12px;
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
@@ -1010,24 +1177,25 @@ onBeforeRouteLeave(() => {
 }
 .tag-input:focus {
   border-color: var(--primary);
-  width: 120px;
+  width: 118px;
 }
 
-/* 封面 */
+/* 封面：右栏窄，统一竖排 */
 .cover-box {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
+}
+.cover-preview,
+.cover-empty {
+  width: 100%;
+  height: 128px;
+  border-radius: var(--radius);
 }
 .cover-preview {
   position: relative;
-  width: 160px;
-  height: 100px;
-  border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border);
-  flex-shrink: 0;
 }
 .cover-preview img {
   width: 100%;
@@ -1036,10 +1204,10 @@ onBeforeRouteLeave(() => {
 }
 .cover-del {
   position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 22px;
-  height: 22px;
+  right: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.5);
@@ -1049,9 +1217,6 @@ onBeforeRouteLeave(() => {
   line-height: 1;
 }
 .cover-empty {
-  width: 160px;
-  height: 100px;
-  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1060,9 +1225,8 @@ onBeforeRouteLeave(() => {
   font-size: 12px;
   color: var(--text-light);
   border: 1px dashed var(--border-soft);
-  border-radius: var(--radius);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .cover-empty:hover {
   border-color: var(--primary);
@@ -1072,38 +1236,266 @@ onBeforeRouteLeave(() => {
   font-size: 20px;
 }
 .cover-url {
-  flex: 1;
-  min-width: 200px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cover-actions {
+  display: flex;
+  gap: 6px;
+}
+.cover-actions .btn {
+  flex: 1;
 }
 
-@media (max-width: 640px) {
+/* 抽屉遮罩 / 底部操作栏：桌面完全隐藏 */
+.write-mask,
+.write-dock {
+  display: none;
+}
+
+/* ---------- 桌面：正文 + 设置双栏 ---------- */
+@media (min-width: 1080px) {
+  .write-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 18px;
+  }
+  /* 顶栏与设置栏都吸顶：长文写到一半也能随时发布 / 改设置 */
+  .write-head {
+    position: sticky;
+    top: 56px;
+    z-index: 9;
+    padding: 0 2px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  /* 工具栏跟着吸顶：长文里不用滚回顶部才能加粗 / 插图 */
+  .write-main :deep(.editor-toolbar) {
+    position: sticky;
+    top: calc(56px + var(--write-head-h));
+    z-index: 7;
+  }
+  .write-side {
+    position: sticky;
+    top: 114px;
+    max-height: calc(100vh - 134px);
+  }
+  .side-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ---------- 手机 / 平板：单栏 + 吸顶操作 + 底部抽屉 ---------- */
+@media (max-width: 1079px) {
+  .write-page {
+    padding-bottom: 88px;
+  }
+
+  /* 顶部操作条吸顶在后台顶栏下方 */
+  .write-head {
+    position: sticky;
+    top: 56px;
+    z-index: 20;
+    padding: 0 2px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .write-head-info {
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .write-mode {
+    font-size: 13px;
+  }
+  .write-state {
+    font-size: 11px;
+  }
+  .write-head-line {
+    height: 14px;
+  }
+  /* 底部操作栏已有「存草稿」，顶栏只留发布，减少重复按钮 */
+  .write-head-actions .btn-draft {
+    display: none;
+  }
+
   .title-row {
-    padding: 16px 14px 12px;
+    padding: 18px 16px 6px;
   }
   .title-input {
-    font-size: 18px;
+    font-size: 20px;
   }
-  .extra-panel {
-    padding: 14px;
+  .title-count {
+    padding-bottom: 2px;
   }
   .form-error {
-    padding: 0 14px 8px;
+    padding: 0 16px 8px;
   }
-  .action-bar {
-    position: static;
-    padding: 12px;
+
+  /* 工具栏吸顶：正文滑到一半也能直接加粗 / 插图 */
+  .write-main :deep(.editor-toolbar) {
+    position: sticky;
+    top: calc(56px + var(--write-head-h));
+    z-index: 8;
   }
-  .action-left,
-  .action-right {
-    width: 100%;
+  .write-main :deep(.markdown-editor-content),
+  .write-main :deep(.markdown-editor-preview) {
+    padding: 12px 16px 30px;
   }
-  .action-right {
-    justify-content: flex-end;
+  /* 手机预览跟页面一起滚，别在正文里再套一层滚动 */
+  .write-main :deep(.markdown-editor-preview) {
+    max-height: none;
   }
-  .cover-url {
-    width: 100%;
+  .write-main :deep(.markdown-editor-content) {
+    font-size: 16px;
+  }
+  .write-main :deep(.editor-status-bar) {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  /* 触屏输入统一 16px，避免 iOS 聚焦时自动放大页面 */
+  .side-body :deep(input),
+  .side-body :deep(textarea) {
+    font-size: 16px;
+  }
+
+  /* 遮罩 */
+  .write-mask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(0, 0, 0, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .write-mask.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 设置抽屉：贴底弹出，内部滚动 */
+  .write-side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    max-height: 88vh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-bottom: none;
+    box-shadow: var(--shadow-md);
+    transform: translateY(102%);
+    transition: transform var(--dur) var(--ease);
+  }
+  /* 展开后不保留 transform：内部下拉 / 弹层用 fixed 定位时才不会被祖先框住 */
+  .write-side.is-open {
+    transform: none;
+  }
+  .side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 16px 10px;
+  }
+  .side-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .side-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: var(--bg-muted);
+    color: var(--text-muted);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .side-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .side-section {
+    padding: 14px 16px;
+  }
+  .side-foot {
+    display: flex;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-soft);
+  }
+  .side-foot .btn {
+    height: 44px;
+  }
+  .cover-preview,
+  .cover-empty {
+    height: 148px;
+  }
+
+  /* 底部操作栏：发布永远在手边 */
+  .write-dock {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: var(--bg-overlay);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border-soft);
+  }
+  .dock-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-card);
+    color: var(--text-soft);
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1;
+    cursor: pointer;
+    transition: all var(--dur-fast) var(--ease);
+  }
+  .dock-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .dock-btn.is-primary {
+    flex: 1;
+    border-color: transparent;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+/* 超窄屏：顶部只留图标，操作按钮靠右 */
+@media (max-width: 400px) {
+  .write-back-text {
+    display: none;
+  }
+  .write-back {
+    padding: 0 8px;
   }
 }
 </style>
