@@ -53,7 +53,7 @@
           />
         </div>
       </div>
-      <!-- 右上角三点菜单：分享 / 打赏 / 举报 / 置顶 / 删除，卡片底部只留互动按钮 -->
+      <!-- 右上角三点菜单：分享 / 编辑 / 打赏 / 举报 / 置顶 / 删除，卡片底部只留互动按钮 -->
       <CardActionMenu :items="actionMenuItems" @select="onActionMenu" />
     </div>
     <!-- 可见范围：登录可见 / 付费可见时后端已清空正文，这里展示引导并支持积分兑换 -->
@@ -578,9 +578,19 @@ function previewImage(i) {
 // ---------- 右上角三点菜单 ----------
 // 低频操作（分享 / 打赏 / 举报 / 置顶 / 删除）收进菜单，底部只留点赞、评论、阅读。
 // 权限口径不变：打赏、举报对「自己的动态」隐藏；置顶仅管理员；删除按 canDelete。
+// 「编辑」只在作者本人看到时出现：走前台创作中心，不跳后台
+const canEdit = computed(() => {
+  const me = Number(userStore.user?.id) || 0
+  if (!me) return false
+  return Number(props.moment.uid) === me
+})
+
 const actionMenuItems = computed(() => {
   const items = [{ key: 'share', label: '分享', icon: 'bi bi-share' }]
 
+  if (canEdit.value) {
+    items.push({ key: 'edit', label: '编辑', icon: 'bi bi-pencil' })
+  }
   if (canReward.value) {
     items.push({ key: 'reward', label: '打赏', icon: 'bi bi-coin' })
   }
@@ -601,10 +611,18 @@ const actionMenuItems = computed(() => {
   return items
 })
 
+/** 动态没有独立编辑页：跳前台创作中心，并直接打开这条的编辑弹窗 */
+function editMoment() {
+  router.push({ name: 'manage-moments', query: { edit: props.moment.id } })
+}
+
 function onActionMenu(key) {
   switch (key) {
     case 'share':
       openShare()
+      break
+    case 'edit':
+      editMoment()
       break
     case 'reward':
       openReward()

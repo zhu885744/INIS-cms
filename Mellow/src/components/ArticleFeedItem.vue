@@ -349,6 +349,13 @@ function openReward() {
   rewardVisible.value = true
 }
 
+// 「编辑」只在作者本人看到时出现：走前台创作中心，不跳后台
+const canEdit = computed(() => {
+  const me = Number(userStore.user?.id) || 0
+  if (!me) return false
+  return authorUid.value === me
+})
+
 const reportVisible = ref(false)
 const reporting = ref(false)
 // 未登录不显示入口；自己的文章也不显示（后端同样拒绝「举报自己」）
@@ -379,6 +386,7 @@ async function submitReport({ reason, detail, images }) {
 const actionMenuItems = computed(() => {
   const items = [{ key: 'share', label: '分享', icon: 'bi bi-share' }]
 
+  if (canEdit.value) items.push({ key: 'edit', label: '编辑', icon: 'bi bi-pencil' })
   if (canReward.value) items.push({ key: 'reward', label: '打赏', icon: 'bi bi-coin' })
   if (canReport.value) items.push({ key: 'report', label: '举报', icon: 'bi bi-flag' })
 
@@ -389,6 +397,10 @@ function onActionMenu(key) {
   switch (key) {
     case 'share':
       openShare()
+      break
+    case 'edit':
+      // 前台创作中心的文章编辑器（后台 /admin/edit/:id 需要重新验证后台密码，不该从这里进）
+      router.push({ name: 'manage-post-edit', params: { id: props.article.id } })
       break
     case 'reward':
       openReward()

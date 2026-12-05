@@ -238,7 +238,7 @@
 import FormInput from '@/components/form/FormInput.vue'
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import Pagination from '@/components/Pagination.vue'
 import EmojiEditor from '@/components/EmojiEditor.vue'
@@ -258,6 +258,7 @@ import { debounce } from '@/utils/helper'
 import { toast } from '@/utils/toast'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)
 
@@ -335,6 +336,19 @@ async function load() {
     list.value = res.data?.data || []
     total.value = res.data?.count || 0
     await loadLikes(list.value)
+
+    // 从首页「更多 → 编辑」跳过来会带 ?edit=<id>：直接打开这条的编辑弹窗，
+    // 打开后把参数清掉，避免刷新或翻页时重复弹
+    const editId = Number(route.query.edit) || 0
+    if (editId > 0) {
+      const target = list.value.find((item) => Number(item.id) === editId)
+      if (target) {
+        openEdit(target)
+        const query = { ...route.query }
+        delete query.edit
+        router.replace({ query })
+      }
+    }
   } catch {
     list.value = []
     total.value = 0

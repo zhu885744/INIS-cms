@@ -97,6 +97,11 @@
         <i class="bi bi-coin" />
         <span class="action-text">打赏</span>
       </button>
+      <!-- 编辑：只有作者本人可见，跳前台创作中心的文章编辑器 -->
+      <button v-if="canEdit" class="btn btn-sm action-btn" title="编辑这篇文章" @click="editArticle">
+        <i class="bi bi-pencil" />
+        <span class="action-text">编辑</span>
+      </button>
       <button class="btn btn-sm action-btn" @click="shareOpen = true">
         <i class="bi bi-share" />
         <span class="action-text">分享</span>
@@ -266,6 +271,17 @@ const auditTip = computed(() => {
 const rewardVisible = ref(false)
 const authorUid = computed(() => Number(article.value?.uid || article.value?.result?.author?.id || 0))
 const canReward = computed(() => authorUid.value > 0 && Number(userStore.user?.id) !== authorUid.value)
+
+// 「编辑」只在作者本人看到时出现：走前台创作中心（后台编辑器要重新验证后台密码）
+const canEdit = computed(() => {
+  const me = Number(userStore.user?.id) || 0
+  if (!me) return false
+  return authorUid.value === me
+})
+
+function editArticle() {
+  router.push({ name: 'manage-post-edit', params: { id: route.params.id } })
+}
 
 function openReward() {
   rewardVisible.value = true
