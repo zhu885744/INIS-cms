@@ -36,6 +36,29 @@ func (this *Rss) INDEX(ctx *gin.Context) {
 	this.index(ctx)
 }
 
+// RssFeed - GET /rss.xml（对外固定地址，不走 /api 前缀）
+//
+// 阅读器习惯订阅站点根目录下的 /rss.xml，而 controller 默认只挂在
+// /api/rss/:method 上。这里复用 index 的整套逻辑，limit / full / url
+// 这些参数继续可用（`/api/rss/index` 也仍然有效）。
+//
+// 之所以要单独包一层：根路径不在 /api 分组里，没有 params 中间件，
+// 不手动塞一次的话 ?limit= / ?full= 会被忽略，只剩默认的 20 条摘要。
+func RssFeed(ctx *gin.Context) {
+
+	if _, ok := ctx.Get("params"); !ok {
+		params := make(map[string]any, 4)
+		for key, values := range ctx.Request.URL.Query() {
+			if len(values) > 0 {
+				params[key] = values[0]
+			}
+		}
+		ctx.Set("params", params)
+	}
+
+	(&Rss{}).index(ctx)
+}
+
 func (this *Rss) index(ctx *gin.Context) {
 	params := this.params(ctx, map[string]any{
 		"limit": 20,
