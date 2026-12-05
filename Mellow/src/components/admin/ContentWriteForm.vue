@@ -272,6 +272,7 @@ import FormInput from '@/components/form/FormInput.vue'
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import { normalizeMarkdown } from '@/utils/markdownEdit'
 import ScopeRadio from '@/components/ScopeRadio.vue'
 import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import OwnerInfo from '@/components/admin/OwnerInfo.vue'
@@ -742,7 +743,9 @@ async function loadContent() {
     }
 
     form.title = item.title || ''
-    form.content = item.content || ''
+    // 历史内容可能存着往返膨胀出的连续空行：打开时先规范化一次，
+    // 让作者看到真实结构（保存后落库，不用重新手打）
+    form.content = normalizeMarkdown(item.content || '')
     form.tagIds = parseIdField(item.tags)
     originalPublishTime.value = Number(item.publish_time) || 0
 

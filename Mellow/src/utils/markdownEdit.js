@@ -18,6 +18,25 @@ export const TAIL_MARKER_RE = /(\[emoji:[^\]\s]+\])$/
 /** 源码中是否含有可渲染的标记（目前仅表情） */
 export const HAS_MARKER_RE = /\[emoji:\s*[^\]\s]+\]/
 
+/**
+ * 规范化 markdown 源码
+ *
+ * 编辑器的正文是 markdown 字符串，但可视化用的是 contenteditable：
+ * 加载时 `\n` 渲染成 `<br>`，保存时再从 DOM 反序列化回文本。
+ * 浏览器在空行处会补占位 `<br>`、把段落改写成 `<div>`，块边界与 `<br>`
+ * 各算一次换行，往返一次就多一层空行（表现为「发布后再编辑到处是空行」）。
+ *
+ * 这里统一：CRLF → LF、去掉行尾空白、连续 3 个以上换行压成 2 个。
+ * 只压缩「1 个空行以上」的冗余，正常段落间隔（2 个 `\n`）原样保留，
+ * 渲染结果不变，但往返是收敛的 —— 存几次都不会继续变稀。
+ */
+export function normalizeMarkdown(text) {
+  return String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+}
+
 /** 会被视为「独立一行」的块级标签 */
 const BLOCK_TAGS = new Set([
   'DIV', 'P', 'LI', 'UL', 'OL', 'BLOCKQUOTE',
@@ -53,7 +72,7 @@ function emojiAtomHtml(url, resolveUrl) {
  * @param {(url: string) => string} resolveUrl 表情地址解析（默认原样返回）
  */
 export function sourceToHtml(text, resolveUrl = (url) => url) {
-  let html = escapeHtml(text)
+  let html = escapeHtml(normalizeMarkdown(text))
   html = html.replace(/\[emoji:\s*([^\]\s]+)\s*\]/g, (match, url) => emojiAtomHtml(url, resolveUrl))
   html = html.replace(/\n/g, '<br>')
   return html
@@ -137,7 +156,10 @@ export function serializeEditor(root) {
   }
 
   walk(root)
-  return { text, points }
+
+  // 交给父组件的是规范化文本：points 仍按原始文本构建（光标定位用），
+  // 只有换行被压缩时两者会差几个字符，光标最多偏一点，不影响保存内容。
+  return { text: normalizeMarkdown(text), points }
 }
 
 /**
