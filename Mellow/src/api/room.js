@@ -104,9 +104,14 @@ export const leaveRoom = (roomId) =>
 export const dissolveRoom = (roomId) =>
   call('room', 'dissolve', { method: 'POST', data: rid(roomId) })
 
-/** 成员列表（公共大厅返回空，前端用在线成员面板） */
-export const listRoomMembers = (roomId) =>
-  call('room', 'members', { method: 'GET', params: rid(roomId) })
+/**
+ * 成员列表
+ *
+ * 自建群返回成员表；公共大厅返回全部注册用户（分页），
+ * 额外参数：page / size / keyword（按昵称模糊、用户号精确查）。
+ */
+export const listRoomMembers = (roomId, params = {}) =>
+  call('room', 'members', { method: 'GET', params: { ...rid(roomId), ...params } })
 
 /** 设置 / 撤销群管理员：role 0 成员 / 1 管理员 */
 export const setRoomMemberRole = (roomId, uid, role) =>

@@ -6,7 +6,9 @@
           <header class="dg-head">
             <div class="dg-head-main">
               <h3 class="dg-title">发现群聊</h3>
-              <p class="dg-desc">输入 6 位群号或群名搜索，仅「自由加入」与「需要审批」的群会出现在这里</p>
+              <p class="dg-desc">
+                输入 6 位群号或群名搜索，或点「随机看看」换一批；仅「自由加入」与「需要审批」的群会出现在这里
+              </p>
             </div>
             <button class="dg-close" type="button" title="关闭" aria-label="关闭" @click="close">
               <i class="bi bi-x-lg" />
@@ -23,9 +25,12 @@
                 type="search"
                 placeholder="群号 / 群名"
                 aria-label="搜索群号或群名"
-                @keyup.enter="load" />
+                @keyup.enter="load()" />
             </label>
-            <button class="btn btn-primary btn-sm" type="button" :disabled="loading" @click="load">搜索</button>
+            <button class="btn btn-primary btn-sm" type="button" :disabled="loading" @click="load()">搜索</button>
+            <button class="btn btn-ghost btn-sm" type="button" :disabled="loading" @click="shuffle">
+              <i class="bi bi-shuffle" aria-hidden="true" /> 随机看看
+            </button>
             <button v-if="keyword" class="btn btn-ghost btn-sm" type="button" :disabled="loading" @click="reset">
               清空
             </button>
@@ -166,10 +171,21 @@ function close() {
   emit('update:visible', false)
 }
 
-async function load() {
+/**
+ * 拉取可加入的群
+ *
+ * scope=discover 按活跃度排序（关键词为空时就是「全部可加入的群」），
+ * scope=random 范围一致但顺序由数据库打乱，用于「随机看看」。
+ */
+async function load(scope = 'discover') {
   loading.value = true
   try {
-    const res = await listRooms({ scope: 'discover', keyword: keyword.value.trim(), page: 1, size: 50 })
+    const res = await listRooms({
+      scope,
+      keyword: scope === 'random' ? '' : keyword.value.trim(),
+      page: 1,
+      size: 50
+    })
     if (res?.code !== 200) {
       list.value = []
       return
@@ -180,6 +196,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/** 随机看看：清空关键词，随机取一批还没加入的群 */
+function shuffle() {
+  keyword.value = ''
+  load('random')
 }
 
 function reset() {

@@ -231,7 +231,8 @@ func (this *Room) list(ctx *gin.Context) {
 		return
 	}
 
-	list := model.RoomList(uid, scope, keyword)
+	// size 之前被忽略（后端固定 50 条），现在按调用方传的来
+	list := model.RoomList(uid, scope, keyword, cast.ToInt(this.param(ctx, "size", 50)))
 
 	this.json(ctx, gin.H{
 		"data":        list,
@@ -512,6 +513,13 @@ func (this *Room) mute(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "不能禁言群主！"), 400)
 		return
 	}
+	// 管理员不能禁言其他管理员：与「管理员不能移除其他管理员」同一口径
+	if roomId != model.PublicRoomId && !model.IsRootAdmin(uid) &&
+		model.RoomRole(roomId, uid) != model.ChatRoomRoleOwner &&
+		model.RoomRole(roomId, targetUid) == model.ChatRoomRoleAdmin {
+		this.json(ctx, nil, facade.Lang(ctx, "管理员不能禁言其他管理员！"), 400)
+		return
+	}
 
 	minutes := cast.ToInt(this.param(ctx, "minutes", 0))
 	if minutes < 0 {
@@ -637,8 +645,22 @@ func (this *Room) members(ctx *gin.Context) {
 	roomId := this.roomIdOf(ctx)
 
 	if roomId == model.PublicRoomId {
-		// 大厅不维护成员表：返回空数组，前端用 socket 的在线成员面板
-		this.json(ctx, gin.H{"data": []any{}, "public_room": true}, facade.Lang(ctx, "查询成功！"), 200)
+		// 大厅是「所有人默认加入」：成员名单就是全部注册用户（分页）。
+		// 管理动作只保留禁言（不提供移出），且仅超级管理员可执行。
+		page := cast.ToInt(this.param(ctx, "page", 1))
+		size := cast.ToInt(this.param(ctx, "size", 50))
+		keyword := cast.ToString(this.param(ctx, "keyword", ""))
+
+		list, total := model.RoomPublicMembers(page, size, keyword)
+
+		this.json(ctx, gin.H{
+			"data":        list,
+			"total":       total,
+			"page":        page,
+			"public_room": true,
+			"can_mute":    model.IsRootAdmin(uid),
+			"can_kick":    false,
+		}, facade.Lang(ctx, "查询成功！"), 200)
 		return
 	}
 

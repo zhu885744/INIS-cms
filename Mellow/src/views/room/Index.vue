@@ -23,7 +23,7 @@
           <span class="room-desc">{{ room.description || '全站用户都在这里，随便聊点什么' }}</span>
           <button type="button" class="room-online" @click="memberOpen = true">
             <i class="bi bi-broadcast" aria-hidden="true" />
-            {{ isPublicRoom ? `${onlineCount} 人在线` : `${memberCount} 位成员` }}
+            {{ isPublicRoom ? `${memberTotal} 位成员` : `${memberCount} 位成员` }}
           </button>
         </p>
       </div>
@@ -309,13 +309,16 @@
 
       <section class="room-aside-block is-grow">
         <header class="room-aside-head">
-          <span>{{ isPublicRoom ? '在线成员' : '群成员' }} {{ memberRows.length }}</span>
+          <span>群成员 {{ isPublicRoom ? memberTotal : memberRows.length }}</span>
           <button type="button" class="room-aside-link" @click="memberOpen = true">查看全部</button>
         </header>
 
         <ul class="room-aside-members">
           <li v-for="item in memberRows.slice(0, 30)" :key="item.uid" class="room-aside-member">
-            <span class="room-aside-avatar">{{ (item.name || '?').slice(0, 1) }}</span>
+            <span class="room-aside-avatar">
+              <img v-if="item.avatar" :src="avatarOfUser({ avatar: item.avatar })" alt="" loading="lazy" />
+              <template v-else>{{ (item.name || '?').slice(0, 1) }}</template>
+            </span>
             <span class="room-aside-name">{{ item.name }}</span>
             <em v-if="item.uid === me" class="room-role-tag">我</em>
             <em v-else-if="item.role" class="room-role-tag">{{ item.roleName }}</em>
@@ -666,14 +669,17 @@
     />
 
     <!-- ==================== 管理员在资料卡里点「管理」：禁言 / 移出 ==================== -->
-    <div v-if="userPanel" class="room-modal">
+    <!-- 成员操作面板：叠在成员列表弹窗之上（两者 z-index 相同，靠 DOM 顺序会压在下面） -->
+    <div v-if="userPanel" class="room-modal is-top">
       <div class="room-modal-mask" @click="userPanel = null" />
       <div class="room-modal-card">
         <div class="room-modal-user">
           <img :src="avatarOfUser({ avatar: userPanel.avatar })" alt="" />
           <span>{{ userPanel.nickname }}</span>
         </div>
-        <p class="room-modal-tip">禁言后该用户不能发言，已在列表中的消息保留</p>
+        <p class="room-modal-tip">
+          {{ isPublicRoom ? '大厅是所有人默认加入的，只能禁言、不能移出' : '禁言后该用户不能发言，已在列表中的消息保留' }}
+        </p>
         <div class="room-modal-actions">
           <button type="button" class="room-btn" @click="mute(userPanel.uid, 10)">禁言 10 分钟</button>
           <button type="button" class="room-btn" @click="mute(userPanel.uid, 60)">禁言 1 小时</button>
@@ -695,16 +701,25 @@
       <div class="room-modal-card room-member-card">
         <header class="room-member-head">
           <span>
-            {{ isPublicRoom ? `在线成员（${memberRows.length}）` : `群成员（${memberRows.length}）` }}
+            {{ isPublicRoom ? `成员（${memberTotal}）` : `群成员（${memberRows.length}）` }}
           </span>
           <button type="button" class="room-icon-btn" title="关闭" @click="memberOpen = false">
             <i class="bi bi-x-lg" aria-hidden="true" />
           </button>
         </header>
 
+        <!-- 大厅：成员是全部注册用户，量大，支持按昵称 / 用户号搜索 -->
+        <div v-if="isPublicRoom" class="room-member-tools">
+          <FormInput v-model="memberKeyword" type="search" placeholder="搜索昵称 / 用户号" @keyup.enter="loadMembers()" />
+          <button type="button" class="room-btn room-btn-sm" :disabled="memberLoading" @click="loadMembers()">搜索</button>
+        </div>
+
         <ul class="room-member-list">
           <li v-for="item in memberRows" :key="item.uid" class="room-member-row">
-            <span class="room-member-avatar">{{ (item.name || '?').slice(0, 1) }}</span>
+            <span class="room-member-avatar">
+              <img v-if="item.avatar" :src="avatarOfUser({ avatar: item.avatar })" alt="" loading="lazy" />
+              <template v-else>{{ (item.name || '?').slice(0, 1) }}</template>
+            </span>
             <span class="room-member-name">
               {{ item.name }}
               <em v-if="item.uid === me" class="room-member-self">我</em>
@@ -716,12 +731,27 @@
               class="room-btn room-btn-sm"
               @click="mentionMember(item)"
             >@ TA</button>
+            <!--
+              禁言入口：群聊里群主 / 管理员可见，大厅只有超管可见；
+              群主（role=2）不能被禁言，那一行不显示这个按钮
+            -->
+            <button
+              v-if="item.uid !== me && (canModerate || canMutePublic) && Number(item.role) !== 2"
+              type="button"
+              class="room-btn room-btn-sm room-btn-danger"
+              @click="openUserPanel(item)"
+            >禁言</button>
           </li>
 
-          <li v-if="!memberRows.length" class="room-tip">
-            {{ isPublicRoom ? '暂时没有其他人在线' : '还没有成员' }}
-          </li>
+          <li v-if="!memberRows.length" class="room-tip">还没有成员</li>
         </ul>
+
+        <!-- 大厅成员较多：分页加载，避免一次拉几万条 -->
+        <div v-if="isPublicRoom && members.length < memberTotal" class="room-member-more">
+          <button type="button" class="room-btn room-btn-sm" :disabled="memberLoading" @click="loadMembers(false)">
+            {{ memberLoading ? '加载中…' : `加载更多（${members.length}/${memberTotal}）` }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -887,10 +917,17 @@ const myRole = ref(-1)
 const isPublicRoom = computed(() => roomId.value === 1)
 const canManage = computed(() => isAdmin.value)
 const canModerate = computed(() => isModerator.value)
+// 大厅是「所有人默认加入」：没有群主 / 管理员，只有超级管理员能禁言，且不提供移出
+const canMutePublic = computed(() => isPublicRoom.value && isAdmin.value)
 const memberCount = computed(() => Number(room.value.member_count) || 0)
 
 // 成员 / 申请 / 公告 / 解散
 const members = ref([])
+// 大厅成员 = 全部注册用户：成员分页与搜索（自建群用不到这几项）
+const memberPage = ref(1)
+const memberTotal = ref(0)
+const memberLoading = ref(false)
+const memberKeyword = ref('')
 const requests = ref([])
 const noticeOpen = ref(false)
 const noticeDraft = ref('')
@@ -1007,20 +1044,12 @@ const me = computed(() => Number(userStore.user?.id || 0))
 const isGuest = computed(() => !userStore.isLogged)
 
 // 在线成员来自 chat store 的 status 广播（已按 uid 去重，不含访客）
+// 在线成员仍用于 @ 选人，但不再作为「成员名单」的数据源
 const onlineMembers = computed(() => chatStore.presence.users)
-const onlineCount = computed(() => onlineMembers.value.length)
 
-// 成员面板：大厅看在线的（全员隐式成员），自建群看后端返回的成员表
-const memberRows = computed(() =>
-  isPublicRoom.value
-    ? onlineMembers.value
-    : members.value.map((item) => ({
-        uid: item.uid,
-        name: item.name,
-        role: item.role,
-        roleName: item.roleName
-      }))
-)
+// 成员面板：统一用后端返回的名单。
+// 大厅是「所有人默认加入」，返回的是全部注册用户（分页），不再是 socket 在线列表。
+const memberRows = computed(() => members.value)
 
 // 入群方式：主下拉只留三种，审批类的细分放在「需要审批」下面展开
 const joinKindOptions = [
@@ -1419,21 +1448,39 @@ async function loadInfo() {
   }
 }
 
-/** 成员列表：自建群走后端，公共大厅用在线成员（socket 广播） */
-async function loadMembers() {
-  if (isPublicRoom.value) return
+/**
+ * 成员列表
+ *
+ * 自建群一次拉全；公共大厅是「全部注册用户」，按页拉取并支持按昵称 / 用户号搜索
+ * （超管在大厅里找人禁言时，靠翻页找太费劲）。
+ */
+async function loadMembers(reset = true) {
+  if (memberLoading.value) return
+  memberLoading.value = true
+
   try {
-    const res = await listRoomMembers(roomId.value)
+    const page = reset ? 1 : memberPage.value + 1
+    const res = await listRoomMembers(
+      roomId.value,
+      isPublicRoom.value ? { page, size: 50, keyword: memberKeyword.value.trim() } : {}
+    )
     if (res?.code !== 200) return
-    members.value = (res.data?.data || []).map((item) => ({
+
+    const items = (res.data?.data || []).map((item) => ({
       uid: Number(item.uid),
       name: item.user?.nickname || `用户 #${item.uid}`,
       avatar: item.user?.avatar || '',
       role: Number(item.role) || 0,
       roleName: item.role_name || '成员'
     }))
+
+    memberPage.value = page
+    memberTotal.value = Number(res.data?.total) || items.length
+    members.value = reset ? items : [...members.value, ...items]
   } catch {
     /* 非成员 / 权限不足，request.js 已提示 */
+  } finally {
+    memberLoading.value = false
   }
 }
 
@@ -2195,6 +2242,20 @@ function openManageFromCard(uid) {
     avatar: target?.user?.avatar || ''
   }
 }
+
+/** 打开成员操作面板：大厅只有禁言（没有移出），群聊里两者都有 */
+function openUserPanel(item) {
+  userPanel.value = {
+    uid: Number(item?.uid) || 0,
+    nickname: item?.name || item?.nickname || `用户 #${item?.uid}`,
+    avatar: item?.avatar || ''
+  }
+}
+
+// 打开成员面板时重拉一次：大厅成员是全部注册用户，可能早已变化
+watch(memberOpen, (open) => {
+  if (open) loadMembers()
+})
 
 async function mute(uid, minutes) {
   try {
@@ -3061,6 +3122,41 @@ onBeforeUnmount(() => {
   height: 26px;
   font-size: 13px;
 }
+/* 成员头像：容器是圆形，图片铺满并裁切 */
+.room-member-avatar img,
+.room-aside-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 大厅成员搜索 / 分页 */
+.room-member-tools {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  /* 上间距：搜索框与标题底边框之间留白，不再贴边 */
+  padding: 12px 14px 12px;
+}
+
+.room-member-tools :deep(.input) {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+
+/* 搜索按钮与输入框等高、留足左右内边距，避免按钮比输入框矮一截 */
+.room-member-tools .room-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 18px;
+}
+
+.room-member-more {
+  padding: 4px 14px 12px;
+  text-align: center;
+}
+
 .room-member-list {
   flex: 1;
   min-height: 0;
@@ -3089,6 +3185,7 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
   background: var(--accent-wash);
   border-radius: 50%;
+  overflow: hidden;
 }
 .room-member-name {
   flex: 1;
@@ -3390,6 +3487,7 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
   background: var(--bg-muted);
   border-radius: 50%;
+  overflow: hidden;
 }
 .room-aside-name {
   flex: 1;
@@ -3757,6 +3855,11 @@ onBeforeUnmount(() => {
 }
 
 /* ==================== 用户操作弹窗 ==================== */
+/* 二次确认类弹窗（禁言 / 移出）：叠在成员列表等弹窗之上 */
+.room-modal.is-top {
+  z-index: 3600;
+}
+
 .room-modal {
   position: fixed;
   inset: 0;

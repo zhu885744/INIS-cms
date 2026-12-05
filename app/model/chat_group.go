@@ -9,6 +9,7 @@ import (
 	"inis/app/facade"
 
 	"github.com/spf13/cast"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -75,14 +76,35 @@ func RoomRole(roomId, uid int) int {
 	return row.Role
 }
 
+// roomOwnerUid - 群主 uid（直接读 chat_rooms.owner_uid）
+//
+// 与主体里的 RoomRole 分开：那一个依赖成员表，这里读房间行的权威字段。
+func roomOwnerUid(roomId int) int {
+
+	if roomId <= 0 || roomId == PublicRoomId {
+		return 0
+	}
+
+	var room ChatRooms
+	facade.DB.Drive().Select("id", "owner_uid").Where("id = ?", roomId).First(&room)
+
+	return room.OwnerUid
+}
+
 // RoomCanManage - 群主（或超级管理员）：改名 / 公告 / 解散 / 设管理员 / 踢人
+//
+// 光看成员表不够：建群时写群主成员行失败（或成员行被误删）会让真正的群主
+// 突然什么都干不了，而 chat_rooms.owner_uid 明明还指着他。这里用 owner_uid 兜底。
 func RoomCanManage(roomId, uid int) bool {
 
 	if IsRootAdmin(uid) {
 		return true
 	}
+	if RoomRole(roomId, uid) == ChatRoomRoleOwner {
+		return true
+	}
 
-	return RoomRole(roomId, uid) == ChatRoomRoleOwner
+	return roomOwnerUid(roomId) == uid
 }
 
 // RoomCanModerate - 群主 / 群管理员（或超级管理员）：撤回 / 禁言
@@ -93,8 +115,12 @@ func RoomCanModerate(roomId, uid int) bool {
 	}
 
 	role := RoomRole(roomId, uid)
+	if role == ChatRoomRoleOwner || role == ChatRoomRoleAdmin {
+		return true
+	}
 
-	return role == ChatRoomRoleOwner || role == ChatRoomRoleAdmin
+	// 同 RoomCanManage：群主成员行缺失时仍应保留管理权
+	return roomOwnerUid(roomId) == uid
 }
 
 // RoomMemberUids - 群成员 uid 列表；公共大厅返回空（调用方应改为全员广播）
@@ -116,16 +142,23 @@ func RoomMemberUids(roomId int) []int {
 // 用 COUNT 重算而不是 +1/-1：并发入群时自增会漂移，
 // 而列表页展示的人数差一个人没人会在意，漂移了反而难查。
 func refreshMemberCount(roomId int) {
+	refreshMemberCountWith(facade.DB.Drive(), roomId)
+}
 
-	if roomId <= 0 || roomId == PublicRoomId {
+// refreshMemberCountWith - 在指定连接（通常是事务）里重算成员数
+//
+// 事务内必须用 tx：走 facade.DB 会另开连接，看不到本事务刚插入的成员行。
+func refreshMemberCountWith(db *gorm.DB, roomId int) {
+
+	if db == nil || roomId <= 0 || roomId == PublicRoomId {
 		return
 	}
 
 	var count int64
-	facade.DB.Drive().Model(&ChatRoomMembers{}).
+	db.Model(&ChatRoomMembers{}).
 		Where("room_id = ?", roomId).Count(&count)
 
-	facade.DB.Drive().Model(&ChatRooms{}).
+	db.Model(&ChatRooms{}).
 		Where("id = ?", roomId).Update("member_count", count)
 }
 
@@ -239,6 +272,12 @@ func RoomCreate(ownerUid int, params map[string]any) (map[string]any, error) {
 		return nil, err
 	}
 
+	// 非问答类不保存题目与答案：前端可能把上一次选「问答」时填的内容一起提交上来，
+	// 存进去之后 join_question 会跟着 chatRoomItem 露出去，看起来像这个群在问一个没人回答的问题
+	if joinType != ChatRoomJoinQuestionReview && joinType != ChatRoomJoinQuestionMatch {
+		joinQuestion, joinAnswer = "", ""
+	}
+
 	room := ChatRooms{
 		Name:         name,
 		Description:  description,
@@ -253,31 +292,76 @@ func RoomCreate(ownerUid int, params map[string]any) (map[string]any, error) {
 		MaxMembers: RoomMaxMembersForLevel(UserLevelValue(ownerUid)),
 	}
 
-	// 群号：建群即分配，分配失败不阻塞建群（启动时的 ensureAllRoomNo 会补）
-	for i := 0; i < 5; i++ {
-		roomNo := newRoomNo()
-		if roomNo == "" || roomNoExists(roomNo) {
-			continue
-		}
-		room.RoomNo = roomNo
-		break
-	}
+	// 建群与「写群主成员行」放同一个事务。
+	//
+	// 之前成员行写失败只记一行日志：房间创建成功了，但群里没有群主这条成员记录，
+	// RoomRole 返回 -1，群主连改名 / 解散 / 设管理员都做不了。
+	err := facade.DB.Drive().Transaction(func(tx *gorm.DB) error {
 
-	if err := facade.DB.Drive().Create(&room).Error; err != nil {
+		// 群号冲突就换号重试：room_no 上有唯一索引，撞号时 Create 直接报错。
+		// 原来先 roomNoExists 再插入，两步之间没有锁，并发建群仍可能拿到同一个号。
+		var lastErr error
+		for attempt := 0; attempt < 5; attempt++ {
+			room.Id = 0
+			room.RoomNo = newRoomNo()
+			if room.RoomNo == "" {
+				return errors.New("群号分配失败，请稍后重试！")
+			}
+
+			lastErr = tx.Create(&room).Error
+			if lastErr == nil {
+				break
+			}
+			if !isDuplicateError(lastErr) {
+				return lastErr
+			}
+		}
+		if lastErr != nil {
+			return errors.New("群号分配冲突，请稍后重试！")
+		}
+
+		member := ChatRoomMembers{
+			RoomId:   room.Id,
+			Uid:      ownerUid,
+			Role:     ChatRoomRoleOwner,
+			JoinTime: time.Now().Unix(),
+		}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
+			return err
+		}
+
+		// 用真实 COUNT 回填：构造时写的 MemberCount=1 在成员行异常时是虚的
+		refreshMemberCountWith(tx, room.Id)
+
+		return nil
+	})
+
+	if err != nil {
+		if facade.Log != nil {
+			facade.Log.Error(map[string]any{"error": err.Error(), "owner_uid": ownerUid}, "创建群聊失败")
+		}
 		return nil, errors.New("创建失败，请稍后重试！")
 	}
 
-	member := ChatRoomMembers{
-		RoomId:   room.Id,
-		Uid:      ownerUid,
-		Role:     ChatRoomRoleOwner,
-		JoinTime: time.Now().Unix(),
-	}
-	if err := facade.DB.Drive().Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
-		facade.Log.Error(map[string]any{"error": err, "room_id": room.Id}, "群主成员行写入失败")
+	// 事务里重算过人数，内存中的 room 还是旧值，重新读一次再返回
+	var created ChatRooms
+	if err := facade.DB.Drive().Where("id = ?", room.Id).First(&created).Error; err == nil {
+		room = created
 	}
 
 	return chatRoomItem(&room), nil
+}
+
+// isDuplicateError - 是否为唯一索引冲突（群号并发分配时用）
+func isDuplicateError(err error) bool {
+
+	if err == nil {
+		return false
+	}
+
+	msg := strings.ToLower(err.Error())
+
+	return strings.Contains(msg, "duplicate") || strings.Contains(msg, "unique constraint")
 }
 
 // RoomList - 房间列表
@@ -286,12 +370,17 @@ func RoomCreate(ownerUid int, params map[string]any) (map[string]any, error) {
 //   - mine     我加入的群（不含大厅，大厅由前端固定入口展示）
 //   - discover 可发现并加入的群（不含「仅邀请」、不含我已在的）
 //   - all      全部（后台管理用）
-func RoomList(uid int, scope, keyword string) []map[string]any {
+func RoomList(uid int, scope, keyword string, size int) []map[string]any {
 
 	result := make([]map[string]any, 0)
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	// 关键词提前归一化：discover 分支要据此决定「是否排除已加入的群」
 	keyword = strings.TrimSpace(keyword)
+
+	// 列表长度：前端「发现群聊」按 50 条拉，后台由调用方自己分页
+	if size <= 0 || size > 100 {
+		size = 50
+	}
 
 	db := facade.DB.Drive().Model(&ChatRooms{})
 
@@ -329,6 +418,17 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 			}
 			db = db.Where("id NOT IN ?", ids)
 		}
+	case "random":
+		// 随机推荐：范围与「发现」完全一致（排除大厅、邀请制、已加入），
+		// 区别只是排序打乱，用来给「换一批」用
+		db = db.Where("id <> ? AND status = 1 AND join_type <> ?", PublicRoomId, ChatRoomJoinInvite)
+		if len(joined) > 0 {
+			ids := make([]int, 0, len(joined))
+			for id := range joined {
+				ids = append(ids, id)
+			}
+			db = db.Where("id NOT IN ?", ids)
+		}
 	}
 
 	if keyword != "" {
@@ -336,8 +436,15 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 		db = db.Where("(name LIKE ? OR room_no = ?)", "%"+keyword+"%", keyword)
 	}
 
+	// 默认按活跃度；随机推荐直接交给数据库打乱。
+	// RAND() 是 MySQL 方言（换库时要改成 RANDOM() 之类），群总量只有几十上百，成本可接受。
+	order := "last_msg_id desc, id asc"
+	if scope == "random" {
+		order = "RAND()"
+	}
+
 	var rooms []ChatRooms
-	if err := db.Order("last_msg_id desc, id asc").Limit(50).Find(&rooms).Error; err != nil {
+	if err := db.Order(order).Limit(size).Find(&rooms).Error; err != nil {
 		return result
 	}
 
@@ -361,6 +468,9 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 		}
 	}
 
+	// 未读数一次算完：之前每个房间单独调 roomUnread，50 条列表就是 50 次 SQL
+	unreadMap := roomUnreadBatch(uid, rooms)
+
 	for i := range rooms {
 		item := chatRoomItem(&rooms[i])
 		role, ok := joined[rooms[i].Id]
@@ -370,7 +480,7 @@ func RoomList(uid int, scope, keyword string) []map[string]any {
 			item["my_role"] = role
 		}
 		item["last_message"] = briefs[rooms[i].LastMsgId]
-		item["unread"] = roomUnread(rooms[i].Id, uid)
+		item["unread"] = unreadMap[rooms[i].Id]
 		result = append(result, item)
 	}
 
@@ -394,6 +504,57 @@ func roomLastMessage(item *ChatRoomMessages) map[string]any {
 	}
 }
 
+// roomUnreadBatch - 批量算多个群的未读数（列表页用，一次 SQL 代替 N 次）
+//
+// 水位条件与 roomUnread 完全一致：
+//   - last_read_id > 0  → 只算 id 大于水位的
+//   - last_read_id <= 0 → 只算入群之后的（join_time 为 0 视为 0 未读）
+func roomUnreadBatch(uid int, rooms []ChatRooms) map[int]int {
+
+	result := make(map[int]int, len(rooms))
+	if uid <= 0 || len(rooms) == 0 {
+		return result
+	}
+
+	ids := make([]int, 0, len(rooms))
+	for _, room := range rooms {
+		if room.Id > 0 && room.Id != PublicRoomId {
+			ids = append(ids, room.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return result
+	}
+
+	// 表名走 gorm 的命名策略，避免把 inis_ 前缀硬编码在 SQL 里
+	msgTable := facade.DB.Drive().NamingStrategy.TableName("ChatRoomMessages")
+	memberTable := facade.DB.Drive().NamingStrategy.TableName("ChatRoomMembers")
+
+	type unreadRow struct {
+		RoomId int
+		Count  int
+	}
+
+	rows := make([]unreadRow, 0, len(ids))
+	facade.DB.Drive().Raw(`
+		SELECT msg.room_id AS room_id, COUNT(*) AS count
+		FROM `+msgTable+` msg
+		JOIN `+memberTable+` m ON m.room_id = msg.room_id AND m.uid = ?
+		WHERE msg.room_id IN ?
+		  AND (
+			(m.last_read_id > 0 AND msg.id > m.last_read_id)
+			OR (m.last_read_id <= 0 AND m.join_time > 0 AND msg.create_time >= m.join_time)
+		  )
+		GROUP BY msg.room_id
+	`, uid, ids).Scan(&rows)
+
+	for _, row := range rows {
+		result[row.RoomId] = row.Count
+	}
+
+	return result
+}
+
 // roomUnread - 我的未读数（大厅不统计；不是成员返回 0）
 func roomUnread(roomId, uid int) int {
 
@@ -408,7 +569,13 @@ func roomUnread(roomId, uid int) int {
 	}
 
 	if member.LastReadId <= 0 {
-		// 从没点开过：只算「我入群之后」的消息，别把入群前几百条都算成未读
+		// 从没点开过：只算「我入群之后」的消息，别把入群前几百条都算成未读。
+		// JoinTime 为 0（老数据 / 异常写入）时按 0 未读处理 —— 否则
+		// create_time >= 0 会把整个群的历史消息全算到他头上。
+		if member.JoinTime <= 0 {
+			return 0
+		}
+
 		var count int64
 		facade.DB.Drive().Model(&ChatRoomMessages{}).
 			Where("room_id = ? AND create_time >= ?", roomId, member.JoinTime).Count(&count)
@@ -513,17 +680,44 @@ func RoomJoin(roomId, uid int, message, answer string) (map[string]any, error) {
 
 	// 直接入群（自由 / 答对问题）
 	joinDirect := func() (map[string]any, error) {
-		member := ChatRoomMembers{
-			RoomId:   roomId,
-			Uid:      uid,
-			Role:     ChatRoomRoleMember,
-			JoinTime: time.Now().Unix(),
+		var joined ChatRooms
+
+		err := facade.DB.Drive().Transaction(func(tx *gorm.DB) error {
+
+			// 先锁房间行再校验容量：原来是「读 MemberCount → 判断 → 插入」，
+			// 并发入群时两个请求都能看到「还有空位」，一起挤进来。
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ?", roomId).First(&joined).Error; err != nil {
+				return errors.New("群聊不存在或已解散！")
+			}
+			if joined.Status != 1 {
+				return errors.New("群聊已关闭，暂时不能加入！")
+			}
+			if joined.MaxMembers > 0 && joined.MemberCount >= joined.MaxMembers {
+				return errors.New("群聊人数已满！")
+			}
+
+			member := ChatRoomMembers{
+				RoomId:   roomId,
+				Uid:      uid,
+				Role:     ChatRoomRoleMember,
+				JoinTime: time.Now().Unix(),
+			}
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
+				return errors.New("入群失败，请稍后重试！")
+			}
+
+			refreshMemberCountWith(tx, roomId)
+
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
-		if err := facade.DB.Drive().Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
-			return nil, errors.New("入群失败，请稍后重试！")
-		}
-		refreshMemberCount(roomId)
-		return map[string]any{"joined": true, "pending": false, "room": (&ChatRooms{}).Info(roomId)}, nil
+
+		// 与其他分支统一形状：都返回 chatRoomItem（之前这里用的是 Info，字段集不一致）
+		joined.MemberCount++
+		return map[string]any{"joined": true, "pending": false, "room": chatRoomItem(&joined)}, nil
 	}
 
 	// 提交待审申请（已有待审就不重复插入，避免群主看到一屏同一个人）
@@ -532,6 +726,14 @@ func RoomJoin(roomId, uid int, message, answer string) (map[string]any, error) {
 		if err := facade.DB.Drive().
 			Where("room_id = ? AND uid = ? AND status = ?", roomId, uid, ChatRoomRequestPending).
 			First(&exist).Error; err == nil && exist.Id > 0 {
+			// 已有待审申请：用本次内容覆盖。
+			// 否则答错题 / 写错留言后想改，只能等群主驳回再重新申请。
+			facade.DB.Drive().Model(&ChatRoomJoinRequests{}).Where("id = ?", exist.Id).
+				Updates(map[string]any{
+					"message": truncateRunes(msg, 120),
+					"answer":  truncateRunes(ans, 200),
+				})
+
 			return map[string]any{"joined": false, "pending": true, "room": chatRoomItem(&room)}, nil
 		}
 
@@ -578,13 +780,15 @@ func RoomJoin(roomId, uid int, message, answer string) (map[string]any, error) {
 			return submitRequest(message, "")
 		}
 
-		// 先计数再比对：答错才会累计，连续错 5 次锁 10 分钟，防止把问题当密码穷举
+		// 已被锁定就直接拒；只有答错才计数，答对后清零
 		if err := roomJoinAnswerGuard(roomId, uid); err != nil {
 			return nil, err
 		}
 		if !roomJoinAnswerMatch(answer, room.JoinAnswer) {
+			roomJoinAnswerFail(roomId, uid)
 			return nil, errors.New("回答不正确，请再试一次！")
 		}
+		roomJoinAnswerReset(roomId, uid)
 		return joinDirect()
 	}
 
@@ -596,29 +800,50 @@ func roomJoinAnswerMatch(input, expected string) bool {
 	return strings.EqualFold(strings.TrimSpace(input), strings.TrimSpace(expected))
 }
 
-// roomJoinAnswerGuard - 限制「答错重试」频率
+// roomJoinAnswerGuard - 是否因答错太多次被锁定（只读，不计数）
 //
 // 「答对才能进」的群，问题通常很短，不限次数等于把答案当密码暴力枚举。
-// 同一用户在同一群 10 分钟内最多试 5 次；缓存不可用时放行（宁可让正常用户进来，
-// 也不因为缓存故障把所有人挡在门外）。
+// 语义：从第一次答错起的 10 分钟内最多错 5 次，答对后计数清零。
+//
+// 之前是「每次尝试都计数（连答对也算）+ 每次续期 10 分钟」：
+// 第 6 次即使答对也被拒，而且窗口一直往后滑，永远等不到解锁。
 func roomJoinAnswerGuard(roomId, uid int) error {
 
 	if facade.Cache == nil {
 		return nil
 	}
 
-	key := fmt.Sprintf("room_join_try:%d:%d", roomId, uid)
-	count, ok := facade.Cache.Incr(key)
-	if !ok {
-		return nil
-	}
-	facade.Cache.Expire(key, 10*time.Minute)
-
-	if count > 5 {
+	if cast.ToInt(facade.Cache.Get(roomJoinAnswerKey(roomId, uid))) >= 5 {
 		return errors.New("回答错误次数过多，请 10 分钟后再试！")
 	}
 
 	return nil
+}
+
+// roomJoinAnswerFail - 记一次答错（窗口从第一次失败开始算，不随每次重试续期）
+func roomJoinAnswerFail(roomId, uid int) {
+
+	if facade.Cache == nil {
+		return
+	}
+
+	if count, ok := facade.Cache.Incr(roomJoinAnswerKey(roomId, uid)); ok && count == 1 {
+		facade.Cache.Expire(roomJoinAnswerKey(roomId, uid), 10*time.Minute)
+	}
+}
+
+// roomJoinAnswerReset - 答对后清空计数，避免「错 5 次后答对」还留着快触发的锁
+func roomJoinAnswerReset(roomId, uid int) {
+
+	if facade.Cache == nil {
+		return
+	}
+
+	facade.Cache.Del(roomJoinAnswerKey(roomId, uid))
+}
+
+func roomJoinAnswerKey(roomId, uid int) string {
+	return fmt.Sprintf("room_join_try:%d:%d", roomId, uid)
 }
 
 // RoomLeave - 退群（群主不能直接退，需先解散）
@@ -690,6 +915,133 @@ func RoomDissolve(roomId, uid int) error {
 	return nil
 }
 
+// RoomPublicMembers - 公共大厅的「成员」：全部注册用户（分页）
+//
+// 大厅是所有人默认加入，成员名单就是用户表本身。数据量可能很大，
+// 所以必须分页；keyword 支持按昵称模糊 / 用户号精确查找（方便定位要禁言的人）。
+func RoomPublicMembers(page, size int, keyword string) ([]map[string]any, int64) {
+
+	result := make([]map[string]any, 0)
+	if page <= 0 {
+		page = 1
+	}
+	if size <= 0 || size > 100 {
+		size = 50
+	}
+
+	db := facade.DB.Drive().Model(&Users{})
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		db = db.Where("(nickname LIKE ? OR user_no = ?)", "%"+keyword+"%", keyword)
+	}
+
+	// Session 克隆：Count 之后复用同一个连接再 Find 会带着 SELECT COUNT 的残留
+	var total int64
+	db.Session(&gorm.Session{}).Count(&total)
+
+	var users []Users
+	db.Select("id", "user_no", "nickname", "avatar").
+		Order("id desc").
+		Offset((page - 1) * size).
+		Limit(size).
+		Find(&users)
+
+	for i := range users {
+		result = append(result, map[string]any{
+			"uid":       users[i].Id,
+			"role":      ChatRoomRoleMember,
+			"role_name": RoomRoleName(ChatRoomRoleMember),
+			"joined":    true,
+			"user": map[string]any{
+				"id":       users[i].Id,
+				"user_no":  users[i].UserNo,
+				"nickname": users[i].Nickname,
+				"avatar":   users[i].Avatar,
+			},
+		})
+	}
+
+	return result, total
+}
+
+// RoomRecentSpeakers - 最近在该房间发过言的人
+//
+// 公共大厅没有成员表（所有登录用户隐式加入），成员面板改用「最近发言」代替：
+// 管理动作本来就是针对某个具体捣乱的人，他必然发过言。
+func RoomRecentSpeakers(roomId int, limit int) []map[string]any {
+
+	result := make([]map[string]any, 0)
+	if roomId <= 0 {
+		return result
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+
+	type speaker struct {
+		Uid      int
+		LastTime int64
+	}
+
+	rows := make([]speaker, 0, limit)
+	facade.DB.Drive().Model(&ChatRoomMessages{}).
+		Select("uid, MAX(create_time) AS last_time").
+		Where("room_id = ?", roomId).
+		Where("uid > 0").
+		Group("uid").
+		Order("last_time desc").
+		Limit(limit).
+		Scan(&rows)
+
+	uids := make([]int, 0, len(rows))
+	for _, item := range rows {
+		uids = append(uids, item.Uid)
+	}
+	users := roomUserBriefs(uids)
+
+	for _, item := range rows {
+		entry := map[string]any{
+			"uid":       item.Uid,
+			"role":      ChatRoomRoleMember,
+			"role_name": RoomRoleName(ChatRoomRoleMember),
+			"joined":    true,
+			"last_time": item.LastTime,
+		}
+		if user, ok := users[item.Uid]; ok {
+			entry["user"] = user
+		}
+
+		result = append(result, entry)
+	}
+
+	return result
+}
+
+// roomUserBriefs - 批量取用户基础资料（成员 / 申请列表展示用）
+//
+// 只返回 uid 的话，前端要展示名单还得再查一遍用户表，很容易变成 N+1。
+func roomUserBriefs(uids []int) map[int]map[string]any {
+
+	result := make(map[int]map[string]any, len(uids))
+	if len(uids) == 0 {
+		return result
+	}
+
+	var users []Users
+	facade.DB.Drive().Select("id", "user_no", "nickname", "avatar").
+		Where("id IN ?", uids).Find(&users)
+
+	for i := range users {
+		result[users[i].Id] = map[string]any{
+			"id":       users[i].Id,
+			"user_no":  users[i].UserNo,
+			"nickname": users[i].Nickname,
+			"avatar":   users[i].Avatar,
+		}
+	}
+
+	return result
+}
+
 // RoomMembers - 成员列表（群主 / 管理员排前面）
 func RoomMembers(roomId int, limit int) []map[string]any {
 
@@ -706,15 +1058,27 @@ func RoomMembers(roomId int, limit int) []map[string]any {
 		Where("room_id = ?", roomId).
 		Order("role desc, id asc").Limit(limit).Find(&rows)
 
+	uids := make([]int, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, map[string]any{
+		uids = append(uids, row.Uid)
+	}
+	users := roomUserBriefs(uids)
+
+	for _, row := range rows {
+		item := map[string]any{
 			"uid":          row.Uid,
 			"role":         row.Role,
 			"role_name":    RoomRoleName(row.Role),
 			"mute_notify":  row.MuteNotify,
 			"last_read_id": row.LastReadId,
 			"join_time":    row.JoinTime,
-		})
+		}
+		// 顺手带上昵称 / 头像 / 用户号，前端不用再按 uid 反查
+		if user, ok := users[row.Uid]; ok {
+			item["user"] = user
+		}
+
+		result = append(result, item)
 	}
 
 	return result
@@ -748,8 +1112,12 @@ func RoomSetRole(roomId, operatorUid, targetUid, role int) error {
 		return errors.New("不能修改群主的角色！")
 	}
 
-	return facade.DB.Drive().Model(&ChatRoomMembers{}).
-		Where("id = ?", member.Id).Update("role", role).Error
+	if err := facade.DB.Drive().Model(&ChatRoomMembers{}).
+		Where("id = ?", member.Id).Update("role", role).Error; err != nil {
+		return errors.New("设置失败，请稍后重试！")
+	}
+
+	return nil
 }
 
 // RoomKick - 移出成员（群主 / 管理员；管理员不能踢管理员与群主）
@@ -815,27 +1183,32 @@ func RoomAddMember(roomId, operatorUid, targetUid int) error {
 		return errors.New("该用户已经在群聊里了！")
 	}
 
-	var room ChatRooms
-	if err := facade.DB.Drive().Where("id = ?", roomId).First(&room).Error; err != nil || room.Id <= 0 {
-		return errors.New("群聊不存在或已解散！")
-	}
-	if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers {
-		return errors.New("群聊人数已满！")
-	}
+	return facade.DB.Drive().Transaction(func(tx *gorm.DB) error {
 
-	member := ChatRoomMembers{
-		RoomId:   roomId,
-		Uid:      targetUid,
-		Role:     ChatRoomRoleMember,
-		JoinTime: time.Now().Unix(),
-	}
-	if err := facade.DB.Drive().Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
-		return errors.New("邀请失败，请稍后重试！")
-	}
+		// 锁房间行后再校验容量，避免与其它入群路径并发时超员
+		var room ChatRooms
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", roomId).First(&room).Error; err != nil || room.Id <= 0 {
+			return errors.New("群聊不存在或已解散！")
+		}
+		if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers {
+			return errors.New("群聊人数已满！")
+		}
 
-	refreshMemberCount(roomId)
+		member := ChatRoomMembers{
+			RoomId:   roomId,
+			Uid:      targetUid,
+			Role:     ChatRoomRoleMember,
+			JoinTime: time.Now().Unix(),
+		}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
+			return errors.New("邀请失败，请稍后重试！")
+		}
 
-	return nil
+		refreshMemberCountWith(tx, roomId)
+
+		return nil
+	})
 }
 
 // RoomRequests - 待审的入群申请
@@ -851,8 +1224,14 @@ func RoomRequests(roomId int) []map[string]any {
 		Where("room_id = ? AND status = ?", roomId, ChatRoomRequestPending).
 		Order("id asc").Limit(100).Find(&rows)
 
+	uids := make([]int, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, map[string]any{
+		uids = append(uids, row.Uid)
+	}
+	users := roomUserBriefs(uids)
+
+	for _, row := range rows {
+		item := map[string]any{
 			"id":  row.Id,
 			"uid": row.Uid,
 			// message：留言 / 验证消息；join_type=4 时这里是当时的问题快照
@@ -860,7 +1239,13 @@ func RoomRequests(roomId int) []map[string]any {
 			"answer":      row.Answer,
 			"status":      row.Status,
 			"create_time": row.CreateTime,
-		})
+		}
+		// 审批列表要显示「谁申请」，同样避免前端按 uid 反查
+		if user, ok := users[row.Uid]; ok {
+			item["user"] = user
+		}
+
+		result = append(result, item)
 	}
 
 	return result
@@ -876,58 +1261,65 @@ func RoomHandleRequest(roomId, operatorUid, requestId int, approve bool) error {
 		return errors.New("没有权限审批入群申请！")
 	}
 
-	var request ChatRoomJoinRequests
-	if err := facade.DB.Drive().
-		Where("id = ? AND room_id = ?", requestId, roomId).First(&request).Error; err != nil {
-		return errors.New("申请不存在！")
-	}
-	if request.Status != ChatRoomRequestPending {
-		return errors.New("该申请已处理！")
-	}
-
 	status := ChatRoomRequestRejected
 	if approve {
 		status = ChatRoomRequestApproved
 	}
 
-	// 通过前先校验容量：先把申请标成「已通过」再发现人满了，
-	// 申请就永远停在通过状态却进不了群，群里也看不到待处理项了。
-	if approve {
-		var room ChatRooms
-		if err := facade.DB.Drive().Where("id = ?", roomId).First(&room).Error; err != nil || room.Id <= 0 {
-			return errors.New("群聊不存在或已解散！")
-		}
-		if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers {
-			return errors.New("群聊人数已满，无法通过申请！")
-		}
-	}
+	// 整段放事务：原来「先标 approved 再插成员」两步独立，
+	// 第二步失败时申请已经是「已通过」，群主看不到待处理项、用户也没进群，只能人工改库。
+	return facade.DB.Drive().Transaction(func(tx *gorm.DB) error {
 
-	if err := facade.DB.Drive().Model(&ChatRoomJoinRequests{}).
-		Where("id = ?", request.Id).Updates(map[string]any{
-		"status":       status,
-		"operator_uid": operatorUid,
-		"operate_time": time.Now().Unix(),
-	}).Error; err != nil {
-		return errors.New("处理失败，请稍后重试！")
-	}
+		var request ChatRoomJoinRequests
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND room_id = ?", requestId, roomId).First(&request).Error; err != nil {
+			return errors.New("申请不存在！")
+		}
+		if request.Status != ChatRoomRequestPending {
+			return errors.New("该申请已处理！")
+		}
 
-	if !approve {
+		// 通过前锁房间行并校验容量，免得与其它入群路径并发时超员
+		if approve {
+			var room ChatRooms
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ?", roomId).First(&room).Error; err != nil || room.Id <= 0 {
+				return errors.New("群聊不存在或已解散！")
+			}
+			if room.MaxMembers > 0 && room.MemberCount >= room.MaxMembers {
+				return errors.New("群聊人数已满，无法通过申请！")
+			}
+		}
+
+		// 带上 status 条件：并发审批同一申请时只有一个能把 pending 改掉
+		if err := tx.Model(&ChatRoomJoinRequests{}).
+			Where("id = ? AND status = ?", request.Id, ChatRoomRequestPending).
+			Updates(map[string]any{
+				"status":       status,
+				"operator_uid": operatorUid,
+				"operate_time": time.Now().Unix(),
+			}).Error; err != nil {
+			return errors.New("处理失败，请稍后重试！")
+		}
+
+		if !approve {
+			return nil
+		}
+
+		member := ChatRoomMembers{
+			RoomId:   roomId,
+			Uid:      request.Uid,
+			Role:     ChatRoomRoleMember,
+			JoinTime: time.Now().Unix(),
+		}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
+			return errors.New("成员写入失败，请稍后重试！")
+		}
+
+		refreshMemberCountWith(tx, roomId)
+
 		return nil
-	}
-
-	member := ChatRoomMembers{
-		RoomId:   roomId,
-		Uid:      request.Uid,
-		Role:     ChatRoomRoleMember,
-		JoinTime: time.Now().Unix(),
-	}
-	if err := facade.DB.Drive().Clauses(clause.OnConflict{DoNothing: true}).Create(&member).Error; err != nil {
-		return errors.New("成员写入失败，请稍后重试！")
-	}
-
-	refreshMemberCount(roomId)
-
-	return nil
+	})
 }
 
 // RoomMarkRead - 记录已读水位（进群 / 拉到最新消息后调用）
@@ -960,8 +1352,10 @@ func RoomListAll(keyword string, page, size int) ([]map[string]any, int64) {
 		db = db.Where("(name LIKE ? OR room_no = ?)", "%"+keyword+"%", keyword)
 	}
 
+	// Session 克隆：Count 会往 Statement 里写 SELECT COUNT(*)，
+	// 复用同一个 *gorm.DB 再 Find 容易带着残留
 	var total int64
-	db.Count(&total)
+	db.Session(&gorm.Session{}).Count(&total)
 
 	if page <= 0 {
 		page = 1
