@@ -186,7 +186,11 @@ func (this *AuthRules) INDEX(ctx *gin.Context) {
 }
 
 func (this *AuthRules) delCache() {
+	// 中间件的规则缓存（rule[METHOD][path]）与后台列表缓存
 	facade.Cache.DelTags([]any{"[GET]", "auth-rules"})
+	// 用户的权限点列表（model.Users.Rules 的 user[uid][rule-group]，永不过期）：
+	// 只清上面那个的话，删规则 / 收紧分组后，已缓存的用户仍会按旧权限放行。
+	facade.Cache.DelTags([]any{"user["})
 }
 
 func (this *AuthRules) one(ctx *gin.Context) {

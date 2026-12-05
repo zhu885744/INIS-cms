@@ -395,20 +395,8 @@
 
       <section class="form-section">
         <h4 class="section-title">组成员</h4>
-
-        <div class="form-item">
-          <label class="form-label">成员用户 ID</label>
-          <FormInput v-model="edit.memberIds" type="text" placeholder="多个用逗号分隔，如 1,2,3" />
-          <p class="form-hint">以本次输入为准覆盖全部成员；留空表示移除所有成员</p>
-        </div>
-
-        <div v-if="memberPreview.length" class="member-chips">
-          <span v-for="member in memberPreview" :key="member.id" class="member-chip">
-            <img v-if="member.avatar" :src="member.avatar" :alt="member.nickname" loading="lazy" />
-            <i v-else class="bi bi-person-circle" />
-            {{ member.nickname || member.account || `用户 ${member.id}` }}
-          </span>
-        </div>
+        <UserPicker v-model="edit.memberUids" />
+        <p class="form-hint">以当前选择为准覆盖全部成员；全部移除后该组不再包含任何用户</p>
       </section>
     </AdminFormDialog>
 
@@ -427,6 +415,7 @@
 
 <script setup>
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import UserPicker from '@/components/admin/UserPicker.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size'
@@ -474,7 +463,6 @@ import { getAuthPagesFlat } from '@/api/auth-pages'
 import {
   parsePipeIds,
   toPipeIds,
-  parseIdInput,
   parseHashList,
   isProtectedGroup,
   protectedGroupReason,
@@ -531,7 +519,8 @@ const edit = reactive({
   rules: [],
   pagesAll: false,
   pages: [],
-  memberIds: ''
+  // 组成员（uid 数组），提交时转成 |1|2| 管道串
+  memberUids: []
 })
 
 const confirm = reactive({
@@ -687,9 +676,22 @@ async function loadRulesOnce() {
   if (allRules.value.length || loadingRules.value) return
   loadingRules.value = true
   try {
-    // 一次性拉全量规则：目前约 700 条且随功能增长，留足余量避免被静默截断
-    const res = await listAuthRules({ page: 1, limit: 2000, order: 'id asc', field: AUTH_RULE_FIELD })
-    allRules.value = res.data?.data || []
+    // 分页拉全量规则。
+    //
+    // 后端把所有列表接口的 limit 统一钳在 200（base.go 的 maxLimit），
+    // 早先这里写 limit: 2000 想「一次拉全」，实际被静默截成 200 条 ——
+    // 表现就是「共 69 条需授权规则」、后半截模块整块不出现。
+    const pageSize = 200
+    const list = []
+
+    for (let page = 1; page <= 20; page += 1) {
+      const res = await listAuthRules({ page, limit: pageSize, order: 'id asc', field: AUTH_RULE_FIELD })
+      const items = res.data?.data || []
+      list.push(...items)
+      if (items.length < pageSize) break
+    }
+
+    allRules.value = list
   } catch {
     allRules.value = []
   } finally {
@@ -853,15 +855,6 @@ function toggleAllPages() {
   edit.pages = [...next]
 }
 
-// 成员预览：优先用后端解析的 result.users，缺失时按输入展示
-const memberPreview = computed(() => {
-  const ids = parseIdInput(edit.memberIds)
-  if (edit.id && !ids.length) return []
-  const known = new Map()
-  list.value.forEach((g) => groupMembers(g).forEach((m) => known.set(Number(m.id), m)))
-  return [...new Set(ids)].map((id) => known.get(id) || { id })
-})
-
 // ---------- 新建 / 编辑 ----------
 function resetEdit() {
   edit.id = 0
@@ -873,7 +866,7 @@ function resetEdit() {
   edit.rules = []
   edit.pagesAll = false
   edit.pages = []
-  edit.memberIds = ''
+  edit.memberUids = []
   ruleKeyword.value = ''
   pageKeyword.value = ''
   openGroups.value = []
@@ -897,7 +890,7 @@ async function openEdit(item) {
   edit.rules = [...rules.list]
   edit.pagesAll = pages.all
   edit.pages = [...pages.list]
-  edit.memberIds = parsePipeIds(item.uids).join(',')
+  edit.memberUids = parsePipeIds(item.uids)
   ruleKeyword.value = ''
   pageKeyword.value = ''
   edit.visible = true
@@ -924,7 +917,7 @@ async function save() {
     // all 与 hash 列表二选一：all 为真时忽略具体列表
     rules: edit.rulesAll ? 'all' : [...new Set(edit.rules)].join(','),
     pages: edit.pagesAll ? 'all' : [...new Set(edit.pages)].join(','),
-    uids: toPipeIds(parseIdInput(edit.memberIds))
+    uids: toPipeIds(edit.memberUids)
   }
   if (edit.id) payload.id = edit.id
 

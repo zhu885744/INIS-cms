@@ -150,6 +150,63 @@ func EnsureAuthRules() {
 	RenameChatRoomTerms()
 	// /chat 游客可见：只读接口的规则类型要跟着代码改成 common，老库里也要纠正
 	SyncPublicRoomRules()
+	// auth-pages 收紧为后台专用：老库里存的是 common，也要纠正
+	SyncAuthPagesRules()
+}
+
+// SyncAuthPagesRules - 把页面权限（auth-pages）的只读接口收紧为 default
+//
+// 背景：早期这组接口挂在 standardModule() 下，one / all / column 等都是 type=common，
+// 匿名就能把后台菜单结构（名称、路径、备注）整份拉走。
+//
+// 规则表的 hash 只由 method + route 决定，改 createAuthRules 里的 type 不会影响
+// 已落库的记录（EnsureAuthRules 见到 hash 存在就跳过），所以这里按路由显式同步一次。
+func SyncAuthPagesRules() {
+
+	// 维护任务：任何异常都不应影响服务启动
+	defer func() {
+		if err := recover(); err != nil {
+			if facade.Log != nil {
+				facade.Log.Error(map[string]any{"error": err}, "纠正页面权限规则类型时发生panic")
+			}
+		}
+	}()
+
+	if facade.DB == nil || !facade.Installed() {
+		return
+	}
+
+	db := facade.DB.Drive()
+	if db == nil {
+		return
+	}
+
+	routes := []string{"one", "all", "sum", "min", "max", "rand", "count", "column"}
+
+	updated := 0
+	for _, route := range routes {
+		// Unscoped：回收站里的规则一起纠正，恢复后不会又变回公开
+		tx := db.Model(&AuthRules{}).Unscoped().
+			Where("route = ? AND method = ? AND type <> ?", "/api/auth-pages/"+route, "GET", "default").
+			Update("type", "default")
+		if tx.Error != nil {
+			continue
+		}
+		updated += int(tx.RowsAffected)
+	}
+
+	if updated <= 0 {
+		return
+	}
+
+	if facade.Log != nil {
+		facade.Log.Info(map[string]any{"rows": updated}, "已把页面权限接口的规则类型收紧为 default")
+	}
+
+	// 规则缓存（rule[METHOD][path]）与用户权限列表（user[uid][rule-group]）都要失效，
+	// 否则老管理员会继续按「这些接口是 common」的旧结论放行。
+	facade.Cache.DelTags([]any{"rule"})
+	facade.Cache.DelTags([]any{"user["})
 }
 
 // SyncAuthRuleNames - 回填「没有模块前缀」的权限规则名称（幂等）
@@ -348,6 +405,11 @@ var deprecatedAuthRules = [][2]string{
 	{"PUT", "/api/user-collects/restore"},  // 收藏恢复（controller 的 IPUT 只有 update / uncollect）
 	{"PUT", "/api/user-likes/restore"},     // 点赞恢复（controller 的 IPUT 只有 update / unlike）
 	{"POST", "/api/comment/repair-live"},   // 补全历史评论实况图（新部署站点无历史数据可补，接口已移除）
+	// 站点统计模块已整体移除（控制器 / 模型 / 定时任务 / 前端页面都删了），
+	// 但老库里的 3 条规则还在，后台权限页会多出一个点不到的模块
+	{"GET", "/api/visit/stats"},
+	{"GET", "/api/visit/status"},
+	{"POST", "/api/visit/sync"},
 }
 
 // PruneAuthRules - 清理已下线接口残留的权限规则
@@ -1027,8 +1089,10 @@ func createAuthRules() (result []AuthRules) {
 			"POST":   permCreate(),
 			"DELETE": permDelete(),
 		},
-		"auth-rules":    permModule(),
-		"auth-pages":    standardModule(),
+		"auth-rules": permModule(),
+		// auth-pages 是后台菜单字典：早期用的 standardModule 让 one/all/column…
+		// 全部 type=common（匿名可读），等于把后台结构公开，这里收紧为纯后台模块
+		"auth-pages":    permModule(),
 		"links-group":   standardModule(),
 		"article-group": standardModule("path=tree&type=common&name=树形结构"),
 		"exp": {
