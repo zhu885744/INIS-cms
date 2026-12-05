@@ -14,7 +14,7 @@
 
       <div class="room-title">
         <h1>
-          {{ room.name || '公共群聊' }}
+          <span class="room-name">{{ room.name || '公共群聊' }}</span>
           <span v-if="isPublicRoom" class="room-badge">大厅</span>
           <span v-else-if="myRole === 2" class="room-badge">群主</span>
           <span v-else-if="myRole === 1" class="room-badge">管理员</span>
@@ -2623,9 +2623,18 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .room-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
   font-size: 15px;
   font-weight: 700;
+}
+
+/* 群名单独一层：flex 容器下的长名字要自己截断，徽标才不会被挤走 */
+.room-name {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2652,9 +2661,11 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 8px;
+  height: 18px;
+  padding: 0 8px;
   font-family: inherit;
   font-size: 11px;
+  line-height: 18px;
   color: var(--chat-blue);
   background: var(--accent-wash);
   border: 0;
@@ -3207,15 +3218,16 @@ onBeforeUnmount(() => {
 }
 
 /* ==================== 多群：公告 / 徽标 / 加入引导 ==================== */
+/* 徽标与群名同一行居中：不再用 margin + vertical-align（字号差会导致基线偏） */
 .room-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 5px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
   font-size: 10px;
   font-weight: 500;
-  line-height: 1.6;
+  line-height: 1.4;
   color: var(--chat-blue);
-  vertical-align: middle;
   background: var(--accent-soft);
   border-radius: 4px;
 }

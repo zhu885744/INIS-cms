@@ -207,16 +207,18 @@
           <RouterLink v-if="target?.id" :to="authorPath(target)" class="msg-peer" title="查看 TA 的主页">
             <img class="msg-peer-avatar" :src="target.avatar || defaultAvatar" alt="" loading="lazy" />
             <span class="msg-peer-info">
-              <span class="msg-peer-name">{{ target.nickname || `用户 #${activeUid}` }}</span>
+              <!-- 昵称与在线状态同一行：状态贴着名字，不单独占一段横向空间 -->
+              <span class="msg-peer-name">
+                <span class="msg-peer-name-text">{{ target.nickname || `用户 #${activeUid}` }}</span>
+                <span class="msg-peer-status" :class="{ 'is-online': online || peerTyping }">
+                  <i aria-hidden="true" />{{ peerTyping ? '正在输入…' : online ? '在线' : '离线' }}
+                </span>
+              </span>
               <!-- 用户号：对方给我的号码，方便转述给客服或加好友 -->
               <span v-if="target.user_no" class="msg-peer-no">用户号 {{ target.user_no }}</span>
             </span>
           </RouterLink>
           <span v-else class="msg-peer-name">用户 #{{ activeUid }}</span>
-
-          <span class="msg-peer-status" :class="{ 'is-online': online || peerTyping }">
-            <i aria-hidden="true" />{{ peerTyping ? '正在输入…' : online ? '在线' : '离线' }}
-          </span>
 
           <div class="msg-chat-actions">
             <button
@@ -2199,8 +2201,15 @@ watch(
   line-height: 1.3;
 }
 .msg-peer-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 15px;
   font-weight: 600;
+  min-width: 0;
+}
+
+.msg-peer-name-text {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2210,14 +2219,17 @@ watch(
   color: var(--text-light);
   font-variant-numeric: tabular-nums;
 }
-.msg-peer:hover .msg-peer-name {
+/* hover 只染昵称文本，在线状态保持自己的灰色 */
+.msg-peer:hover .msg-peer-name-text {
   color: var(--primary);
 }
 .msg-peer-status {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
   font-size: 11px;
+  font-weight: 400;
   color: var(--text-light);
 }
 .msg-peer-status i {
