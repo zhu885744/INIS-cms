@@ -87,6 +87,11 @@ function previewOf(message, kind = 'dm', preview = '') {
   if (!message) return ''
   if (message.msg_type === 'image') return '[图片]'
   if (message.msg_type === 'pat') return '拍了拍你'
+  if (message.msg_type === 'share') {
+    // content 是卡片 JSON，通知里只显示标题
+    const title = String(message.share?.title || '').trim()
+    return title ? `[分享] ${title}` : '[分享]'
+  }
 
   const text = String(message.content || '')
     .replace(/\[emoji:[^\]]+\]/g, '[表情]')

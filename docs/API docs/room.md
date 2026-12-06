@@ -2,7 +2,7 @@
 
 ## 接口概述
 
-`room` 控制器用于全站唯一的公共群聊：房间资料、历史消息、发言、撤回、删除、禁言与自动清空配置。房间 ID 固定为 `1`，所有登录用户都能发言，管理动作只对超级管理员开放。
+`room` 控制器用于公共大厅与用户自建群聊：房间资料、历史消息、发言、内容分享、撤回、删除、禁言与自动清空配置。`room_id` 缺省时为公共大厅（`1`），所有登录用户都能发言，管理动作按群主 / 管理员 / 超级管理员分级。
 
 ### 接口类型说明
 
@@ -11,7 +11,7 @@
 | 接口类型 | 说明 |
 | :--- | :--- |
 | **查询接口** | info、messages、mutes、auto-clear |
-| **用户写入** | send、revoke、delete |
+| **用户写入** | send、share、revoke、delete |
 | **管理写入** | mute、unmute、update、auto-clear |
 
 ### 权限说明
@@ -63,8 +63,9 @@
 | `seq` | int | 与 `id` 相同，作为去重与断线补拉的游标 |
 | `room_id` | int | 房间 ID |
 | `uid` | int | 发送者 UID |
-| `msg_type` | string | `text` / `image` |
-| `content` | string | 文本内容或图片地址 |
+| `msg_type` | string | `text` / `image` / `share` |
+| `content` | string | 文本内容、图片地址；`share` 时为卡片 JSON |
+| `share` | object | 分享卡片，非 `share` 消息为 `null`；字段见 [私信文档的分享卡片](./chat.md#字段说明) |
 | `is_revoked` | int | `0` 正常 / `1` 已撤回 |
 | `revoke_uid` | int | 撤回操作人：本人或管理员 |
 | `revoke_time` | int64 | 撤回时间戳，未撤回为 `0` |
@@ -91,6 +92,7 @@
 | GET | `/api/room/info` | 登录 | 房间资料与我的状态 |
 | GET | `/api/room/messages` | 登录 | 历史消息 / 断线补拉 |
 | POST | `/api/room/send` | 登录 | 发言 |
+| POST | `/api/room/share` | 登录 | 分享文章 / 页面 / 动态 / 用户到群聊 |
 | POST | `/api/room/revoke` | 登录 | 撤回消息 |
 | POST | `/api/room/delete` | 登录 | 删除消息（只对自己） |
 | POST | `/api/room/mute` | 超级管理员 | 禁言 |
@@ -639,6 +641,51 @@
 ```
 
 `days` 不在选项内（含 `0`）返回 `400`，避免把「每隔 0 天清一次」写进库。保存不清空数据、不重置 `last_time`：换间隔只影响「从上次清空起算」的下一轮。
+
+---
+
+### 12. 分享内容到群聊 [share]
+
+- **接口类型**: 用户写入
+- **请求方式**: `POST`
+- **请求地址**: `/api/room/share`
+- **权限**: 登录
+- **说明**: 把文章 / 独立页面 / 动态 / 用户以卡片形式发到群聊，落库后按房间广播
+
+**请求参数**:
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `room_id` | int | 否 | 群 ID，缺省为公共大厅 `1` |
+| `kind` | string | 是 | `article` / `page` / `moment` / `user` |
+| `id` | int | 是 | 对应内容 ID |
+| `client_msg_id` | string | 否 | 客户端幂等键，最长 64 字符 |
+
+卡片内容由服务端按 `kind + id` 回查生成（字段见 [私信文档的分享卡片](./chat.md#字段说明)），客户端无法伪造文案与链接。
+
+**成功响应** (200):
+
+```json
+{
+  "code": 200,
+  "msg": "已发送！",
+  "data": {
+    "id": 9021,
+    "seq": 9021,
+    "room_id": 1,
+    "uid": 1,
+    "msg_type": "share",
+    "content": "{\"kind\":\"moment\",\"id\":7,\"title\":\"...\",\"url\":\"/moments/7\"}",
+    "share": { "kind": "moment", "id": 7, "title": "今天的晚霞…", "url": "/moments/7" },
+    "client_msg_id": "",
+    "quote": null,
+    "create_time": 1762876901,
+    "user": { "id": 1, "nickname": "竹虚", "avatar": "" }
+  }
+}
+```
+
+发言门槛与 [发言 [send]](#3-发言-send) 一致：非成员、被禁言、全群禁言（非管理员）、房间关闭都会被拒；同样占用每分钟发言上限，避免用分享卡片刷屏。
 
 ---
 

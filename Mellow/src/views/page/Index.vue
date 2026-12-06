@@ -113,6 +113,8 @@
     subtitle="页面"
     :desc="shareDesc"
     :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+    kind="page"
+    :target-id="page?.id || props.id || route.params.id || 0"
   />
 </template>
 

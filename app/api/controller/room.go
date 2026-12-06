@@ -97,6 +97,7 @@ func (this *Room) IPOST(ctx *gin.Context) {
 		"request-handle":  this.requestHandle,
 		"read":            this.read,
 		"send":            this.send,
+		"share":           this.share,
 		"revoke":          this.revoke,
 		"delete":          this.remove,
 		"mute":            this.mute,
@@ -401,6 +402,43 @@ func (this *Room) send(ctx *gin.Context) {
 	})
 
 	this.json(ctx, message, facade.Lang(ctx, "发送成功！"), 200)
+}
+
+// share - 在群聊里发一张内容分享卡片
+//
+// 与 send 一致：落库后按房间扇出，在线成员立刻上屏。
+// 卡片内容由服务端按 kind + id 回查生成，客户端无法伪造文案与链接。
+func (this *Room) share(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录后再发言！"), 401)
+		return
+	}
+
+	roomId := this.roomIdOf(ctx)
+	params := this.params(ctx)
+
+	message, err := (&model.ChatRoomMessages{}).SendShare(
+		roomId,
+		uid,
+		strings.TrimSpace(cast.ToString(params["kind"])),
+		cast.ToInt(params["id"]),
+		strings.TrimSpace(cast.ToString(params["client_msg_id"])),
+	)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	message = this.attachUsers([]map[string]any{message})[0]
+
+	pushRoomEvent(roomId, map[string]any{
+		"type": "room",
+		"data": message,
+	})
+
+	this.json(ctx, message, facade.Lang(ctx, "已发送！"), 200)
 }
 
 // revoke - 撤回（本人 2 分钟内，或群管理 / 超级管理员）

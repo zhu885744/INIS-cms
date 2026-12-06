@@ -134,6 +134,8 @@
       subtitle="文章"
       :desc="shareDesc"
       :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+      kind="article"
+      :target-id="props.article.id"
     />
   </article>
 </template>

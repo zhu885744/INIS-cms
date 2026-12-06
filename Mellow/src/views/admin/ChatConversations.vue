@@ -119,6 +119,9 @@
                       <template v-else-if="item.msg_type === 'pat'">
                         <span class="revoked-text">拍一拍{{ item.content ? ` ${item.content}` : '' }}</span>
                       </template>
+                      <template v-else-if="item.msg_type === 'share'">
+                        <span class="dm-text">[分享] {{ item.share?.title || '内容卡片' }}</span>
+                      </template>
                       <template v-else>
                         <span class="dm-text">{{ item.content }}</span>
                       </template>
@@ -366,7 +369,11 @@ function loadOlder() {
 
 // ---------- 撤回 ----------
 function askRevoke(item) {
-  const preview = item.msg_type === 'image' ? '[图片]' : String(item.content || '').slice(0, 40)
+  const preview = item.msg_type === 'image'
+    ? '[图片]'
+    : item.msg_type === 'share'
+      ? `[分享] ${item.share?.title || '内容卡片'}`
+      : String(item.content || '').slice(0, 40)
   confirm.message = `确定撤回这条私信吗？撤回后双方都会看到「撤回了一条消息」，内容不可恢复。\n\n${preview}`
   confirm.action = async () => {
     busy.value = true

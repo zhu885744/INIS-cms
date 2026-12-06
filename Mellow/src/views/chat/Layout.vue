@@ -541,6 +541,7 @@ function roomPreview(item) {
   const last = item.last_message
   if (!last) return item.description || '还没有人说话'
   if (Number(last.is_revoked) === 1) return '[已撤回]'
+  // content 已是服务端生成的摘要（分享卡片为「[分享] 标题」）
   return last.msg_type === 'image' ? '[图片]' : String(last.content || '')
 }
 
@@ -854,7 +855,12 @@ watch(
     const row = conversations.value.find((item) => Number(item.other_uid) === peer)
 
     if (row) {
-      row.last_text = value.msg_type === 'image' ? '[图片]' : String(value.content || '')
+      // 分享卡片的 content 是 JSON，列表摘要只取标题
+      row.last_text = value.msg_type === 'image'
+        ? '[图片]'
+        : value.msg_type === 'share'
+          ? `[分享] ${value.share?.title || '内容卡片'}`
+          : String(value.content || '')
       row.last_time = Number(value.create_time) || row.last_time
     }
 

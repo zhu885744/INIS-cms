@@ -276,7 +276,7 @@
                 @click="openUserCard"
               />
               <div class="msg-row-main">
-                <div class="msg-bubble">
+                <div class="msg-bubble" :class="{ 'is-share': row.msg.msg_type === 'share' }">
                   <!-- 引用回复：展示被引用消息的快照（原消息撤回后依然可读） -->
                   <div v-if="row.msg.quote" class="msg-quote" :title="quoteTitle(row.msg.quote)">
                     <span class="msg-quote-name">{{ quoteName(row.msg.quote) }}</span>
@@ -292,6 +292,11 @@
                     alt="图片消息"
                     loading="lazy"
                     @click="openLightbox([fullUrl(row.msg.content)])"
+                  />
+                  <!-- 分享卡片：封面 + 标题 + 摘要，点开进入原文 -->
+                  <ChatShareCard
+                    v-else-if="row.msg.msg_type === 'share'"
+                    :card="row.msg.share || {}"
                   />
                   <!-- 文本消息：表情是 [emoji:url] 标记，必须走 renderEmojiWithBreaks（先转义再替换） -->
                   <span
@@ -487,6 +492,7 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import ChatShareCard from '@/components/chat/ChatShareCard.vue'
 import UserCardDialog from '@/components/user/UserCardDialog.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -774,6 +780,11 @@ async function copyMessage(msg) {
     text = systemText(msg)
   } else if (msg.msg_type === 'image') {
     text = fullUrl(msg.content)
+  } else if (msg.msg_type === 'share') {
+    // 分享卡片复制完整链接，而不是落库的 JSON
+    const url = String(msg.share?.url || '')
+    text = url.startsWith('http') ? url : `${window.location.origin}${url}`
+    if (msg.share?.title) text = `${msg.share.title} ${text}`
   } else {
     text = String(msg.content || '').replace(/\[emoji:[^\]]+\]/g, '[表情]')
   }
@@ -2377,6 +2388,20 @@ watch(
   border-top-right-radius: 2px;
   box-shadow: none;
 }
+/* 分享卡片：气泡不参与配色，卡片自带边框与底色（自己的消息也一样） */
+.msg-bubble.is-share,
+.msg-row.is-mine .msg-bubble.is-share {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+  white-space: normal;
+}
+.msg-bubble.is-share .msg-quote {
+  margin-bottom: 6px;
+}
+
 .msg-bubble-image {
   display: block;
   max-width: 240px;

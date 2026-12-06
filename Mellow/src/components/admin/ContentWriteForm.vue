@@ -921,10 +921,9 @@ onBeforeRouteLeave(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* 后台内容区没有限宽：这里收一收，避免正文行宽长到难以阅读 */
+  /* 铺满后台内容区：长文写作时正文尽量宽，行宽交给编辑器自己控制 */
   width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
+  max-width: none;
 }
 
 /* ---------- 顶部：返回 / 模式 / 状态 / 操作 ---------- */

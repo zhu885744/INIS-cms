@@ -1185,20 +1185,12 @@ func (this *AliYunNumberVerify) init() {
 	templateCode := cast.ToString(SMSToml.Get("aliyun_number_verify.template_code"))
 	signName := cast.ToString(SMSToml.Get("aliyun_number_verify.sign_name"))
 
-	// 空值校验
+	// 空值校验：号码验证是可选能力，没开通时静默跳过，
+	// 不往启动日志里刷告警（调用时会返回「未配置」）
 	if utils.Is.Empty(accessKeyId) || utils.Is.Empty(accessKeySecret) {
-		fmt.Printf("阿里云号码验证配置缺失：access_key_id/access_key_secret不能为空 | 位置: %s:%d\n",
-			utils.Caller().FileName, utils.Caller().Line)
 		return
 	}
-	if utils.Is.Empty(templateCode) {
-		fmt.Printf("阿里云号码验证配置缺失：template_code（模板ID）不能为空 | 位置: %s:%d\n",
-			utils.Caller().FileName, utils.Caller().Line)
-		return
-	}
-	if utils.Is.Empty(signName) {
-		fmt.Printf("阿里云号码验证配置缺失：sign_name（签名）不能为空 | 位置: %s:%d\n",
-			utils.Caller().FileName, utils.Caller().Line)
+	if utils.Is.Empty(templateCode) || utils.Is.Empty(signName) {
 		return
 	}
 
@@ -1223,6 +1215,12 @@ func (this *AliYunNumberVerify) init() {
 // SendSmsVerifyCode - 发送号码验证验证码
 func (this *AliYunNumberVerify) SendSmsVerifyCode(phone any, params ...map[string]any) (response *SMSResponse) {
 	response = &SMSResponse{}
+
+	// 未配置时 Client 为空：给明确提示，避免空指针
+	if this.Client == nil {
+		response.Error = errors.New("阿里云号码验证服务未配置")
+		return
+	}
 
 	// 手机号格式校验
 	if !utils.Is.Phone(phone) {
@@ -1313,6 +1311,12 @@ func (this *AliYunNumberVerify) SendSmsVerifyCode(phone any, params ...map[strin
 // CheckSmsVerifyCode - 核验验证码
 func (this *AliYunNumberVerify) CheckSmsVerifyCode(phone any, verifyCode string, params ...map[string]any) (response *SMSResponse) {
 	response = &SMSResponse{}
+
+	// 未配置时 Client 为空：给明确提示，避免空指针
+	if this.Client == nil {
+		response.Error = errors.New("阿里云号码验证服务未配置")
+		return
+	}
 
 	// 基础校验
 	if !utils.Is.Phone(phone) {

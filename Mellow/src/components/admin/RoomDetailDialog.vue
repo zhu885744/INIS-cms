@@ -321,6 +321,9 @@
                           <img class="rd-msg-image" :src="fullUrl(item.content)" alt="图片消息" loading="lazy" />
                         </a>
                       </template>
+                      <template v-else-if="item.msg_type === 'share'">
+                        <span class="rd-msg-text">[分享] {{ item.share?.title || '内容卡片' }}</span>
+                      </template>
                       <template v-else>
                         <span class="rd-msg-text">{{ item.content }}</span>
                       </template>
@@ -496,7 +499,11 @@ const filteredMessages = computed(() => {
   if (!kw) return messages.value
   return messages.value.filter((item) => {
     const name = String(item.user?.nickname || '').toLowerCase()
-    const text = item.msg_type === 'image' ? '[图片]' : String(item.content || '').toLowerCase()
+    const text = item.msg_type === 'image'
+      ? '[图片]'
+      : item.msg_type === 'share'
+        ? `[分享] ${item.share?.title || ''}`.toLowerCase()
+        : String(item.content || '').toLowerCase()
     return name.includes(kw) || text.includes(kw)
   })
 })
@@ -750,7 +757,11 @@ async function saveRate(value) {
 }
 
 function askRevoke(item) {
-  const preview = item.msg_type === 'image' ? '[图片]' : String(item.content || '').slice(0, 40)
+  const preview = item.msg_type === 'image'
+    ? '[图片]'
+    : item.msg_type === 'share'
+      ? `[分享] ${item.share?.title || '内容卡片'}`
+      : String(item.content || '').slice(0, 40)
   confirm.title = '撤回消息'
   confirm.message = `确定撤回「${item.user?.nickname || `用户 #${item.uid}`}」的这条消息吗？撤回后所有人都会看到「已撤回」。\n\n${preview}`
   confirm.confirmText = '撤回'

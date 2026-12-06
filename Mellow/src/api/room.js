@@ -40,6 +40,22 @@ export const listRoomMessages = (roomId, params = {}) =>
 export const sendRoomMessage = (roomId, data) =>
   call('room', 'send', { method: 'POST', data: { ...rid(roomId), ...data } })
 
+/**
+ * 在群里发一张内容分享卡片
+ * @param {number} roomId
+ * @param {object} data { kind: 'article'|'page'|'moment'|'user', id, client_msg_id? }
+ */
+export const shareRoomCard = (roomId, data) =>
+  call('room', 'share', {
+    method: 'POST',
+    data: {
+      ...rid(roomId),
+      kind: String(data.kind || ''),
+      id: Number(data.id) || 0,
+      client_msg_id: data.client_msg_id || ''
+    }
+  })
+
 // 撤回：本人 2 分钟内，群管理 / 管理员不限
 export const revokeRoomMessage = (roomId, msgId) =>
   call('room', 'revoke', { method: 'POST', data: { ...rid(roomId), msg_id: Number(msgId) } })

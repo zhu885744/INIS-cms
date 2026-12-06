@@ -307,6 +307,9 @@ func ChatPreview(msgType, content string) string {
 	if msgType == "pat" {
 		return "[拍一拍]"
 	}
+	if msgType == "share" {
+		return "[分享] " + ShareCardTitle(content)
+	}
 
 	text := chatEmojiTag.ReplaceAllString(content, "[表情]")
 	text = strings.TrimSpace(text)
@@ -351,8 +354,18 @@ func chatMessageMap(item *ChatMessages) map[string]any {
 		"revoke_time":     item.RevokeTime,
 		"client_msg_id":   item.ClientMsgId,
 		"quote":           chatQuoteMap(item),
-		"create_time":     item.CreateTime,
+		// 分享卡片：只有 msg_type=share 时才有值，前端据此渲染成卡片
+		"share":       shareCardOfMessage(item.MsgType, item.Content),
+		"create_time": item.CreateTime,
 	}
+}
+
+// shareCardOfMessage - 消息里的分享卡片（非分享消息返回 nil）
+func shareCardOfMessage(msgType, content string) any {
+	if msgType != "share" {
+		return nil
+	}
+	return ShareCardOf(content)
 }
 
 // chatQuoteMap - 引用消息的输出结构（没有引用时返回 nil，前端据此不渲染引用块）
@@ -378,6 +391,9 @@ func chatQuoteText(msgType, content string) string {
 	}
 	if msgType == "pat" {
 		return "[拍一拍]"
+	}
+	if msgType == "share" {
+		return shareLimit("[分享] "+ShareCardTitle(content), 80)
 	}
 
 	runes := []rune(strings.TrimSpace(content))
@@ -557,20 +573,13 @@ func (this *ChatMessages) Send(sendUid, receiveUid int, msgType, content, client
 		}
 	}
 
-	conversation, err := (&ChatConversations{}).GetOrCreate(sendUid, receiveUid)
-	if err != nil {
-		facade.Log.Error(map[string]any{"error": err, "send_uid": sendUid, "receive_uid": receiveUid}, "获取会话失败")
-		return nil, errors.New("发送失败，请稍后重试！")
-	}
-
 	message := ChatMessages{
-		ConversationId: conversation.Id,
-		SendUid:        sendUid,
-		ReceiveUid:     receiveUid,
-		MsgType:        msgType,
-		Content:        content,
-		IsRead:         0,
-		ClientMsgId:    clientMsgId,
+		SendUid:     sendUid,
+		ReceiveUid:  receiveUid,
+		MsgType:     msgType,
+		Content:     content,
+		IsRead:      0,
+		ClientMsgId: clientMsgId,
 	}
 
 	if quote.Id > 0 {
@@ -580,36 +589,8 @@ func (this *ChatMessages) Send(sendUid, receiveUid int, msgType, content, client
 		message.QuoteText = chatQuoteText(quote.MsgType, quote.Content)
 	}
 
-	db := facade.DB.Drive()
-	tx := db.Begin()
-	if tx.Error != nil {
-		return nil, errors.New("发送失败，请稍后重试！")
-	}
-
-	if err := tx.Create(&message).Error; err != nil {
-		tx.Rollback()
-		facade.Log.Error(map[string]any{"error": err}, "私信写入失败")
-		return nil, errors.New("发送失败，请稍后重试！")
-	}
-
-	now := time.Now().Unix()
-	if message.CreateTime <= 0 {
-		message.CreateTime = now
-	}
-
-	if err := tx.Model(&ChatConversations{}).Where("id = ?", conversation.Id).Updates(map[string]any{
-		"last_msg_id": message.Id,
-		"last_text":   ChatPreview(msgType, content),
-		"last_uid":    sendUid,
-		"last_time":   message.CreateTime,
-	}).Error; err != nil {
-		tx.Rollback()
-		facade.Log.Error(map[string]any{"error": err}, "更新会话摘要失败")
-		return nil, errors.New("发送失败，请稍后重试！")
-	}
-
-	if err := tx.Commit().Error; err != nil {
-		return nil, errors.New("发送失败，请稍后重试！")
+	if err := this.persist(&message); err != nil {
+		return nil, err
 	}
 
 	// 命中词库留证：只存命中片段，不存整条消息（后台「聊天审核」据此判断违规）
@@ -621,6 +602,105 @@ func (this *ChatMessages) Send(sendUid, receiveUid int, msgType, content, client
 	// 命中 block 会撤回本条并留证，review 只留证。图片地址没有语义，不送审
 	if msgType != "image" {
 		SubmitCloudChatAudit(SceneDM, sendUid, receiveUid, message.Id, content)
+	}
+
+	return chatMessageMap(&message), nil
+}
+
+// persist - 建会话 + 落库 + 同步会话摘要（私信唯一的写入路径）
+//
+// 普通消息（Send）与分享卡片（SendShare）共用：两条路径都要在同一个事务里
+// 写消息表与会话摘要，各写一份迟早会在某次改动后不一致。
+func (this *ChatMessages) persist(message *ChatMessages) error {
+
+	conversation, err := (&ChatConversations{}).GetOrCreate(message.SendUid, message.ReceiveUid)
+	if err != nil {
+		facade.Log.Error(map[string]any{"error": err, "send_uid": message.SendUid, "receive_uid": message.ReceiveUid}, "获取会话失败")
+		return errors.New("发送失败，请稍后重试！")
+	}
+
+	message.ConversationId = conversation.Id
+
+	tx := facade.DB.Drive().Begin()
+	if tx.Error != nil {
+		return errors.New("发送失败，请稍后重试！")
+	}
+
+	if err := tx.Create(message).Error; err != nil {
+		tx.Rollback()
+		facade.Log.Error(map[string]any{"error": err}, "私信写入失败")
+		return errors.New("发送失败，请稍后重试！")
+	}
+
+	if message.CreateTime <= 0 {
+		message.CreateTime = time.Now().Unix()
+	}
+
+	if err := tx.Model(&ChatConversations{}).Where("id = ?", conversation.Id).Updates(map[string]any{
+		"last_msg_id": message.Id,
+		"last_text":   ChatPreview(message.MsgType, message.Content),
+		"last_uid":    message.SendUid,
+		"last_time":   message.CreateTime,
+	}).Error; err != nil {
+		tx.Rollback()
+		facade.Log.Error(map[string]any{"error": err}, "更新会话摘要失败")
+		return errors.New("发送失败，请稍后重试！")
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return errors.New("发送失败，请稍后重试！")
+	}
+
+	return nil
+}
+
+// SendShare - 以卡片形式把文章 / 页面 / 动态 / 用户发给好友
+//
+// 与 Send 的区别：
+//   - 卡片内容（标题 / 封面 / 作者 / 跳转地址）全部由服务端回查生成，
+//     客户端只传 kind + id，无法伪造文案或站外链接；
+//   - 不参与敏感词与云端审核：标题来自已经发布过的内容，重复送审只会误伤。
+func (this *ChatMessages) SendShare(sendUid, receiveUid int, kind string, id int, clientMsgId string) (map[string]any, error) {
+
+	if sendUid <= 0 || receiveUid <= 0 {
+		return nil, errors.New("参数不完整！")
+	}
+	if sendUid == receiveUid {
+		return nil, errors.New("不能给自己发私信！")
+	}
+	if err := ChatPermission(sendUid, receiveUid); err != nil {
+		return nil, err
+	}
+
+	card, err := BuildShareCard(kind, id)
+	if err != nil {
+		return nil, err
+	}
+
+	content := shareCardContent(card)
+	if content == "" {
+		return nil, errors.New("要分享的内容不存在！")
+	}
+
+	// 幂等：同一发送者 + 同一 client_msg_id 只入库一次
+	clientMsgId = strings.TrimSpace(clientMsgId)
+	if clientMsgId != "" {
+		var exist ChatMessages
+		if err := facade.DB.Drive().Where("send_uid = ? AND client_msg_id = ?", sendUid, clientMsgId).First(&exist).Error; err == nil && exist.Id > 0 {
+			return chatMessageMap(&exist), nil
+		}
+	}
+
+	message := ChatMessages{
+		SendUid:     sendUid,
+		ReceiveUid:  receiveUid,
+		MsgType:     "share",
+		Content:     content,
+		ClientMsgId: clientMsgId,
+	}
+
+	if err := this.persist(&message); err != nil {
+		return nil, err
 	}
 
 	return chatMessageMap(&message), nil

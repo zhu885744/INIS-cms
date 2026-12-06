@@ -193,6 +193,8 @@
     subtitle="文章"
     :desc="shareDesc"
     :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+    kind="article"
+    :target-id="article?.id || Number(route.params.id)"
   />
 </template>
 

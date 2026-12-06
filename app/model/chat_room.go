@@ -860,7 +860,9 @@ func ChatRoomMessageItem(item *ChatRoomMessages) map[string]any {
 		"revoke_time":   item.RevokeTime,
 		"client_msg_id": item.ClientMsgId,
 		"quote":         chatRoomQuoteMap(item),
-		"create_time":   item.CreateTime,
+		// 分享卡片：只有 msg_type=share 时才有值
+		"share":       shareCardOfMessage(item.MsgType, item.Content),
+		"create_time": item.CreateTime,
 	}
 }
 
@@ -877,14 +879,10 @@ func chatRoomQuoteMap(item *ChatRoomMessages) any {
 	}
 }
 
-// Send - 发一条群聊消息
+// roomSpeakGuard - 发言前的准入检查（普通消息与分享卡片共用）
 //
-// quoteId > 0 表示引用当前群聊里的某条消息：服务端回查原消息并落快照
-// （存在 / 未撤回），不信任客户端传来的引用内容。
-//
-// mentionUids 是客户端从在线成员里选中的被 @ 用户：只用来发提醒，不进正文
-// （正文里本来就有 @昵称 文本，历史记录靠它渲染）。传空即普通消息。
-func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgId string, quoteId int, mentionUids ...int) (map[string]any, error) {
+// 返回房间信息（含 rate_limit），调用方还要用它做发言频率判断。
+func roomSpeakGuard(roomId, uid int) (map[string]any, error) {
 
 	if uid <= 0 {
 		return nil, errors.New("请先登录后再发言！")
@@ -916,6 +914,23 @@ func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgI
 	// 全群禁言：群主与管理员不受影响（否则开了就没人能说话，等于关群）
 	if cast.ToInt(room["mute_all"]) == 1 && !RoomCanModerate(roomId, uid) {
 		return nil, errors.New("群聊已开启全群禁言，仅群主和管理员可以发言！")
+	}
+
+	return room, nil
+}
+
+// Send - 发一条群聊消息
+//
+// quoteId > 0 表示引用当前群聊里的某条消息：服务端回查原消息并落快照
+// （存在 / 未撤回），不信任客户端传来的引用内容。
+//
+// mentionUids 是客户端从在线成员里选中的被 @ 用户：只用来发提醒，不进正文
+// （正文里本来就有 @昵称 文本，历史记录靠它渲染）。传空即普通消息。
+func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgId string, quoteId int, mentionUids ...int) (map[string]any, error) {
+
+	room, err := roomSpeakGuard(roomId, uid)
+	if err != nil {
+		return nil, err
 	}
 
 	content = strings.TrimSpace(content)
@@ -1016,6 +1031,65 @@ func (this *ChatRoomMessages) Send(roomId, uid int, msgType, content, clientMsgI
 	if msgType != "image" && len(mentionUids) > 0 {
 		notifyRoomMentions(roomId, uid, row.Id, content, mentionUids)
 	}
+
+	return ChatRoomMessageItem(&row), nil
+}
+
+// SendShare - 在群聊里发一张内容分享卡片
+//
+// 卡片内容由服务端回查生成（见 BuildShareCard），客户端只传 kind + id；
+// 敏感词与云端审核不参与：标题来自已发布内容，重复送审只会误伤。
+func (this *ChatRoomMessages) SendShare(roomId, uid int, kind string, id int, clientMsgId string) (map[string]any, error) {
+
+	room, err := roomSpeakGuard(roomId, uid)
+	if err != nil {
+		return nil, err
+	}
+
+	card, err := BuildShareCard(kind, id)
+	if err != nil {
+		return nil, err
+	}
+
+	content := shareCardContent(card)
+	if content == "" {
+		return nil, errors.New("要分享的内容不存在！")
+	}
+
+	db := facade.DB.Drive()
+
+	// 幂等：连点 / 重试不会在群里刷出多张同样的卡片
+	clientMsgId = strings.TrimSpace(clientMsgId)
+	if clientMsgId != "" {
+		var exist ChatRoomMessages
+		if err := db.Where("room_id = ? AND uid = ? AND client_msg_id = ?", roomId, uid, clientMsgId).
+			First(&exist).Error; err == nil && exist.Id > 0 {
+			return ChatRoomMessageItem(&exist), nil
+		}
+	}
+
+	// 与普通发言共用每分钟上限：分享卡片同样算一条发言
+	if err := checkRoomRateLimit(roomId, uid, cast.ToInt(room["rate_limit"])); err != nil {
+		return nil, err
+	}
+
+	row := ChatRoomMessages{
+		RoomId:      roomId,
+		Uid:         uid,
+		MsgType:     "share",
+		Content:     content,
+		ClientMsgId: clientMsgId,
+	}
+
+	if err := db.Create(&row).Error; err != nil {
+		return nil, errors.New("发送失败，请稍后重试！")
+	}
+
+	// 群的「最后一条消息」与未读游标都以它为准
+	facade.DB.Drive().Model(&ChatRooms{}).Where("id = ?", roomId).Updates(map[string]any{
+		"last_msg_id": row.Id,
+		"update_time": row.CreateTime,
+	})
 
 	return ChatRoomMessageItem(&row), nil
 }

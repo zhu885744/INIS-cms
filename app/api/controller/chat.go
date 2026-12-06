@@ -86,6 +86,7 @@ func (this *Chat) IPOST(ctx *gin.Context) {
 
 	allow := map[string]any{
 		"send":   this.send,
+		"share":  this.share,
 		"revoke": this.revoke,
 		"delete": this.remove,
 		"pat":    this.pat,
@@ -438,6 +439,56 @@ func (this *Chat) send(ctx *gin.Context) {
 	})
 
 	this.json(ctx, message, facade.Lang(ctx, "发送成功！"), 200)
+}
+
+// share - 把文章 / 页面 / 动态 / 用户以卡片形式发给好友
+//
+// 客户端只传 kind + id；卡片上的标题、封面、作者、跳转地址全部由服务端回查，
+// 前端拿到消息后按 msg_type=share 渲染成卡片。
+func (this *Chat) share(ctx *gin.Context) {
+
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	params := this.params(ctx)
+
+	targetUid := cast.ToInt(params["target_uid"])
+	if targetUid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "target_uid"), 400)
+		return
+	}
+	if targetUid == uid {
+		this.json(ctx, nil, facade.Lang(ctx, "不能给自己发私信！"), 400)
+		return
+	}
+
+	target, _ := facade.DB.Model(&model.Users{}).Find(targetUid)
+	if utils.Is.Empty(target) {
+		this.json(ctx, nil, facade.Lang(ctx, "用户不存在！"), 404)
+		return
+	}
+
+	kind := strings.TrimSpace(cast.ToString(params["kind"]))
+	id := cast.ToInt(params["id"])
+	clientMsgId := strings.TrimSpace(cast.ToString(params["client_msg_id"]))
+
+	message, err := (&model.ChatMessages{}).SendShare(uid, targetUid, kind, id, clientMsgId)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	socketctrl.PushPrivate(targetUid, map[string]any{
+		"type": "private",
+		"to":   fmt.Sprintf("user_%d", targetUid),
+		"from": fmt.Sprintf("user_%d", uid),
+		"data": message,
+	})
+
+	this.json(ctx, message, facade.Lang(ctx, "已发送！"), 200)
 }
 
 // ack - 批量确认已收到 seq 及之前的消息

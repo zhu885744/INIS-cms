@@ -479,6 +479,8 @@
       :title="shareTitle"
       subtitle="主页"
       :meta="profile.user_no ? `用户号 ${profile.user_no}` : ''"
+      kind="user"
+      :target-id="profile.id"
     />
   </div>
 </template>

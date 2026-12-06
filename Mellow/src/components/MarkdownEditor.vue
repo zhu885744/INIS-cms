@@ -788,8 +788,9 @@ defineExpose({
   flex: 0 0 auto;
   padding: 8px 18px;
   border-top: none;
-  /* 全屏时工具栏是纵向布局的第一块，不能继承页面里的吸顶偏移 */
-  position: static;
+  /* 全屏时工具栏是纵向布局的第一块，不能继承页面里的吸顶偏移；
+     但必须保留定位上下文：表情面板是 absolute，锚点丢了会跑到全屏容器下方（屏幕外） */
+  position: relative;
   top: auto;
 }
 .markdown-editor.is-fullscreen .markdown-editor-body {
@@ -867,9 +868,10 @@ defineExpose({
     border-left: none;
     border-top: 1px solid var(--border-soft);
   }
-  /* 全屏时工具栏要贴在屏幕顶部，不能带页面上的吸顶偏移 */
+  /* 全屏时工具栏要贴在屏幕顶部，不能带页面上的吸顶偏移；
+     定位上下文仍保留，否则表情面板会相对全屏容器定位、掉到屏幕外 */
   .markdown-editor.is-fullscreen :deep(.editor-toolbar) {
-    position: static;
+    position: relative;
     top: auto;
   }
   .markdown-editor.is-fullscreen .markdown-editor-content,

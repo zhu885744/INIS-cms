@@ -2,7 +2,7 @@
 
 ## 接口概述
 
-`chat` 控制器用于点对点私信：会话列表、历史记录、发送、撤回、删除、拍一拍、送达确认、已读回执与会话偏好。所有写操作最终收敛到 `model.ChatMessages.Send` 一个入口，WebSocket 私聊走同一条链路，因此两条通道发出的消息在历史记录与未读数上没有差异。
+`chat` 控制器用于点对点私信：会话列表、历史记录、发送、撤回、删除、拍一拍、内容分享、送达确认、已读回执与会话偏好。所有写操作最终收敛到 `model.ChatMessages` 的写入路径（普通消息 `Send`、分享卡片 `SendShare` 共用 `persist`），WebSocket 私聊走同一条链路，因此两条通道发出的消息在历史记录与未读数上没有差异。
 
 ### 接口类型说明
 
@@ -11,7 +11,7 @@
 | 接口类型 | 说明 |
 | :--- | :--- |
 | **查询接口** | conversations、friends、messages、sync、unread、status |
-| **写入接口** | send、revoke、delete、pat、ack、read、pref |
+| **写入接口** | send、share、revoke、delete、pat、ack、read、pref |
 
 ### 权限说明
 
@@ -47,8 +47,9 @@
 | `conversation_id` | int | 所属会话 ID |
 | `from_uid` | int | 发送者 UID |
 | `to_uid` | int | 接收者 UID |
-| `msg_type` | string | `text` / `image` / `pat` |
-| `content` | string | 文本内容、图片地址；`pat` 时为拍一拍后缀 |
+| `msg_type` | string | `text` / `image` / `pat` / `share` |
+| `content` | string | 文本内容、图片地址；`pat` 时为拍一拍后缀；`share` 时为卡片 JSON |
+| `share` | object | 分享卡片，非 `share` 消息为 `null`；结构见下表 |
 | `is_read` | int | `0` 未读 / `1` 已读 |
 | `is_revoked` | int | `0` 正常 / `1` 已撤回 |
 | `revoke_time` | int64 | 撤回时间戳，未撤回为 `0` |
@@ -66,6 +67,18 @@
 | `content` | string | 被引用消息的摘要快照 |
 
 引用存的是快照而非仅 `quote_id`：被引用消息撤回后内容会被清空，只存 ID 会让引用气泡变成空白。
+
+分享卡片 `share`（由服务端按 `kind + id` 回查生成，客户端只读不写）：
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `kind` | string | `article` / `page` / `moment` / `user` |
+| `id` | int | 内容 ID |
+| `title` | string | 标题（动态取正文前 80 字，用户取昵称） |
+| `desc` | string | 摘要，最长 80 字，可能为空 |
+| `cover` | string | 封面 / 头像地址，可能为空 |
+| `url` | string | 站内相对地址：`/archives/{id}`、`/page/{id}`、`/moments/{id}`、`/author/n{用户号}` |
+| `author` | string | 作者昵称，用户卡片为空 |
 
 会话对象（`conversations` 的 `data.data` 元素）：
 
@@ -94,6 +107,7 @@
 | GET | `/api/chat/unread` | 登录 | 私信未读总数 |
 | GET | `/api/chat/status` | 登录 | 能否与某人私聊 |
 | POST | `/api/chat/send` | 登录 | 发送私信 |
+| POST | `/api/chat/share` | 登录 | 分享文章 / 页面 / 动态 / 用户到私信 |
 | POST | `/api/chat/revoke` | 登录 | 撤回私信 |
 | POST | `/api/chat/delete` | 登录 | 删除私信（只对自己） |
 | POST | `/api/chat/pat` | 登录 | 拍一拍 |
@@ -665,6 +679,54 @@
 
 ---
 
+### 14. 分享内容到私信 [share]
+
+- **接口类型**: 写入接口
+- **请求方式**: `POST`
+- **请求地址**: `/api/chat/share`
+- **权限**: 登录
+- **说明**: 把文章 / 独立页面 / 动态 / 用户以卡片形式发给互关好友，落库后通过 WebSocket 推给在线的对方
+
+**请求参数**:
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `target_uid` | int | 是 | 对方 UID |
+| `kind` | string | 是 | `article` / `page` / `moment` / `user` |
+| `id` | int | 是 | 对应内容 ID |
+| `client_msg_id` | string | 否 | 客户端幂等键，最长 64 字符 |
+
+卡片上的标题、封面、摘要、作者与跳转地址**全部由服务端回查生成**，客户端只传 `kind + id`，无法伪造文案或站外链接；因此这条接口不需要也不接受 `content`。
+
+**成功响应** (200):
+
+```json
+{
+  "code": 200,
+  "msg": "已发送！",
+  "data": {
+    "id": 3390,
+    "seq": 3390,
+    "msg_type": "share",
+    "content": "{\"kind\":\"article\",\"id\":12,\"title\":\"...\",\"desc\":\"...\",\"cover\":\"...\",\"url\":\"/archives/12\",\"author\":\"竹虚\"}",
+    "share": {
+      "kind": "article",
+      "id": 12,
+      "title": "重构文章编辑器的发布体验",
+      "desc": "电脑端与手机端一起改",
+      "cover": "https://img.example.com/cover.jpg",
+      "url": "/archives/12",
+      "author": "竹虚"
+    },
+    "create_time": 1762876901
+  }
+}
+```
+
+发送门槛与 [发送私信 [send]](#7-发送私信-send) 完全一致（互关、拉黑、禁言）。内容不存在、已删除或未发布时返回 `400`，避免把死链发到聊天里；`kind` 不合法同样返回 `400`。
+
+---
+
 ## 特殊说明
 
 ### 1. 实时通道与离线兜底
@@ -689,6 +751,7 @@ HTTP 负责落库与历史查询，实时送达走 `/socket`。私信相关的�
 
 - 文本与拍一拍后缀都过全站敏感词库，命中 `block` / `limit` 直接拒绝，命中 `review` / `warn` / `log` 放行但留证，后台在聊天审核里人工判断。
 - 图片消息的 `content` 只放行 `http(s)` 与站内相对路径，不接受空白、引号、尖括号，避免把脏值带进会话摘要、日志与后台列表。
+- 分享卡片（`msg_type=share`）不参与敏感词与云端审核：标题与摘要来自已发布内容，入库前已经过审核；卡片也不接受客户端文案，无法借分享通道绕过词库。
 - 撤回只清内容不清行；后台撤回不限时间与发送者，走 `chat-admin/revoke`。
 
 ### 4. 相关文档

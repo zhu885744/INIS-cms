@@ -90,6 +90,24 @@ export const getChatStatus = (targetUid) =>
 export const sendChatMessage = (data) => call('chat', 'send', { method: 'POST', data })
 
 /**
+ * 把文章 / 页面 / 动态 / 用户以卡片形式发给好友
+ *
+ * 只传「类型 + id」：卡片上的标题、封面、作者、跳转地址由服务端回查生成，
+ * 前端不参与拼装，避免聊天里出现伪造文案或站外链接。
+ * @param {object} data { target_uid, kind: 'article'|'page'|'moment'|'user', id, client_msg_id? }
+ */
+export const shareChatCard = (data) =>
+  call('chat', 'share', {
+    method: 'POST',
+    data: {
+      target_uid: Number(data.target_uid),
+      kind: String(data.kind || ''),
+      id: Number(data.id) || 0,
+      client_msg_id: data.client_msg_id || ''
+    }
+  })
+
+/**
  * 删除一条消息（只对自己生效）
  *
  * 与撤回的区别：撤回会清空内容并通知对方，双方都看到「撤回了一条消息」；

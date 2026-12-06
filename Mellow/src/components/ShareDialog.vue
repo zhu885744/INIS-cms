@@ -24,8 +24,17 @@
           </div>
 
           <div class="sd-actions">
+            <!-- 站内分享：以卡片形式发给互关好友或已加入的群聊 -->
             <button
+              v-if="canShareToChat"
               class="btn btn-primary btn-sm"
+              type="button"
+              @click="chatOpen = true"
+            >
+              <i class="bi bi-send" aria-hidden="true" />发送给好友或群聊
+            </button>
+            <button
+              class="btn btn-sm"
               type="button"
               :disabled="loading || !posterUrl"
               @click="savePoster"
@@ -41,6 +50,14 @@
         </div>
       </div>
     </Transition>
+
+    <!-- 二级弹窗：选好友 / 群聊（层级高于海报弹窗） -->
+    <ShareToChatDialog
+      v-model:visible="chatOpen"
+      :kind="kind"
+      :target-id="targetId"
+      @sent="close"
+    />
   </Teleport>
 </template>
 
@@ -53,6 +70,7 @@
  */
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
+import ShareToChatDialog from '@/components/chat/ShareToChatDialog.vue'
 import { renderSharePoster } from '@/utils/poster'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/utils/toast'
@@ -69,7 +87,10 @@ const props = defineProps({
   // 海报里的一行小字：作者 / 板块 / 用户号
   meta: { type: String, default: '' },
   // 海报顶部的站点名；留空则取后台配置的站点标题
-  siteName: { type: String, default: '' }
+  siteName: { type: String, default: '' },
+  // 站内分享卡片用：article / page / moment / user + 对应内容 id
+  kind: { type: String, default: '' },
+  targetId: { type: [Number, String], default: 0 }
 })
 
 const emit = defineEmits(['update:visible'])
@@ -79,6 +100,10 @@ const posterUrl = ref('')
 const loading = ref(false)
 const error = ref(false)
 const copied = ref(false)
+
+// 站内分享（私信 / 群聊）弹窗
+const chatOpen = ref(false)
+const canShareToChat = computed(() => !!props.kind && Number(props.targetId) > 0)
 
 // 海报底部显示站点域名（纯展示，取不到就不显示）
 const host = computed(() => {
@@ -96,6 +121,7 @@ const posterSiteName = computed(() => props.siteName || siteStore.config?.title 
 let copiedTimer = null
 
 function close() {
+  chatOpen.value = false
   emit('update:visible', false)
 }
 
@@ -170,6 +196,8 @@ watch(
   () => [props.visible, props.url, posterSiteName.value],
   ([visible]) => {
     if (visible) build()
+    // 外层被关掉时，二级弹窗也要一起收起来
+    else chatOpen.value = false
   }
 )
 </script>
@@ -271,12 +299,19 @@ watch(
 
 .sd-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
 
 .sd-actions .btn {
   flex: 1;
+  white-space: nowrap;
+}
+
+/* 站内分享是主操作：单独占一整行，下面两个是次级动作 */
+.sd-actions .btn-primary {
+  flex: 1 1 100%;
 }
 
 .sd-url {

@@ -941,6 +941,7 @@ func createAuthRules() (result []AuthRules) {
 			},
 			"POST": {
 				"path=send&type=login&name=发送私信",
+				"path=share&type=login&name=分享内容到私信",
 				"path=revoke&type=login&name=撤回私信",
 				"path=delete&type=login&name=删除私信消息",
 				"path=pat&type=login&name=拍一拍",
@@ -1004,6 +1005,7 @@ func createAuthRules() (result []AuthRules) {
 				"path=request-handle&type=login&name=审批入群申请",
 				"path=read&type=login&name=群聊已读上报",
 				"path=send&type=login&name=群聊发言",
+				"path=share&type=login&name=分享内容到群聊",
 				"path=revoke&type=login&name=群聊撤回",
 				"path=delete&type=login&name=删除群聊消息",
 				"path=mute&type=login&name=群聊禁言",

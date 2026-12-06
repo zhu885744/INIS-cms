@@ -120,7 +120,7 @@
               >撤回</button>
             </div>
 
-            <div class="room-bubble">
+            <div class="room-bubble" :class="{ 'is-share': row.msg.msg_type === 'share' }">
               <!-- 引用回复：展示被引用消息的快照（原消息撤回后依然可读） -->
               <div v-if="row.msg.quote" class="room-quote" :title="quoteTitle(row.msg.quote)">
                 <span class="room-quote-name">{{ quoteName(row.msg.quote) }}</span>
@@ -137,6 +137,8 @@
                 loading="lazy"
                 @click="openLightbox([fullUrl(row.msg.content)])"
               />
+              <!-- 分享卡片：与私信共用同一个卡片组件 -->
+              <ChatShareCard v-else-if="row.msg.msg_type === 'share'" :card="row.msg.share || {}" />
               <span v-else class="room-text" v-html="renderEmojiWithBreaks(row.msg.content, { size: 22 })" />
             </div>
           </div>
@@ -199,13 +201,16 @@
         </p>
 
         <form class="room-composer-box" @submit.prevent="send">
-        <!-- @ 选人：输入 @ 或点工具栏的 @ 按钮弹出，只列在线成员 -->
+        <!-- @ 选人：输入 @ 或点工具栏的 @ 按钮弹出，在线成员优先，其次群成员 -->
         <div
-          v-if="mentionOpen && mentionCandidates.length"
+          v-if="mentionOpen"
           class="room-mention"
           @mousedown.prevent
         >
           <p class="room-mention-title">选择要 @ 的人</p>
+          <p v-if="!mentionCandidates.length" class="room-mention-empty">
+            没有可 @ 的成员
+          </p>
           <button
             v-for="item in mentionCandidates"
             :key="item.uid"
@@ -839,6 +844,7 @@ import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
 import UserCardDialog from '@/components/user/UserCardDialog.vue'
+import ChatShareCard from '@/components/chat/ChatShareCard.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InviteDialog from './InviteDialog.vue'
@@ -1123,11 +1129,32 @@ const joinButtonText = computed(() => {
   }
 })
 
-/** @ 候选：排除自己，按已输入的关键字过滤，最多 8 个 */
+/** @ 候选池：在线成员优先，再补群成员（没人在线时也能选到人） */
+const mentionPool = computed(() => {
+  const seen = new Set()
+  const rows = []
+
+  onlineMembers.value.forEach((item) => {
+    const uid = Number(item.uid) || 0
+    if (uid <= 0 || uid === me.value || seen.has(uid)) return
+    seen.add(uid)
+    rows.push({ uid, name: item.name })
+  })
+
+  members.value.forEach((item) => {
+    const uid = Number(item.uid) || 0
+    if (uid <= 0 || uid === me.value || seen.has(uid)) return
+    seen.add(uid)
+    rows.push({ uid, name: item.name })
+  })
+
+  return rows
+})
+
+/** @ 候选：按已输入的关键字过滤，最多 8 个 */
 const mentionCandidates = computed(() => {
   const kw = mentionKeyword.value.trim().toLowerCase()
-  return onlineMembers.value
-    .filter((item) => Number(item.uid) !== me.value)
+  return mentionPool.value
     .filter((item) => !kw || String(item.name || '').toLowerCase().includes(kw))
     .slice(0, 8)
 })
@@ -1290,6 +1317,11 @@ async function copyMessage(msg) {
     text = `该消息已被${Number(msg.revoke_uid) === Number(msg.uid) ? '' : '管理员'}撤回`
   } else if (msg.msg_type === 'image') {
     text = fullUrl(msg.content)
+  } else if (msg.msg_type === 'share') {
+    // 分享卡片复制完整链接，而不是落库的 JSON
+    const url = String(msg.share?.url || '')
+    text = url.startsWith('http') ? url : `${window.location.origin}${url}`
+    if (msg.share?.title) text = `${msg.share.title} ${text}`
   } else {
     text = String(msg.content || '').replace(/\[emoji:[^\]]+\]/g, '[表情]')
   }
@@ -2879,6 +2911,20 @@ onBeforeUnmount(() => {
   border-color: transparent;
   box-shadow: none;
 }
+
+/* 分享卡片：气泡不参与配色，卡片自带边框与底色（自己的消息也一样） */
+.room-bubble.is-share,
+.room-msg.is-mine .room-bubble.is-share {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+  white-space: normal;
+}
+.room-bubble.is-share .room-quote {
+  margin-bottom: 6px;
+}
 .room-msg.is-mine .room-bubble.is-revoked {
   color: var(--text-light);
   background: var(--bg-muted);
@@ -3086,6 +3132,11 @@ onBeforeUnmount(() => {
   margin: 2px 6px 6px;
   font-size: 11px;
   color: var(--text-light);
+}
+.room-mention-empty {
+  margin: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 .room-mention-item {
   display: flex;

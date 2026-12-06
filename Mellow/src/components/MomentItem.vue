@@ -163,6 +163,8 @@
       :title="shareTitle"
       subtitle="动态"
       :meta="author?.nickname ? `作者：${author.nickname}` : ''"
+      kind="moment"
+      :target-id="props.moment.id"
     />
 
     <!-- 动态评论：allow 为 2 时只关掉发表入口，show 为 2 时整个评论入口都不显示 -->
