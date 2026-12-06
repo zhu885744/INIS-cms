@@ -17,6 +17,8 @@
       @open-media-library="openMediaLibrary"
       @pick-media="pickMedia"
       @pick-live="pickLive"
+      @pick-user-card="openCardPicker('user')"
+      @pick-article-card="openCardPicker('article')"
       @toggle-mode="toggleMode"
       @toggle-split="toggleSplit"
       @toggle-fullscreen="toggleFullscreen()"
@@ -64,6 +66,7 @@
 
       <div
         v-show="showPreview"
+        ref="previewRef"
         class="markdown-editor-preview markdown-body"
         :style="{ minHeight: fullscreen ? '0px' : minHeight }"
         v-html="html"
@@ -114,6 +117,13 @@
       :max="9"
       @select="onMediaLibrarySelect"
     />
+
+    <!-- 用户 / 文章卡片选择：搜索后插入短代码 -->
+    <CardPickerDialog
+      v-model:visible="showCardPicker"
+      :kind="cardKind"
+      @select="onCardSelect"
+    />
   </div>
 </template>
 
@@ -138,8 +148,10 @@
  *   expose focus() / clearDraft()
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { hydrateCards } from '@/composables/useCardHydration'
 import EditorToolbar from '@/components/editor/EditorToolbar.vue'
 import EditorStatusBar from '@/components/editor/EditorStatusBar.vue'
+import CardPickerDialog from '@/components/editor/CardPickerDialog.vue'
 import MentionPicker from './MentionPicker.vue'
 import AttachmentLibrary from './AttachmentLibrary.vue'
 import { renderMarkdown } from '@/utils/markdown'
@@ -181,12 +193,20 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'save'])
 
 const editorRef = ref(null)
+const previewRef = ref(null)
 const toolbarRef = ref(null)
 const fileRef = ref(null)
 const uploading = ref(false)
 
 const html = computed(() => renderMarkdown(props.modelValue))
 const count = computed(() => (props.modelValue || '').replace(/\s/g, '').length)
+
+// 预览里的卡片按 ID 自动填充用户 / 文章资料
+async function hydratePreview() {
+  await nextTick()
+  hydrateCards(previewRef.value)
+}
+watch(html, hydratePreview)
 
 // ===== 视图模式（写作 / 预览 / 分屏 / 全屏） =====
 const { mode, splitView, fullscreen, showEditor, showPreview, toggleMode, toggleSplit, toggleFullscreen } = useEditorMode({
@@ -368,6 +388,7 @@ onMounted(() => {
     lastValue = props.modelValue || ''
     // 内容就位后再比对本地草稿，避免把「还没加载出来的正文」当成空稿
     initDraft(props.modelValue || '')
+    hydratePreview()
   })
 })
 
@@ -678,6 +699,44 @@ function onMediaLibrarySelect(urls = [], items = []) {
   if (!markers) return
   insertMarker(markers, true)
   toast.success(`已插入 ${list.length} 个短代码`)
+}
+
+/* ===== 用户 / 文章卡片 =====
+ * 弹窗会抢走焦点、丢掉 contenteditable 选区，所以点工具栏时先缓存光标偏移，
+ * 选中后再按缓存位置插回；短代码交给 utils/markdown 的 card_shortcode 规则渲染。
+ */
+const showCardPicker = ref(false)
+const cardKind = ref('user')
+const cardOffsets = ref(null)
+
+function openCardPicker(kind) {
+  cardKind.value = kind === 'article' ? 'article' : 'user'
+  const root = editorRef.value
+  if (root) {
+    const { text } = serializeEditor(root)
+    cardOffsets.value = currentOffsets() || { start: text.length, end: text.length }
+  } else {
+    cardOffsets.value = null
+  }
+  showCardPicker.value = true
+}
+
+function onCardSelect({ kind, id }) {
+  if (!/^\d+$/.test(String(id || ''))) return
+  if (mode.value === 'preview') mode.value = 'write'
+  // 只写 ID：头像 / 昵称 / 简介、标题 / 摘要由渲染层按 ID 实时拉取
+  const marker = `@[${kind === 'article' ? 'article' : 'user'}](${id})`
+  const offsets = cardOffsets.value
+  cardOffsets.value = null
+  nextTick(() => {
+    const root = editorRef.value
+    if (!root) return
+    root.focus()
+    const { text } = serializeEditor(root)
+    const at = offsets ? Math.min(offsets.start, text.length) : text.length
+    const result = blockMarkerText(text, at, at, marker)
+    applySource(result.value, result.selStart, result.selEnd)
+  })
 }
 
 /** 拖拽图片到编辑器直接上传 */

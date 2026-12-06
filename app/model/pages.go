@@ -26,7 +26,9 @@ type Pages struct {
 	// 可见范围：1-公开 2-登录可见 3-付费可见（ScopeIntegral 为兑换所需积分）
 	Scope         int    `gorm:"type:int(12); comment:可见范围 1-公开 2-登录可见 3-付费可见; default:1;" json:"scope"`
 	ScopeIntegral int    `gorm:"type:int(32); comment:付费可见所需积分; default:0;" json:"scope_integral"`
-	LastUpdate    int64  `gorm:"comment:最后更新时间; default:0;" json:"last_update"`
+	LastUpdate int64 `gorm:"comment:最后更新时间; default:0;" json:"last_update"`
+	// 自主声明：0-无需声明 1-内容由AI生成 2-素材来源官方媒体/网络新闻 3-内容剧情演绎，仅供娱乐 4-个人观点，仅供参考
+	Declaration int `gorm:"type:int(12); comment:自主声明; default:0;" json:"declaration"`
 	// 以下为公共字段
 	Json        any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
 	Text        any                   `gorm:"type:longtext; comment:用于存储文本数据;" json:"text"`

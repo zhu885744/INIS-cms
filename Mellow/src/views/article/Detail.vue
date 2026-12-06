@@ -50,6 +50,10 @@
       <EmojiText :text="abstractText" :size="18" />
     </div>
 
+    <div v-if="Number(article.declaration) > 0" class="declaration-line">
+      <DeclarationBadge :declaration="article.declaration" />
+    </div>
+
     <!-- 当前可见范围：作者 / 管理员可直接查看时也把设置值显示出来，避免误以为设置没生效 -->
     <div v-if="scopeNotice" class="scope-notice">
       <i class="bi bi-eye" aria-hidden="true" />
@@ -199,7 +203,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { hydrateCards } from '@/composables/useCardHydration'
 import { useRoute } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
@@ -209,6 +214,7 @@ import ShareDialog from '@/components/ShareDialog.vue'
 import { createReport } from '@/api/report'
 import EmptyState from '@/components/EmptyState.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import DeclarationBadge from '@/components/DeclarationBadge.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
 import { getArticle } from '@/api/article'
@@ -469,6 +475,11 @@ async function submitReport({ reason, detail, images }) {
 }
 
 watch(() => route.params.id, load)
+// 正文里的用户 / 文章卡片只存 ID：渲染后按 ID 拉真实资料填充
+watch(contentHtml, async () => {
+  await nextTick()
+  hydrateCards(contentRef.value)
+})
 onMounted(() => {
   load()
 })
@@ -545,6 +556,10 @@ onUnmounted(() => {
   color: var(--text-soft);
   border-radius: 0 var(--radius) var(--radius) 0;
   margin-bottom: 24px;
+}
+/* 自主声明：跟可见范围提示同位置，不喧宾夺主 */
+.declaration-line {
+  margin: -4px 0 16px;
 }
 /* 当前可见范围提示（仅作者 / 管理员可直接查看时出现） */
 .scope-notice {

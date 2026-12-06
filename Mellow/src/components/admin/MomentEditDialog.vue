@@ -78,6 +78,12 @@
         maxlength="64" />
     </div>
 
+    <!-- 自主声明 -->
+    <div class="scope-box">
+      <span class="scope-label">自主声明</span>
+      <FormSelect v-model="form.declaration" :options="declarationOptions" class="declaration-select" />
+    </div>
+
     <!-- 可见范围：1 公开 / 2 登录可见 / 3 付费可见（积分兑换），用单选框平铺 -->
     <div class="scope-box">
       <span class="scope-label">可见范围</span>
@@ -114,6 +120,7 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
 /**
  * 后台动态编辑弹窗
@@ -152,11 +159,21 @@ const form = reactive({
   content: '',
   images: [],
   location: '',
+  // 自主声明：0 无需声明 1 AI 生成 2 官方媒体/网络新闻 3 剧情演绎 4 个人观点
+  declaration: 0,
   // 可见范围（后端字段 scope）：1 公开 2 登录可见 3 付费可见
   scope: 1,
   scopeIntegral: 0,
   status: 1
 })
+
+const declarationOptions = [
+  { value: 0, label: '无需声明' },
+  { value: 1, label: '内容由AI生成' },
+  { value: 2, label: '素材来源官方媒体/网络新闻' },
+  { value: 3, label: '内容剧情演绎，仅供娱乐' },
+  { value: 4, label: '个人观点，仅供参考' }
+]
 
 const scopeOptions = [
   { value: 1, label: '公开（所有人可见）' },
@@ -199,6 +216,8 @@ function resetForm() {
     if (media.video) liveMap.value[media.image] = media.video
   })
   form.location = item.location || ''
+  const declaration = Number(item.declaration)
+  form.declaration = [0, 1, 2, 3, 4].includes(declaration) ? declaration : 0
   const scope = Number(item.scope)
   form.scope = [1, 2, 3].includes(scope) ? scope : 1
   form.scopeIntegral = Number(item.scope_integral) || 0
@@ -317,6 +336,7 @@ async function submit() {
       location: form.location.trim(),
       scope: scopeValue,
       scope_integral: scopeValue === 3 ? Math.max(1, Number(form.scopeIntegral) || 0) : 0,
+      declaration: [0, 1, 2, 3, 4].includes(Number(form.declaration)) ? Number(form.declaration) : 0,
       status: form.status,
       audit: form.audit
     })
@@ -425,6 +445,13 @@ async function submit() {
 .dialog-input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* 自主声明：SelectMenu 自带 field 边框，这里只控宽度，别再套 .dialog-input；
+   flex:1 让它跟标签同一行，w:100% 会把标签挤到上一行 */
+.declaration-select {
+  flex: 1 1 200px;
+  min-width: 150px;
 }
 
 /* 可见范围：标签 + 单选框组 +（付费时的）积分输入 */

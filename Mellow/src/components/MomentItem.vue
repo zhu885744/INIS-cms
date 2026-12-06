@@ -111,6 +111,7 @@
     <div class="moment-actions">
       <!-- 内容类型标注：首页混排里一眼分清动态和长文 -->
       <span class="kind-tag"><i class="bi bi-chat-square-text" /> 动态</span>
+      <DeclarationBadge v-if="Number(moment.declaration) > 0" :declaration="moment.declaration" compact />
       <button
         ref="likeBtn"
         class="action-item like-btn push-right"
@@ -200,6 +201,7 @@ import { resolveFrameRender } from '@/utils/frameRender'
 import { renderEmojiWithBreaks } from '@/utils/emoji'
 import ContentLock from './ContentLock.vue'
 import ScopeBadge from './ScopeBadge.vue'
+import DeclarationBadge from './DeclarationBadge.vue'
 import { getMoment } from '@/api/moments'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
@@ -843,11 +845,13 @@ function onActionMenu(key) {
   margin-bottom: 12px;
 }
 
-/* 底部互动栏：只有点赞 / 评论 / 阅读，图标 + 数字，等间距排开 */
+/* 底部互动栏：点赞 / 评论 / 阅读，图标 + 数字，等间距排开；
+   带自主声明时长文案可能占满一行，允许换行避免挤掉互动按钮 */
 .moment-actions {
   display: flex;
   align-items: center;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   padding-top: 10px;
   border-top: 1px dashed var(--border-soft);
   font-size: 13px;

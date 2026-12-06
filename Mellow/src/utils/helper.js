@@ -111,6 +111,9 @@ const MEDIA_SHORTCODE_RE = /@\[(live|video|audio|file)\]\s*\(([^)]*)\)/g
 const MEDIA_SHORTCODE_BROKEN_RE = /@\[(?:live|video|audio|file)\]\s*\([^)]*$/g
 // 连括号都没有的残留标记（渲染器判参数不足时原样输出）
 const MEDIA_SHORTCODE_TAG_RE = /@\[(?:live|video|audio|file)\](?!\()/g
+// 用户 / 文章卡片短代码：摘要里换成卡片文字（昵称 / 标题）
+const CARD_SHORTCODE_RE = /@\[(user|article)\]\s*\(\s*\d+\s*(?:"([^"]*)")?\s*\)/g
+const CARD_SHORTCODE_BROKEN_RE = /@\[(?:user|article)\]\s*\([^)]*$/g
 
 const isUrlLike = (value) => /^(?:https?:)?\/\//i.test(value) || value.startsWith('/')
 
@@ -140,6 +143,8 @@ export const stripArticleMarkup = (text) => {
     })
     .replace(MEDIA_SHORTCODE_BROKEN_RE, ' ')
     .replace(MEDIA_SHORTCODE_TAG_RE, ' ')
+    .replace(CARD_SHORTCODE_RE, (_match, _kind, label) => (label ? ` ${label} ` : ' '))
+    .replace(CARD_SHORTCODE_BROKEN_RE, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // 图片
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') // 链接 → 只留文字
     .replace(/<[^>]*>/g, ' ') // 富文本残留标签

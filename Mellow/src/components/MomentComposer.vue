@@ -103,6 +103,15 @@
         @keyup.enter="submit" />
     </div>
 
+    <!-- 自主声明：按需标注内容性质 -->
+    <div class="composer-scope">
+      <span class="composer-scope-label">
+        <i class="bi bi-info-circle" aria-hidden="true" />
+        自主声明
+      </span>
+      <FormSelect v-model="declaration" :options="declarationOptions" class="composer-declaration" />
+    </div>
+
     <!-- 可见范围：公开 / 登录可见 / 付费可见（积分兑换），用单选框平铺 -->
     <div class="composer-scope">
       <span class="composer-scope-label">
@@ -133,6 +142,7 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 /**
  * 动态发布器（**唯一实现**）
  *
@@ -177,6 +187,15 @@ const content = ref('')
  */
 const images = ref([])
 const location = ref('')
+// 自主声明（后端字段 declaration）：0 无需声明 1 AI 生成 2 官方媒体/网络新闻 3 剧情演绎 4 个人观点
+const declaration = ref(0)
+const declarationOptions = [
+  { value: 0, label: '无需声明' },
+  { value: 1, label: '内容由AI生成' },
+  { value: 2, label: '素材来源官方媒体/网络新闻' },
+  { value: 3, label: '内容剧情演绎，仅供娱乐' },
+  { value: 4, label: '个人观点，仅供参考' }
+]
 // 可见范围（后端字段 scope）：1 公开 2 登录可见 3 付费可见；付费时 scope_integral 为兑换积分
 const scope = ref(1)
 const scopeIntegral = ref(0)
@@ -310,12 +329,14 @@ async function submit() {
       location: location.value.trim(),
       scope: scopeValue,
       scope_integral: scopeValue === 3 ? Math.max(1, Number(scopeIntegral.value) || 0) : 0,
+      declaration: [0, 1, 2, 3, 4].includes(Number(declaration.value)) ? Number(declaration.value) : 0,
       status: 1
     })
 
     content.value = ''
     images.value = []
     location.value = ''
+    declaration.value = 0
     scope.value = 1
     scopeIntegral.value = 0
     // 按后端回传的 audit 提示：站点关闭「内容审核」时 audit=1（已通过），
@@ -337,6 +358,7 @@ function reset() {
   content.value = ''
   images.value = []
   location.value = ''
+  declaration.value = 0
   scope.value = 1
   scopeIntegral.value = 0
 }
@@ -531,6 +553,10 @@ defineExpose({ submit, reset, hasDraft })
 .composer-scope-input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.composer-declaration {
+  flex: 1 1 220px;
+  min-width: 180px;
 }
 
 .composer-actions {

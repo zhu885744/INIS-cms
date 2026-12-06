@@ -27,7 +27,7 @@
           :class="{ 'is-active': showPicker }"
           @click="togglePicker"
           title="插入表情"
-        >😊 表情</button>
+        ><i class="bi bi-emoji-smile" aria-hidden="true" />表情</button>
         <!-- @ 提及：点开候选（我关注的人），选中后插入「@昵称」，不需要手动敲 @ -->
         <button
           v-if="mentionEnabled"

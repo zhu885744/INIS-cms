@@ -25,6 +25,10 @@
       <span>{{ scopeNotice }}</span>
     </div>
 
+    <div v-if="Number(page.declaration) > 0" class="declaration-line">
+      <DeclarationBadge :declaration="page.declaration" />
+    </div>
+
     <!-- 可见范围：登录可见 / 付费可见时后端已清空正文，这里展示引导并支持积分兑换 -->
     <ContentLock
       v-if="pageLocked"
@@ -119,12 +123,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { hydrateCards } from '@/composables/useCardHydration'
 import { useRoute, useRouter } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import DeclarationBadge from '@/components/DeclarationBadge.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import { call } from '@/api/request'
@@ -354,12 +360,21 @@ const shareTitle = computed(() => page.value?.title || '页面')
 const shareDesc = computed(() => '')
 
 watch(() => [props.pageKey, route.params.key, route.params.id], load)
+// 正文卡片按 ID 自动填充用户 / 文章资料
+watch(contentHtml, async () => {
+  await nextTick()
+  hydrateCards(contentRef.value)
+})
 onMounted(load)
 </script>
 
 <style scoped>
 .page-detail {
   padding: 8px 0;
+}
+/* 自主声明 */
+.declaration-line {
+  margin: -4px 0 16px;
 }
 /* 当前可见范围提示（仅作者 / 管理员可直接查看时出现） */
 .scope-notice {

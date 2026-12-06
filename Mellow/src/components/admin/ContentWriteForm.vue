@@ -102,6 +102,13 @@
                 @input="publishAtTouched = true" />
             </div>
 
+            <!-- 自主声明：发布者主动标注内容性质，展示在正文标题下方 -->
+            <div class="form-item">
+              <label class="form-label">自主声明</label>
+              <FormSelect v-model="declaration" :options="declarationOptions" />
+              <p class="form-hint">按需标注内容性质，选择「无需声明」时前端不展示</p>
+            </div>
+
             <!-- 可见范围：1 公开 / 2 登录可见 / 3 付费可见（积分兑换） -->
             <div class="form-item">
               <label class="form-label">可见范围</label>
@@ -440,6 +447,16 @@ const commentShowOptions = [
   { value: 2, label: '隐藏' }
 ]
 
+// 自主声明（后端字段 declaration）：0 无需声明 1 AI 生成 2 官方媒体/网络新闻 3 剧情演绎 4 个人观点
+const declaration = ref(0)
+const declarationOptions = [
+  { value: 0, label: '无需声明' },
+  { value: 1, label: '内容由AI生成' },
+  { value: 2, label: '素材来源官方媒体/网络新闻' },
+  { value: 3, label: '内容剧情演绎，仅供娱乐' },
+  { value: 4, label: '个人观点，仅供参考' }
+]
+
 // 可见范围（后端字段 scope）：1 公开 2 登录可见 3 付费可见；
 // 付费可见时 scope_integral 为兑换所需积分
 const scope = ref(1)
@@ -524,6 +541,7 @@ watch(
     publishAt.value,
     commentAllow.value,
     commentShow.value,
+    declaration.value,
     scope.value,
     scopeIntegral.value,
     articleAudit.value
@@ -639,6 +657,8 @@ function buildPayload(status) {
   // 可见范围：scope 1 公开 / 2 登录可见 / 3 付费可见，非付费内容不需要积分
   const scopeValue = [1, 2, 3].includes(Number(scope.value)) ? Number(scope.value) : 1
   const scopeIntegralValue = scopeValue === 3 ? Math.max(1, Number(scopeIntegral.value) || 0) : 0
+  // 自主声明：只提交 0-4 范围内的整数
+  const declarationValue = [0, 1, 2, 3, 4].includes(Number(declaration.value)) ? Number(declaration.value) : 0
 
   // 独立页面：无摘要 / 封面 / 分类 / 草稿，字段为 key + title + content + remark + tags
   if (isPage.value) {
@@ -651,6 +671,7 @@ function buildPayload(status) {
       editor: 'markdown',
       scope: scopeValue,
       scope_integral: scopeIntegralValue,
+      declaration: declarationValue,
       json
     }
     const publishTime = resolvePublishTime(1)
@@ -675,6 +696,7 @@ function buildPayload(status) {
     status,
     scope: scopeValue,
     scope_integral: scopeIntegralValue,
+    declaration: declarationValue,
     json
   }
   const publishTime = resolvePublishTime(status)
@@ -856,6 +878,10 @@ async function loadContent() {
     commentAllow.value = [0, 1, 2].includes(allow) ? allow : 0
     const show = Number(articleJson.value?.comment?.show)
     commentShow.value = [0, 1, 2].includes(show) ? show : 0
+
+    // 自主声明：0 无需声明（历史数据无该字段时按无需声明处理）
+    const itemDeclaration = Number(item.declaration)
+    declaration.value = [0, 1, 2, 3, 4].includes(itemDeclaration) ? itemDeclaration : 0
 
     // 可见范围：1 公开 / 2 登录可见 / 3 付费可见（历史数据无该字段时按公开处理）
     const itemScope = Number(item.scope)

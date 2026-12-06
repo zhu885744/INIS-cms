@@ -20,11 +20,11 @@ type Moments struct {
 }
 
 const (
-	momentsAllowFields = "content,images,location,json,text,publish_time,status,scope,scope_integral"
+	momentsAllowFields = "content,images,location,json,text,publish_time,status,scope,scope_integral,declaration"
 	momentsAllowQuery  = "id,top,views"
 )
 
-var momentsAllowFieldsSlice = []any{"content", "images", "location", "json", "text", "publish_time", "status", "scope", "scope_integral"}
+var momentsAllowFieldsSlice = []any{"content", "images", "location", "json", "text", "publish_time", "status", "scope", "scope_integral", "declaration"}
 var momentsAllowQuerySlice = []any{"id", "top", "views"}
 
 func (this *Moments) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {
@@ -109,6 +109,14 @@ func (this *Moments) processFieldValue(val any) any {
 		return strings.Join(cast.ToStringSlice(val), ",")
 	}
 	return val
+}
+
+// processField - 按字段名处理提交值：declaration 必须落为整数（表单可能传字符串 "1"）
+func (this *Moments) processField(key string, val any) any {
+	if key == "declaration" {
+		return cast.ToInt(val)
+	}
+	return this.processFieldValue(val)
 }
 
 func (this *Moments) IGET(ctx *gin.Context) {
@@ -392,7 +400,7 @@ func (this *Moments) create(ctx *gin.Context) {
 
 	for key, val := range params {
 		if utils.In.Array(key, allowFields) {
-			utils.Struct.Set(&table, key, this.processFieldValue(val))
+			utils.Struct.Set(&table, key, this.processField(key, val))
 		}
 	}
 
@@ -524,7 +532,7 @@ func (this *Moments) update(ctx *gin.Context) {
 
 	for key, val := range params {
 		if utils.In.Array(key, allowFields) {
-			async.Set(key, this.processFieldValue(val))
+			async.Set(key, this.processField(key, val))
 		}
 	}
 

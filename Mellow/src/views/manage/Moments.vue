@@ -197,6 +197,12 @@
                   maxlength="64" />
               </div>
 
+              <!-- 自主声明 -->
+              <div class="scope-box">
+                <span class="scope-label">自主声明</span>
+                <FormSelect v-model="editForm.declaration" :options="declarationOptions" class="declaration-select" />
+              </div>
+
               <!-- 可见范围：1 公开 / 2 登录可见 / 3 付费可见（积分兑换） -->
               <div class="scope-box">
                 <span class="scope-label">可见范围</span>
@@ -236,6 +242,7 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -421,11 +428,21 @@ const editForm = reactive({
   content: '',
   images: [],
   location: '',
+  // 自主声明：0 无需声明 1 AI 生成 2 官方媒体/网络新闻 3 剧情演绎 4 个人观点
+  declaration: 0,
   // 可见范围（后端字段 scope）：1 公开 2 登录可见 3 付费可见
   scope: 1,
   scopeIntegral: 0,
   status: 1
 })
+
+const declarationOptions = [
+  { value: 0, label: '无需声明' },
+  { value: 1, label: '内容由AI生成' },
+  { value: 2, label: '素材来源官方媒体/网络新闻' },
+  { value: 3, label: '内容剧情演绎，仅供娱乐' },
+  { value: 4, label: '个人观点，仅供参考' }
+]
 
 // 与发布器 / 后台编辑弹窗保持同一套文案
 const scopeOptions = [
@@ -447,6 +464,8 @@ function openEdit(item) {
     if (media.video) liveMap.value[media.image] = media.video
   })
   editForm.location = item.location || ''
+  const declaration = Number(item.declaration)
+  editForm.declaration = [0, 1, 2, 3, 4].includes(declaration) ? declaration : 0
   const scope = Number(item.scope)
   editForm.scope = [1, 2, 3].includes(scope) ? scope : 1
   editForm.scopeIntegral = Number(item.scope_integral) || 0
@@ -555,6 +574,7 @@ async function submitEdit() {
       scope: scopeValue,
       // 非付费可见时清零，避免残留旧的兑换积分
       scope_integral: scopeValue === 3 ? Math.max(1, Number(editForm.scopeIntegral) || 0) : 0,
+      declaration: [0, 1, 2, 3, 4].includes(Number(editForm.declaration)) ? Number(editForm.declaration) : 0,
       status: editForm.status
     })
     toast.success('保存成功')
@@ -849,6 +869,12 @@ onMounted(() => {
   pointer-events: none;
 }
 /* 可见范围：标签 + 单选框组 +（付费时的）积分输入 */
+/* 自主声明：SelectMenu 自带 field 边框，只控宽度，跟标签同行 */
+.declaration-select {
+  flex: 1 1 200px;
+  min-width: 150px;
+}
+
 .scope-box {
   display: flex;
   align-items: center;

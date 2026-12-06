@@ -34,7 +34,9 @@ document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0) return
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
 
-  const link = event.target?.closest?.('a.mention[href^="/author/"], a.hashtag[href^="/topic/"]')
+  const link = event.target?.closest?.(
+    'a.mention[href^="/author/"], a.hashtag[href^="/topic/"], a.md-card[href^="/author/"], a.md-card[href^="/archives/"]'
+  )
   if (!link) return
 
   event.preventDefault()

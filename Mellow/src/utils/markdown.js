@@ -346,6 +346,47 @@ md.renderer.rules.media_shortcode = function (tokens, idx) {
   return renderMedia(kind, url, caption, size)
 }
 
+/* ============================================================
+ * 用户卡片 / 文章卡片短代码
+ *
+ *   @[user](123)
+ *   @[article](456)
+ *
+ * 只写 ID：昵称 / 头像 / 简介、标题 / 摘要全部由前端按 ID 实时拉取，
+ * 不把展示信息写死在正文里（改名、换头像、删文后都能跟上）。
+ * 渲染出带 data-card-kind / data-card-id 的占位节点，由
+ * composables/useCardHydration.js 在内容挂载后异步填充。
+ * 兼容旧写法 @[user](123 "昵称")：忽略引号里的文字。
+ * ============================================================ */
+
+const CARD_SHORTCODE_RE = /^@\[(user|article)\]\(\s*(\d+)\s*(?:"[^"]*")?\s*\)/
+
+md.inline.ruler.before('link', 'card_shortcode', function (state, silent) {
+  if (state.src.charCodeAt(state.pos) !== 0x40) return false
+  const match = CARD_SHORTCODE_RE.exec(state.src.slice(state.pos))
+  if (!match) return false
+
+  if (!silent) {
+    const token = state.push('card_shortcode', 'a', 0)
+    token.meta = { kind: match[1], id: match[2] }
+  }
+  state.pos += match[0].length
+  return true
+})
+
+md.renderer.rules.card_shortcode = function (tokens, idx) {
+  const { kind, id } = tokens[idx].meta || {}
+  if (!/^\d+$/.test(String(id || ''))) return ''
+  const isUser = kind === 'user'
+  const href = isUser ? `/author/${id}` : `/archives/${id}`
+  // data-* 由渲染器生成（ID 已校验为纯数字），不存在注入风险
+  return (
+    `<a class="md-card md-card-${isUser ? 'user' : 'article'}" data-card-kind="${isUser ? 'user' : 'article'}" data-card-id="${id}" href="${href}">` +
+    `<span class="md-card-loading">加载中…</span>` +
+    `</a>`
+  )
+}
+
 export const renderMarkdown = (content) => {
   if (!content) return ''
   return md.render(content)

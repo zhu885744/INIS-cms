@@ -76,6 +76,7 @@
     <div class="feed-actions">
       <div class="action-tags">
         <span class="kind-tag"><i class="bi bi-file-text" /> 长文</span>
+        <DeclarationBadge v-if="Number(article.declaration) > 0" :declaration="article.declaration" compact />
         <span v-if="groupName" class="kind-group" :title="groupName">{{ groupName }}</span>
       </div>
       <div class="action-btns">
@@ -167,6 +168,7 @@ import TitleBadge from './TitleBadge.vue'
 import WearingBadge from './WearingBadge.vue'
 import EmojiText from './EmojiText.vue'
 import ScopeBadge from './ScopeBadge.vue'
+import DeclarationBadge from './DeclarationBadge.vue'
 import AvatarFrame from './AvatarFrame.vue'
 import CardActionMenu from './CardActionMenu.vue'
 import ReportDialog from './ReportDialog.vue'

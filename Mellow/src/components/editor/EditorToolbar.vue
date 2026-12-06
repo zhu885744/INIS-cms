@@ -224,6 +224,8 @@ const emit = defineEmits([
   'open-media-library',
   'pick-media',
   'pick-live',
+  'pick-user-card',
+  'pick-article-card',
   'toggle-mode',
   'toggle-split',
   'toggle-fullscreen'
@@ -235,7 +237,9 @@ const INSERT_ITEMS = [
   { key: 'file', icon: 'bi bi-paperclip', label: '附件', hint: '任意文件，显示为下载卡' },
   { key: 'live', icon: 'bi bi-record-circle', label: '实况图', hint: '封面图 + 一段短视频' },
   { key: 'upload', icon: 'bi bi-cloud-arrow-up', label: '上传媒体', hint: '按格式自动识别类型' },
-  { key: 'library', icon: 'bi bi-folder2-open', label: '附件库', hint: '插入已上传的图片' }
+  { key: 'library', icon: 'bi bi-folder2-open', label: '附件库', hint: '插入已上传的图片' },
+  { key: 'user-card', icon: 'bi bi-person-badge', label: '用户卡片', hint: '点击可跳转至用户主页' },
+  { key: 'article-card', icon: 'bi bi-file-earmark-text', label: '文章卡片', hint: '点击可跳转至文章' }
 ]
 
 const previewing = computed(() => props.mode === 'preview' && !props.splitView)
@@ -306,6 +310,10 @@ function isBusy(key) {
 
 function chooseInsert(item) {
   insertOpen.value = false
+  if (item.key === 'user-card' || item.key === 'article-card') {
+    emit(item.key === 'user-card' ? 'pick-user-card' : 'pick-article-card')
+    return
+  }
   if (item.key === 'library') {
     emit('open-library')
     return

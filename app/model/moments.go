@@ -31,7 +31,9 @@ type Moments struct {
 	// 发布端：pc / mobile（按发布时的 User-Agent 判定，编辑不改，老数据为空串表示未知）
 	Device string `gorm:"size:16; comment:发布端 pc/mobile; default:'';" json:"device"`
 	// 编辑次数：发布后被修改过则 >0（草稿期间的保存不计入，只有「已发布 → 再编辑」才 +1）
-	EditCount   int                   `gorm:"type:int(12); comment:编辑次数; default:0;" json:"edit_count"`
+	EditCount int `gorm:"type:int(12); comment:编辑次数; default:0;" json:"edit_count"`
+	// 自主声明：0-无需声明 1-内容由AI生成 2-素材来源官方媒体/网络新闻 3-内容剧情演绎，仅供娱乐 4-个人观点，仅供参考
+	Declaration int                   `gorm:"type:int(12); comment:自主声明; default:0;" json:"declaration"`
 	Json        any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
 	Text        any                   `gorm:"type:longtext; comment:用于存储文本数据;" json:"text"`
 	Result      any                   `gorm:"type:varchar(256); comment:不存储数据，用于封装返回结果;" json:"result"`

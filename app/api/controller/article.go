@@ -20,11 +20,11 @@ type Article struct {
 }
 
 const (
-	articleAllowFields = "title,abstract,content,covers,tags,group,editor,remark,json,text,publish_time,status,scope,scope_integral"
+	articleAllowFields = "title,abstract,content,covers,tags,group,editor,remark,json,text,publish_time,status,scope,scope_integral,declaration"
 	articleAllowQuery  = "id"
 )
 
-var articleAllowFieldsSlice = []any{"title", "abstract", "content", "covers", "tags", "group", "editor", "remark", "json", "text", "publish_time", "status", "scope", "scope_integral"}
+var articleAllowFieldsSlice = []any{"title", "abstract", "content", "covers", "tags", "group", "editor", "remark", "json", "text", "publish_time", "status", "scope", "scope_integral", "declaration"}
 var articleAllowQuerySlice = []any{"id"}
 
 func (this *Article) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {
@@ -70,6 +70,14 @@ func (this *Article) processFieldValue(val any) any {
 		return strings.Join(cast.ToStringSlice(val), ",")
 	}
 	return val
+}
+
+// processField - 按字段名处理提交值：declaration 必须落为整数（表单可能传字符串 "1"）
+func (this *Article) processField(key string, val any) any {
+	if key == "declaration" {
+		return cast.ToInt(val)
+	}
+	return this.processFieldValue(val)
 }
 
 // detectDevice - 按 User-Agent 判定发布端（pc / mobile）
@@ -462,7 +470,7 @@ func (this *Article) create(ctx *gin.Context) {
 
 	for key, val := range params {
 		if utils.In.Array(key, allowFields) {
-			utils.Struct.Set(&table, key, this.processFieldValue(val))
+			utils.Struct.Set(&table, key, this.processField(key, val))
 		}
 	}
 
@@ -629,7 +637,7 @@ func (this *Article) update(ctx *gin.Context) {
 
 	for key, val := range params {
 		if utils.In.Array(key, allowFields) {
-			async.Set(key, this.processFieldValue(val))
+			async.Set(key, this.processField(key, val))
 		}
 	}
 
