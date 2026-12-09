@@ -277,7 +277,7 @@ onUnmounted(() => {
 }
 .emoji-cat.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .emoji-grid {
   /* 等宽网格：列宽固定、行列对齐，不再因颜文字长短不一而参差 */

@@ -1490,7 +1490,7 @@ onMounted(() => {
 }
 .view-tabs .status-tab.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* ---------- 列表头部 ---------- */
@@ -1536,7 +1536,7 @@ onMounted(() => {
 }
 .status-tab.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .filter-right {
   display: flex;

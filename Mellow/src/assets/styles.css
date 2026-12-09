@@ -31,7 +31,7 @@
   /* ---------- 墨：文字层级 ---------- */
   --ink-900: #322e26;        /* 标题 / 正文 */
   --ink-700: #554e42;        /* 次级正文 */
-  --ink-500: #7b7361;        /* 辅助文字（纸底 ≥4.5:1） */
+  --ink-500: #79715e;        /* 辅助文字（纸底 ≥4.5:1） */
   --ink-300: #a79e8b;        /* 占位 / 极弱信息 */
 
   /* ---------- 印：朱砂 / 竹青 ---------- */
@@ -78,6 +78,15 @@
   --success: var(--bamboo);
   --danger: var(--cinnabar);
   --warning: #c08a2e;
+
+  /* ---------- 实心色块上的文字色 ----------
+   * 主色 / 成功 / 警告块在深色模式下偏亮，写死白字会掉到 2:1；
+   * 后台「主题配色」保存时按 WCAG 对比度重新派生并覆盖这四项，
+   * 这里的值只用于「未生成主题样式」的兜底（默认预设刚好白字最清楚）。 */
+  --primary-contrast: #fff;
+  --primary-deep-contrast: #fff;
+  --success-contrast: #fff;
+  --warning-contrast: #322e26;
 
   /* ---------- 渐变槽位（主题配色里可换成渐变，默认关闭） ----------
    * 用 background-image 叠加，none 时不影响下面的 background-color，
@@ -170,6 +179,12 @@
 
   --bg-overlay: rgba(26, 24, 21, 0.86);
   --warning: #e2b967;
+
+  /* 深色下主色偏亮，白字对比不足：实心色块统一改用卡片底的深色文字 */
+  --primary-contrast: #221f1b;
+  --primary-deep-contrast: #221f1b;
+  --success-contrast: #221f1b;
+  --warning-contrast: #221f1b;
 
   --shadow-sm: none;
   --shadow: none;
@@ -403,14 +418,15 @@ h1, h2, h3 {
   /* 品牌渐变槽位：默认 none，配置后主按钮呈现渐变 */
   background-image: var(--gradient-brand);
   border-color: var(--primary);
-  color: #fff;
-  --btn-spinner: #fff;
+  /* 文字色由主题配色按对比度派生：深色主题下浅主色改用深字 */
+  color: var(--primary-contrast, #fff);
+  --btn-spinner: var(--primary-contrast, #fff);
 }
 .btn-primary:hover {
   background: var(--primary-deep);
   background-image: var(--gradient-brand);
   border-color: var(--primary-deep);
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
 }
 
 /* 变体：浅色填充（次要操作，视觉弱于默认描边） */
@@ -454,7 +470,7 @@ h1, h2, h3 {
 .btn-outline-primary:hover {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* 变体：危险描边 */
@@ -467,7 +483,7 @@ h1, h2, h3 {
 .btn-outline-danger:hover {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* 变体：成功描边 */
@@ -480,7 +496,7 @@ h1, h2, h3 {
 .btn-outline-success:hover {
   background: var(--success);
   border-color: var(--success);
-  color: #fff;
+  color: var(--success-contrast, #fff);
 }
 
 /* 变体：警告描边 */
@@ -493,7 +509,7 @@ h1, h2, h3 {
 .btn-outline-warning:hover {
   background: var(--warning);
   border-color: var(--warning);
-  color: #fff;
+  color: var(--warning-contrast, #fff);
 }
 
 /* 变体：幽灵（透明底，hover 才出背景，适合工具栏） */
@@ -525,37 +541,37 @@ h1, h2, h3 {
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
-  --btn-spinner: #fff;
+  color: var(--primary-contrast, #fff);
+  --btn-spinner: var(--primary-contrast, #fff);
 }
 .btn-danger:hover {
   background: var(--cinnabar-deep);
   border-color: var(--cinnabar-deep);
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
 }
 
 /* 变体：成功 */
 .btn-success {
   background: var(--success);
   border-color: var(--success);
-  color: #fff;
-  --btn-spinner: #fff;
+  color: var(--success-contrast, #fff);
+  --btn-spinner: var(--success-contrast, #fff);
 }
 .btn-success:hover {
   filter: brightness(0.94);
-  color: #fff;
+  color: var(--success-contrast, #fff);
 }
 
 /* 变体：警告 */
 .btn-warning {
   background: var(--warning);
   border-color: var(--warning);
-  color: #fff;
-  --btn-spinner: #fff;
+  color: var(--warning-contrast, #fff);
+  --btn-spinner: var(--warning-contrast, #fff);
 }
 .btn-warning:hover {
   filter: brightness(0.94);
-  color: #fff;
+  color: var(--warning-contrast, #fff);
 }
 
 /* ---------- 形状 / 布局 ---------- */
@@ -700,7 +716,7 @@ h1, h2, h3 {
 }
 .tag:hover {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .tag-primary {
   background: var(--accent-soft);
@@ -1135,7 +1151,7 @@ a.md-card-article .md-card-meta {
 }
 .markdown-file:hover .markdown-file-action {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* 窄屏：只留图标，把宽度让给文件名 */
@@ -1385,8 +1401,9 @@ a.hashtag:hover {
   text-align: center;
   font-size: 0.82em;
   font-weight: 600;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary-soft), var(--primary-deep));
+  /* 渐变取「主色 → 主色按下」：跨度比「浅调 → 按下」小，文字色才能两端都达标 */
+  color: var(--primary-deep-contrast, #fff);
+  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
   border-radius: 50%;
   box-shadow: 0 2px 6px var(--accent-glow);
 }

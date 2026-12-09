@@ -11,10 +11,12 @@ import { getSocketStatus } from '@/api/comm'
  *
  *   { type: 'connect', content: '连接成功', id }
  *   { type: 'pong' }
- *   { type: 'status', content: { online_users, online_count } }        ← 广播给所有人
+ *   { type: 'status', content: { online_users, online_count, online_user_count } }
+ *                                                                     ← 广播给所有人（online_user_count 按用户去重）
  *   { type: 'status', content: { info, database, cache, resource }, admin_only: true }
  *                                                                     ← 仅推送给管理员
  *   { type: 'kicked', content: '…' }                                   ← 被管理员踢下线（服务端随后断连）
+ *   { type: 'shutdown', content: '…' }                                 ← 服务重启前通知（随后断开，自动重连即可）
  *   { type: 'single' | 'private' | 'broadcast', ... }                  ← 聊天 / 通知类
  *   { type: 'chat_typing', data: { from_uid } }                        ← 对方正在输入（私聊）
  *   { type: 'room_typing', data: { uid } }                             ← 有人在群聊输入（全员广播）

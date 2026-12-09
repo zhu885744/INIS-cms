@@ -1509,7 +1509,7 @@ onBeforeRouteLeave(() => {
     flex: 1;
     border-color: transparent;
     background: var(--primary);
-    color: #fff;
+    color: var(--primary-contrast, #fff);
     font-weight: 600;
   }
 }

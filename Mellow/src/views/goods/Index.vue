@@ -1235,7 +1235,7 @@ onMounted(() => {
 }
 .goods-card:hover .goods-detail-entry {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 .status-tag {

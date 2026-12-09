@@ -352,7 +352,7 @@ onMounted(() => {
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

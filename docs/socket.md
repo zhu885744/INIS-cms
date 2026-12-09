@@ -66,9 +66,10 @@ enabled = true    # false = 关闭实时连接
 | :--- | :--- | :--- | :--- |
 | `connect` | 服务端 → 客户端 | `{ type, content: "连接成功", id }` | 连接者 |
 | `pong` | 服务端 → 客户端 | `{ type }` | 请求者 |
-| `status`（在线状态） | 服务端 → 全部 | `{ content: { online_users: [{ id, uid, name, ip, last_active }], online_count } }` | 所有人 |
+| `status`（在线状态） | 服务端 → 全部 | `{ content: { online_users: [{ id, uid, name, ip, last_active }], online_count, online_user_count } }` | 所有人 |
 | `status`（系统状态） | 服务端 → 管理员 | `{ content: { info, database, cache, resource }, admin_only: true, timestamp }` | **仅管理员** |
 | `kicked` | 服务端 → 客户端 | `{ type, content }` | 被踢者 / 发起者 |
+| `shutdown` | 服务端 → 全部 | `{ type, content }` | 所有在线连接（服务重启前，随后连接被关闭） |
 | `error` | 服务端 → 客户端 | `{ type, content }` | 发起者（如非管理员发 kick） |
 | `broadcast` / `single` / `private` | 双向 | 广播 / 单播 / 私聊（含 `msg_id`、ACK 重传），字段见下方「下行消息结构」 | 按需 |
 | `chat_typing` | 服务端 → 客户端 | `{ type, to, data: { from_uid } }` | 被私聊的一方（含多端） |
@@ -88,6 +89,9 @@ enabled = true    # false = 关闭实时连接
 socket 被关闭（`[socket] enabled = false`）时前端自动退回 60 秒轮询兜底。
 `online_users` 里的 `uid` 是登录用户 id（访客为 0），跨域场景下连接 id 仍是 `guest_xxx`，
 前端要用 `uid` 区分「这是哪位登录用户」，不要看 id 前缀。
+
+`online_count` 是**连接数**，`online_user_count` 是**去重后的人数**（登录用户按 `uid` 合并多端，
+访客按连接各算一人）。手机 + 电脑同时在线时两者会差 1，展示「在线多少人」请用后者。
 
 #### 下行消息结构（两种，字段名不同）
 
@@ -309,19 +313,41 @@ hub 的连接表与分发全在进程内存里，多实例时 A 上的广播 / �
 | `debug` | `false` | 打印 socket 调试日志（连接 / 消息 / 限流 / 重传） |
 | `status_interval` | `3` | 系统状态推送间隔（秒，最小 1） |
 | `status_count_cache` | `5` | 表计数与缓存探测的 TTL（秒），0 表示不缓存 |
-| `max_message_size` | `1048576` | 单条上行消息上限（字节） |
+| `ping_timeout` | `120` | 心跳超时（秒）：这么久收不到 pong 就断开；ping 间隔固定为其 90% |
+| `write_timeout` | `10` | 单次写超时（秒） |
+| `compress` | `true` | 是否启用 permessage-deflate（浏览器自动协商，文本消息省带宽） |
+| `max_message_size` | `1048576` | 单条上行消息上限，同时也是连接的读取上限 |
+| `max_connections` | `0` | 全站并发连接上限，0 表示不限（防 fd 被慢连接打满） |
 | `max_connections_per_ip` | `10` | 单 IP 并发连接上限 |
 | `max_messages_per_minute` | `100` | 单连接每分钟上行消息上限 |
 | `enable_ip_ban` | `false` | 是否对频繁超限的 IP 做内存临时封禁 |
 | `ip_ban_threshold` | `3` | 触发临时封禁的超限次数 |
 | `ip_ban_duration` | `300` | 临时封禁时长（秒） |
+| `enable_origin_check` | `true` | 是否校验 `Origin` 与请求 `Host` 同源 |
+| `allowed_origins` | `[]` | 跨域白名单，支持 `"*"`；同源部署留空即可 |
 | `ack_timeout` | `10` | 私聊 ACK 等待时间（秒） |
 | `max_retries` | `3` | 私聊重传次数上限 |
 | `offline_msg_ttl` | `300` | 离线消息有效期（秒） |
 | `max_offline_msgs` | `100` | 单客户端离线消息条数上限 |
 | `reconnect_timeout` | `30` | 断线后保留会话状态（可用于补发）的时长（秒） |
 
-> `[socket]` 段可以整段省略，全部走默认值。WS 层心跳（108 秒 ping / 120 秒 pong）是代码常量，不在此表内。
+> `[socket]` 段可以整段省略，全部走默认值。
+> 例外是 `enabled` 与 `debug`：每次连接实时读取，改完立即生效；其余键在进程启动时构建 hub 时读一次，
+> 修改后需要重启进程。
+
+### 连接收尾与内存回收
+
+- **优雅关闭**：进程收到 `SIGINT` / `SIGTERM` 时，`main` 先调用 `socketroute.Shutdown()`：
+  hub 给所有连接推一条 `{"type":"shutdown"}`，再发 1001（going away）关闭帧并断开。
+  WebSocket 握手后连接已被 `net/http` hijack，`http.Server.Shutdown` 既不会等待也不会通知它们；
+  没有这一步，服务重启时客户端只会看到连接被重置，并按退避表反复重连。
+- **压缩**：`compress = true` 时握手协商 permessage-deflate，群聊与长文本的带宽明显下降，
+  客户端无需改动（浏览器自动协商）。
+- **回收**：hub 每分钟清理限流表、过期的 IP 封禁记录、私信回执（10 分钟）与空闲会话（1 小时）；
+  连接断开时立即删掉自己的限流条目，避免访客不断换 IP 时内存持续增长。
+- **并发安全**：限流计数、IP 连接表、IP 封禁表、统计与黑白名单统一由 `sideMu` 保护。
+  这几张表分别被握手协程和每条连接的读协程写入，早期实现没有锁，
+  并发握手时会直接触发 `concurrent map writes`（runtime 不可 recover，整个进程退出）。
 
 ### 部署注意（反向代理必须放通 WebSocket 升级）
 

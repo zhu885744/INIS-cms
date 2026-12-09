@@ -586,6 +586,7 @@ func createAuthRules() (result []AuthRules) {
 			//   - type=default：阈值会直接影响告警是否触发，不宜开放给普通用户。
 			"GET": {
 				"path=alert&name=统计告警阈值&type=default",
+				"path=overview&name=概览统计数据&type=default",
 			},
 			"POST": {
 				"path=alert&name=保存统计告警阈值&type=default",

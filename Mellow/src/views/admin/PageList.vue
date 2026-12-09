@@ -778,7 +778,7 @@ onMounted(load)
 }
 .status-tab.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .filter-right {
   display: flex;

@@ -292,7 +292,8 @@ go build -tags embed -o inis main.go
   `docs/cache.md`、`docs/database-index.md`、`docs/二次开发规范.md`、`docs/前端主题开发及API调用规范.md`、
   [`docs/安装部署教程.md`](docs/安装部署教程.md)（部署方式选型 / MySQL 准备 / systemd / Docker / 反代 / 升级与排错）、
   [`docs/GoReleaser构建与发布.md`](docs/GoReleaser构建与发布.md)（交叉编译 / 内嵌前端 / Docker 镜像 / 发版流程）、
-  [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)（公告 / 广告位 / 社交 / 快捷入口等 HTML 模块示例）
+  [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)（公告 / 广告位 / 社交 / 快捷入口等 HTML 模块示例）、
+  [`docs/主题配色.md`](docs/主题配色.md)（设计 token / 7 套预设 / 派生变量 / 主色联动 / 可读性检查 / API 与二次开发）
 
 ---
 

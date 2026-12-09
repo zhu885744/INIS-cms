@@ -812,7 +812,7 @@ onMounted(() => {
   border: none;
   border-radius: 999px;
   background: linear-gradient(135deg, var(--primary), var(--primary-deep));
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -964,7 +964,7 @@ onMounted(() => {
 }
 .search-tag.is-top .tag-rank {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .search-tag-history {
   padding-right: 6px;

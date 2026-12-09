@@ -104,6 +104,22 @@
               <p v-if="group.desc">{{ group.desc }}</p>
             </div>
 
+            <!-- 品牌组：主色联动（改主色自动重算派生色） -->
+            <div v-if="group.key === 'brand'" class="derive-bar">
+              <div class="derive-info">
+                <span class="derive-title">主色联动</span>
+                <p class="derive-desc">
+                  改主色时自动重算「主色按下 / 主色浅调」，成功色同步重算深调；派生比例与内置预设一致，套用预设不会跳变
+                </p>
+              </div>
+              <div class="derive-actions">
+                <FormCheckbox v-model="autoDerive" variant="switch" label="自动派生" />
+                <button type="button" class="btn btn-ghost btn-sm" @click="deriveCurrentMode">
+                  <i class="bi bi-magic" /> 按主色重算
+                </button>
+              </div>
+            </div>
+
             <!-- 圆角组：批量统一 -->
             <div v-if="group.key === 'shape'" class="quick-radius">
               <span class="quick-radius-label">统一圆角</span>
@@ -243,6 +259,59 @@
       </aside>
     </div>
 
+    <!-- 可读性检查：关键文字与背景的对比度 -->
+    <section class="card card-pad">
+      <header class="section-head contrast-head">
+        <div>
+          <h3 class="section-title">可读性检查</h3>
+          <p class="section-desc">
+            按 WCAG 2.1 计算关键配对的对比度：正文、辅助文字、链接建议 ≥ 4.5:1（AA），图标与强调色 ≥ 3:1
+          </p>
+        </div>
+        <div class="contrast-summary">
+          <span
+            v-for="item in contrastSummary"
+            :key="`contrast-summary-${item.mode}`"
+            class="contrast-chip"
+            :class="{ 'is-warn': item.pass < item.total }">
+            {{ item.label }} {{ item.pass }}/{{ item.total }}
+          </span>
+        </div>
+      </header>
+
+      <div class="contrast-table">
+        <div class="contrast-row is-head">
+          <span>检查项</span>
+          <span v-for="mode in modes" :key="`contrast-head-${mode.key}`">{{ mode.label }}</span>
+        </div>
+        <div v-for="row in contrastRows" :key="row.key" class="contrast-row">
+          <div class="contrast-name">
+            <strong>{{ row.label }}</strong>
+            <small>{{ row.hint }}</small>
+          </div>
+          <div v-for="mode in modes" :key="`${row.key}-${mode.key}`" class="contrast-cell">
+            <template v-if="row.cells[mode.key]">
+              <span
+                class="contrast-sample"
+                :style="{ background: sampleOf(row, mode.key, 'bg'), color: sampleOf(row, mode.key, 'fg') }"
+                aria-hidden="true">文</span>
+              <span class="contrast-ratio" :class="{ 'is-warn': !row.cells[mode.key].meet }">
+                {{ row.cells[mode.key].ratio.toFixed(2) }}:1
+              </span>
+              <span class="contrast-badge" :class="`is-${row.cells[mode.key].key}`">
+                {{ row.cells[mode.key].label }}
+              </span>
+            </template>
+            <span v-else class="contrast-na">—</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="form-hint">
+        渐变填色按首个色标估算，<code>currentColor</code> 之类的关键字不参与计算；按钮文字色按对比度自动在白字 / 卡片底 / 墨色之间取，这里检查的是最终生效的那个值。检查只反映当前编辑值，保存后才作用到全站。
+      </p>
+    </section>
+
     <ConfirmDialog
       v-model:visible="confirm.visible"
       :title="confirm.title"
@@ -257,6 +326,7 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
 /**
  * 主题配色（/admin/theme）
  *
@@ -268,12 +338,13 @@ import FormInput from '@/components/form/FormInput.vue'
  * 保存后由 refreshTheme() 重新拉取 /api/theme/active（no-store），把新 CSS 注入
  * <style id="theme-runtime">，当前页立即换肤；不再依赖 /theme-custom.css 静态文件。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ColorPicker from '@/components/ColorPicker.vue'
 import GradientEditor from '@/components/GradientEditor.vue'
 import ShadowEditor from '@/components/ShadowEditor.vue'
 import { getThemeConfig, resetThemeConfig, saveThemeConfig } from '@/api/theme'
+import { bestContrastTextOn, contrastLevel, contrastRatio, extractColorTokens, mixColor } from '@/utils/theme-color'
 import { refreshTheme } from '@/utils/theme-runtime'
 import { toast } from '@/utils/toast'
 
@@ -293,6 +364,10 @@ const ready = ref(false)
 
 const quickRadius = ref(10)
 const extraDraft = reactive({ key: '', value: '' })
+
+// 主色联动是「编辑习惯」，不进主题配置：只记在浏览器里，换个人编辑互不影响
+const AUTO_DERIVE_KEY = 'inis_theme_auto_derive'
+const autoDerive = ref(readAutoDerive())
 
 const modes = [
   { key: 'light', label: '浅色模式', icon: 'bi bi-sun' },
@@ -411,7 +486,87 @@ function setToken(key, value) {
     return
   }
   form[currentMode.value][key] = value
+
+  // 改了主色 / 成功色 / 纸底，派生色跟着当前模式一起重算
+  if (autoDerive.value && DERIVE_TRIGGERS[key]) deriveTokenColors(currentMode.value, DERIVE_TRIGGERS[key])
 }
+
+// ---------- 主色联动 ----------
+// 主色只填一个，派生色按内置预设的规律算：
+//   浅色：按下态向纯黑靠拢 18%，浅调向页面底靠拢 55%；
+//   深色：按下态向纯白靠拢 20%，浅调向页面底靠拢 28%。
+// 比例是从 5 套预设反推的，所以套用预设后打开联动、或对预设主色点「重算」，
+// 结果与预设自身取值基本一致，不会出现「一开联动颜色就跳」。
+const DERIVE_RULES = {
+  cinnabar: { deep: 'cinnabar-deep', soft: 'cinnabar-soft' },
+  bamboo: { deep: 'bamboo-deep' }
+}
+
+// 只有这些 token 会触发重新派生：手改派生色本身时不应该被立刻覆盖。
+// 改纸底只影响「浅调」（浅调是靠向纸底混出来的），不碰「按下态」。
+const DERIVE_TRIGGERS = {
+  cinnabar: { bases: ['cinnabar'] },
+  bamboo: { bases: ['bamboo'] },
+  'paper-0': { bases: ['cinnabar'], softOnly: true },
+  'paper-1': { bases: ['cinnabar'], softOnly: true }
+}
+
+function readAutoDerive() {
+  try {
+    return window.localStorage.getItem(AUTO_DERIVE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function persistAutoDerive(value) {
+  try {
+    window.localStorage.setItem(AUTO_DERIVE_KEY, value ? '1' : '0')
+  } catch {
+    /* 隐私模式下忽略 */
+  }
+}
+
+/**
+ * 按当前主色重算派生色（就地写入 form[mode]）
+ * @param {'light'|'dark'} mode
+ * @param {{ bases?: string[], softOnly?: boolean }} options
+ */
+function deriveTokenColors(mode, options = {}) {
+  const { bases = Object.keys(DERIVE_RULES), softOnly = false } = options
+  const values = form[mode]
+  if (!values) return
+
+  const paper = paintColor(values['paper-1']) || paintColor(values['paper-0'])
+
+  bases.forEach((base) => {
+    const rule = DERIVE_RULES[base]
+    if (!rule) return
+
+    const color = paintColor(values[base])
+    if (!color) return
+
+    if (!softOnly) {
+      const deep = mixColor(color, mode === 'dark' ? '#ffffff' : '#000000', mode === 'dark' ? 0.2 : 0.18)
+      if (deep) values[rule.deep] = deep
+    }
+
+    if (rule.soft && paper) {
+      const soft = mixColor(color, paper, mode === 'dark' ? 0.28 : 0.55)
+      if (soft) values[rule.soft] = soft
+    }
+  })
+}
+
+function deriveCurrentMode() {
+  deriveTokenColors(currentMode.value)
+  toast.success(`已按主色重算${currentMode.value === 'dark' ? '深色' : '浅色'}模式的派生色`)
+}
+
+watch(autoDerive, (value) => {
+  persistAutoDerive(value)
+  if (value) deriveTokenColors(currentMode.value)
+})
 
 // 预设只带颜色；圆角 / 阴影 / 渐变 / 自定义变量是「与配色无关」的编辑，套预设时保留
 function preserveNonColor() {
@@ -555,6 +710,18 @@ function previewVars(mode) {
   vars['--danger'] = values.cinnabar
   vars['--warning'] = values.warning
 
+  // 实心块上的文字色：与后端 themeBlock 同规则（白字 → 卡片底 → 最高对比文字色）。
+  // 品牌色块可能叠了渐变，色标一并当背景，按最差的一处选色。
+  const solidCandidates = ['#ffffff', paintColor(values['paper-0']), paintColor(values['ink-900'])]
+  const brandStops = extractColorTokens(values['gradient-brand'])
+  const solidText = (key, extra = []) =>
+    bestContrastTextOn([paintColor(values[key]), ...extra], solidCandidates)
+
+  vars['--primary-contrast'] = solidText('cinnabar', brandStops)
+  vars['--primary-deep-contrast'] = solidText('cinnabar-deep', brandStops)
+  vars['--success-contrast'] = solidText('bamboo')
+  vars['--warning-contrast'] = solidText('warning')
+
   return vars
 }
 
@@ -596,6 +763,84 @@ function hexToRgba(value, alpha) {
 
   const number = parseInt(hex, 16)
   return `rgba(${(number >> 16) & 0xff}, ${(number >> 8) & 0xff}, ${number & 0xff}, ${alpha})`
+}
+
+// ---------- 可读性检查 ----------
+// 只挑真会被人读的配对：正文、辅助文字、链接、成功提示、主色强调。
+// min 是这一项的最低要求，达标与否按它判断（避免 4.4 与 4.5 的四舍五入差异变成红灯）。
+const CONTRAST_CHECKS = [
+  { key: 'body', label: '正文 / 页面底', hint: '--ink-900 在 --paper-1 上', fg: 'ink-900', bg: 'paper-1', min: 4.5 },
+  { key: 'muted', label: '辅助文字 / 卡片底', hint: '--ink-500 在 --paper-0 上', fg: 'ink-500', bg: 'paper-0', min: 4.5 },
+  {
+    key: 'button',
+    label: '按钮文字 / 主色',
+    hint: '--primary-contrast 在 --cinnabar 及品牌渐变上',
+    bg: 'cinnabar',
+    autoContrast: true,
+    gradient: true,
+    min: 4.5
+  },
+  { key: 'link', label: '链接 / 页面底', hint: '--cinnabar-deep 在 --paper-1 上', fg: 'cinnabar-deep', bg: 'paper-1', min: 4.5 },
+  { key: 'success', label: '成功文字 / 卡片底', hint: '--bamboo 在 --paper-0 上', fg: 'bamboo', bg: 'paper-0', min: 4.5 },
+  { key: 'primary', label: '主色 / 页面底', hint: '--cinnabar 在 --paper-1 上（图标、强调）', fg: 'cinnabar', bg: 'paper-1', min: 3 }
+]
+
+/** token 名取 form 里的值；直接写 #hex 的原样返回（对比检查里的固定白色等） */
+function resolveThemeColor(value, mode) {
+  const raw = String(value || '').startsWith('#') ? value : (form[mode] || {})[value]
+  return paintColor(raw)
+}
+
+/** 检查项的背景：主色类还会叠品牌渐变，色标一并算进去 */
+function contrastBackgrounds(check, mode) {
+  const list = [resolveThemeColor(check.bg, mode)]
+  if (check.gradient) list.push(...extractColorTokens((form[mode] || {})['gradient-brand']))
+  return list.filter(Boolean)
+}
+
+/** 取检查项的前景色：autoContrast 的项按背景实时挑最清楚的那个文字色 */
+function contrastForeground(check, mode) {
+  if (!check.autoContrast) return resolveThemeColor(check.fg, mode)
+  return bestContrastTextOn(contrastBackgrounds(check, mode), [
+    '#ffffff',
+    resolveThemeColor('paper-0', mode),
+    resolveThemeColor('ink-900', mode)
+  ])
+}
+
+/** 文字在多段背景上的对比度取最差值（渐变要整条都看得清） */
+function worstContrast(foreground, backgrounds) {
+  const ratios = backgrounds.map((background) => contrastRatio(foreground, background)).filter((ratio) => ratio !== null)
+  if (!ratios.length) return null
+  return Math.min(...ratios)
+}
+
+const contrastRows = computed(() =>
+  CONTRAST_CHECKS.map((check) => {
+    const cells = {}
+    modes.forEach((mode) => {
+      const ratio = worstContrast(contrastForeground(check, mode.key), contrastBackgrounds(check, mode.key))
+      cells[mode.key] = ratio === null ? null : { ratio, meet: ratio >= check.min, ...contrastLevel(ratio) }
+    })
+    return { ...check, cells }
+  })
+)
+
+const contrastSummary = computed(() =>
+  modes.map((mode) => {
+    const rows = contrastRows.value.map((row) => row.cells[mode.key]).filter(Boolean)
+    return {
+      mode: mode.key,
+      label: mode.label,
+      pass: rows.filter((row) => row.meet).length,
+      total: rows.length
+    }
+  })
+)
+
+function sampleOf(row, mode, part) {
+  if (part === 'bg') return resolveThemeColor(row.bg, mode) || 'transparent'
+  return contrastForeground(row, mode) || 'transparent'
 }
 
 // ---------- 保存 / 重置 ----------
@@ -1063,7 +1308,7 @@ onMounted(load)
 .preview-btn.primary {
   background-color: var(--primary);
   background-image: var(--gradient-brand);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .preview-btn.ghost {
   border-color: var(--border);
@@ -1121,5 +1366,160 @@ onMounted(load)
 .preview-link {
   color: var(--link);
   font-size: 11px;
+}
+
+/* ---------- 主色联动 ---------- */
+.derive-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px dashed var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+.derive-info {
+  min-width: 0;
+}
+.derive-title {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.derive-desc {
+  margin: 2px 0 0;
+  max-width: 52ch;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.derive-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 可读性检查 ---------- */
+.contrast-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.contrast-summary {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.contrast-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-soft);
+  font-size: 11px;
+}
+.contrast-chip.is-warn {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.contrast-table {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.contrast-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-soft);
+}
+.contrast-row:last-child {
+  border-bottom: 0;
+}
+.contrast-row.is-head {
+  padding-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.contrast-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.contrast-name strong {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.contrast-name small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.contrast-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.contrast-sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  font-size: 11px;
+}
+.contrast-ratio {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.contrast-ratio.is-warn {
+  color: var(--danger);
+}
+.contrast-badge {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.contrast-badge.is-aaa,
+.contrast-badge.is-aa {
+  color: var(--success);
+}
+.contrast-badge.is-low {
+  color: var(--warning);
+}
+.contrast-badge.is-fail {
+  color: var(--danger);
+}
+.contrast-na {
+  color: var(--text-light);
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .contrast-name small {
+    display: none;
+  }
+  .contrast-cell {
+    gap: 6px;
+  }
 }
 </style>

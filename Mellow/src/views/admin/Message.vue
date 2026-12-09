@@ -1185,7 +1185,7 @@ onMounted(async () => {
 }
 .status-tab.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* ---------- 工具栏 ---------- */

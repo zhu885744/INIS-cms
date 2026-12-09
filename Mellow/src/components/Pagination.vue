@@ -106,7 +106,7 @@ const pageItems = computed(() => {
 .pager-btn.is-active:disabled {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   opacity: 1;
   cursor: default;
 }

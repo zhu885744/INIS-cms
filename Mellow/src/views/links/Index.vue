@@ -575,7 +575,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .group-chip.is-active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 .group-chip-count {

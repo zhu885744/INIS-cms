@@ -362,7 +362,7 @@ onMounted(() => {
 }
 .status-tab.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 /* 待审核数量角标 */
 .tab-badge {

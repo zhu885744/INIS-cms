@@ -99,6 +99,18 @@ func (this Index) Connect(ctx *gin.Context) {
 		return
 	}
 
+	// 全站连接上限（socket.max_connections，0 = 不限）：
+	// 防止慢连接 / 恶意握手把进程的 fd 打满，连 HTTP 都一起拖死。
+	// clientIDs 是原子快照，读它不会与 hub goroutine 抢 clients 这张 map。
+	if Hub.maxConnections > 0 && len(Hub.clientIDs()) >= Hub.maxConnections {
+		socketLog("全站连接数已达上限 %d，拒绝连接: %s", Hub.maxConnections, clientIP)
+		ctx.Header("Retry-After", "10")
+		ctx.JSON(http.StatusServiceUnavailable, gin.H{
+			"error": "服务器连接已满，请稍后再试",
+		})
+		return
+	}
+
 	conn, err := socket.Upgrade(ctx.Writer, ctx.Request, map[string][]string{
 		"X-Client-Id":   {cast.ToString(id)},
 		"X-Client-info": {"Welcome to inis pro socket service！"},
@@ -148,10 +160,10 @@ func (this *client) read() {
 		this.hub.close <- this
 		this.conn.Close()
 	}()
-	this.conn.SetReadLimit(maxMessageSize)
-	this.conn.SetReadDeadline(time.Now().Add(pongWait))
+	this.conn.SetReadLimit(this.hub.connReadLimit)
+	this.conn.SetReadDeadline(time.Now().Add(this.hub.connPongWait))
 	this.conn.SetPongHandler(func(string) error {
-		this.conn.SetReadDeadline(time.Now().Add(pongWait))
+		this.conn.SetReadDeadline(time.Now().Add(this.hub.connPongWait))
 		return nil
 	})
 	for {
@@ -396,7 +408,7 @@ func accountBlocked(user map[string]any) bool {
 func (this *client) write() {
 	socketLog("开始写入消息: %s", this.info.ID)
 
-	ticker := time.NewTicker(pingPeriod)
+	ticker := time.NewTicker(this.hub.connPingPeriod)
 
 	defer func() {
 		ticker.Stop()
@@ -407,12 +419,12 @@ func (this *client) write() {
 		select {
 		case <-this.done:
 			// 连接已被 hub 摘除：尽力发一个关闭帧，然后退出
-			this.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			this.conn.SetWriteDeadline(time.Now().Add(this.hub.connWriteWait))
 			_ = this.conn.WriteMessage(websocket.CloseMessage, []byte{})
 			return
 
 		case msg := <-this.send:
-			this.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			this.conn.SetWriteDeadline(time.Now().Add(this.hub.connWriteWait))
 
 			next, err := this.conn.NextWriter(websocket.TextMessage)
 			if err != nil {
@@ -440,14 +452,14 @@ func (this *client) write() {
 			}
 
 		case <-this.pongCh:
-			this.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			this.conn.SetWriteDeadline(time.Now().Add(this.hub.connWriteWait))
 			if err := this.conn.WriteMessage(websocket.PongMessage, []byte{}); err != nil {
 				socketLog("发送Pong失败: %s, 错误: %v", this.info.ID, err)
 				return
 			}
 
 		case <-ticker.C:
-			this.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			this.conn.SetWriteDeadline(time.Now().Add(this.hub.connWriteWait))
 			if err := this.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				socketLog("发送Ping失败: %s, 错误: %v", this.info.ID, err)
 				return
@@ -541,7 +553,67 @@ func (hub *hub) run() {
 		case <-hub.refresh:
 			// 其它 goroutine 请求刷新在线状态（见 Online.BroadcastOnlineStatus）
 			hub.markStatusChanged()
+		case <-hub.sweepTicker.C:
+			// 回收旁路表里的过期记录（限流 / IP 封禁 / 私信回执 / 会话摘要）
+			hub.sweepSideTables(time.Now())
+		case <-hub.shutdown:
+			// 进程退出：先通知再断开，避免客户端把「服务重启」当成网络抖动疯狂重连
+			hub.shutdownAll()
 		}
+	}
+}
+
+// Shutdown - 关闭所有实时连接（进程退出时由 main 调用）
+//
+// WebSocket 连接在握手后已被 net/http 从连接池里摘走（hijacked），
+// http.Server.Shutdown 不会等它们，也不会通知它们。不显式收尾的话，
+// 进程退出时客户端只会看到连接被重置，并按退避表反复重连。
+func (hub *hub) Shutdown() {
+	select {
+	case hub.shutdown <- struct{}{}:
+	default:
+		// 已经在关闭中
+	}
+
+	// 等 hub 把关闭帧发完再返回：main 之后就要退出进程了，
+	// 不等的话客户端只会看到连接被重置，收不到 shutdown 通知
+	select {
+	case <-hub.shutdownDone:
+	case <-time.After(2 * time.Second):
+	}
+}
+
+// shutdownAll - 通知并断开全部连接（只在 hub goroutine 内调用）
+func (hub *hub) shutdownAll() {
+	// 无论有没有连接都要回执，否则 Shutdown 会白等满超时
+	defer func() {
+		select {
+		case hub.shutdownDone <- struct{}{}:
+		default:
+		}
+	}()
+
+	clients := hub.snapshotClients()
+	if len(clients) == 0 {
+		return
+	}
+
+	socketLog("服务关闭：通知并断开 %d 条实时连接", len(clients))
+
+	notice := []byte(`{"type":"shutdown","content":"服务正在重启，连接会自动恢复"}`)
+	for _, client := range clients {
+		client.push(notice)
+	}
+
+	// 给写协程一点时间把上面的通知写出去，再发关闭帧
+	time.Sleep(150 * time.Millisecond)
+
+	closeMsg := websocket.FormatCloseMessage(websocket.CloseGoingAway, "server shutdown")
+	for _, client := range clients {
+		// WriteControl 与其它写方法可以并发调用（gorilla 明确允许），
+		// 不需要排队等写协程
+		_ = client.conn.WriteControl(websocket.CloseMessage, closeMsg, time.Now().Add(time.Second))
+		_ = client.conn.Close()
 	}
 }
 
@@ -576,10 +648,19 @@ func (hub *hub) broadcastStatus() {
 	// 跨域场景下连接 ID 是 guest_xxx（身份是后来 auth 升级的），
 	// 只靠 id 前缀区分不出「这是哪位登录用户」。
 	onlineUsers := make([]map[string]any, 0, len(hub.clients))
+	// 去重后的人数：登录用户按 uid 合并多端，访客按连接各算一人。
+	// online_count 仍是「连接数」（老前端与后台统计在用），
+	// online_user_count 才是「在线多少人」——两者多端在线时差得很明显。
+	uniqueUsers := make(map[string]struct{}, len(hub.clients))
 	for _, client := range hub.clients {
 		name := client.username
 		if name == "" {
 			name = "访客"
+		}
+		if uid := int(client.uid.Load()); uid > 0 {
+			uniqueUsers["u"+cast.ToString(uid)] = struct{}{}
+		} else {
+			uniqueUsers["c"+client.info.ID] = struct{}{}
 		}
 		onlineUsers = append(onlineUsers, map[string]any{
 			"id":          client.info.ID,
@@ -594,8 +675,9 @@ func (hub *hub) broadcastStatus() {
 	statusMsg, _ := json.Marshal(map[string]any{
 		"type": "status",
 		"content": map[string]any{
-			"online_users": onlineUsers,
-			"online_count": len(onlineUsers),
+			"online_users":      onlineUsers,
+			"online_count":      len(onlineUsers),
+			"online_user_count": len(uniqueUsers),
 		},
 	})
 
@@ -685,6 +767,9 @@ func (hub *hub) dropClient(client *client) {
 		hub.adminOnline.Add(-1)
 	}
 
+	// 限流表按连接 ID 记账，连接没了这条记录就永远不会再被读到，必须顺手删掉
+	hub.dropRateLimit(client.info.ID)
+
 	if !registered {
 		return
 	}
@@ -760,6 +845,7 @@ func (hub *hub) deliverUser(uid int, message []byte) int {
 			delivered++
 			continue
 		}
+		hub.recordSlowDrop()
 		hub.dropClient(client)
 	}
 
@@ -821,6 +907,7 @@ func (hub *hub) trySend(client *client, message string) {
 	}
 	if !client.push([]byte(message)) {
 		socketLog("发送队列满，丢弃消息: %s", client.info.ID)
+		hub.recordSlowDrop()
 	}
 }
 
@@ -941,6 +1028,7 @@ func (hub *hub) singlecast(message []byte, allowOffline bool) {
 			socketLog("消息发送成功: %s -> %s", content["id"], to)
 		} else {
 			socketLog("发送队列满或连接已关闭，摘除连接: %s", client.info.ID)
+			hub.recordSlowDrop()
 			hub.dropClient(client)
 			if allowOffline {
 				hub.storeOfflineMessage(targetId, message)
@@ -1020,19 +1108,21 @@ func (hub *hub) privatecast(message []byte, allowOffline bool) {
 	}
 
 	// 旧版逐条已读回执用的状态表（新链路已改走 HTTP chat_read，这里保留统计用途）
-	hub.messageStatuses[msgId] = &messageStatus{
+	status := &messageStatus{
 		msgId:     msgId,
 		readBy:    map[string]bool{from: false, to: false},
 		delivered: map[string]bool{from: true, to: false},
 		sentAt:    time.Now(),
 	}
+	// 统一写入入口（带锁）：清理协程会并发删表里的过期项
+	hub.setMessageStatus(msgId, status)
 
 	targetUid := chatTargetUid(to)
 	if targetUid > 0 {
 		// 多端在线：推给接收者的每一台设备
 		delivered := hub.deliverUser(targetUid, message)
 		if delivered > 0 {
-			hub.messageStatuses[msgId].delivered[to] = true
+			status.delivered[to] = true
 		}
 
 		// 发送者的其它设备：多端同步。发送端当前设备已经用接口返回值上屏，
@@ -1053,7 +1143,7 @@ func (hub *hub) privatecast(message []byte, allowOffline bool) {
 	// 非 uid 形态（老客户端直接发 guest_xxx）：按客户端 ID 单播
 	if client := hub.resolveClient(to); client != nil {
 		if client.push(message) {
-			hub.messageStatuses[msgId].delivered[to] = true
+			status.delivered[to] = true
 			socketLog("私聊消息发送成功: %s -> %s", from, to)
 		} else {
 			hub.dropClient(client)

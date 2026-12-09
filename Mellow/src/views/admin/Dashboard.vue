@@ -86,8 +86,94 @@
       </div>
     </section>
 
+    <!-- 分区导航：数据概览 / 快捷跳转。选中项写进 URL（?tab=shortcut），刷新与分享都能保持 -->
+    <nav class="dash-tabs" role="group" aria-label="概览分区">
+      <button
+        v-for="tab in TABS"
+        :key="tab.key"
+        type="button"
+        class="dash-tab"
+        :class="{ 'is-active': activeTab === tab.key }"
+        :aria-pressed="activeTab === tab.key"
+        @click="switchTab(tab.key)"
+      >
+        <i :class="tab.icon" />
+        <span>{{ tab.label }}</span>
+        <em v-if="tab.key === 'shortcut' && shortcutTotal">{{ shortcutTotal }}</em>
+      </button>
+    </nav>
+
+    <!-- 数据概览：KPI 迷你走势 + 新增趋势 + 内容构成 -->
+    <section v-show="activeTab === 'overview'" class="insight">
+      <div class="insight-kpis">
+        <article v-for="k in kpis" :key="k.key" class="kpi-card">
+          <header class="kpi-head">
+            <span class="kpi-icon" :style="{ color: k.color }"><i :class="k.icon" /></span>
+            <span class="kpi-label">{{ k.label }}</span>
+            <em v-if="k.today > 0" class="kpi-today">今日 +{{ format(k.today) }}</em>
+          </header>
+          <div class="kpi-value">
+            <b v-if="!k.loading">{{ format(k.total) }}</b>
+            <b v-else class="kpi-loading">···</b>
+            <span v-if="k.values.length" class="kpi-add" :class="{ 'is-zero': !k.recent }">
+              近 {{ trend.days }} 天 {{ k.recent > 0 ? '+' : '' }}{{ format(k.recent) }}
+            </span>
+          </div>
+          <LineChart
+            v-if="k.values.length >= 2"
+            class="kpi-spark"
+            :series="[{ name: k.label, color: k.color, values: k.values }]"
+            :height="40"
+            :capacity="trend.days"
+            fill
+          />
+          <div v-else class="kpi-spark kpi-spark--empty" />
+        </article>
+      </div>
+
+      <div class="insight-main">
+        <section class="chart-card">
+          <header class="chart-head">
+            <div class="chart-title">
+              <i class="bi bi-graph-up-arrow" />
+              <span>新增趋势</span>
+              <em>按天统计，点下方图例可只看某几项</em>
+            </div>
+            <div class="range-switch" role="group" aria-label="时间范围">
+              <button
+                v-for="d in RANGES"
+                :key="d"
+                type="button"
+                :class="{ 'is-active': trend.days === d }"
+                @click="setRange(d)"
+              >
+                {{ d }} 天
+              </button>
+            </div>
+          </header>
+          <div v-if="trend.error" class="chart-error">
+            <i class="bi bi-exclamation-circle" />
+            <span>{{ trend.error }}</span>
+            <button type="button" @click="loadTrend(trend.days)">重试</button>
+          </div>
+          <TrendChart v-else :labels="trend.dates" :series="trendSeries" :height="252" :loading="trend.loading" />
+        </section>
+
+        <section class="chart-card">
+          <header class="chart-head">
+            <div class="chart-title">
+              <i class="bi bi-pie-chart" />
+              <span>内容构成</span>
+              <em>累计占比</em>
+            </div>
+          </header>
+          <DonutChart :items="composition" :size="176" />
+        </section>
+      </div>
+    </section>
+
     <!-- 待办：有未处理事项时高亮 -->
-    <section class="todo-row">
+    <section v-show="activeTab === 'overview'" class="todo-row">
       <RouterLink
         v-for="t in todos"
         :key="t.key"
@@ -103,7 +189,7 @@
     </section>
 
     <!-- 快捷跳转：与左侧菜单同一份分组 / 权限口径（见 utils/admin-menu.js） -->
-    <section class="shortcut">
+    <section v-show="activeTab === 'shortcut'" class="shortcut">
       <header class="shortcut-head">
         <div class="shortcut-title">
           <i class="bi bi-lightning-charge-fill" />
@@ -150,32 +236,31 @@
       </div>
     </section>
 
-    <!-- 分组统计 -->
-    <section v-for="group in groups" :key="group.title" class="stat-group">
-      <header class="group-head">
-        <i :class="group.icon" />
-        <span class="group-title">{{ group.title }}</span>
-        <span v-if="group.hint" class="group-hint">{{ group.hint }}</span>
-      </header>
-      <div class="stat-grid">
-        <div v-for="s in group.items" :key="s.key" class="stat-card">
-          <div class="stat-label">
-            <i :class="s.icon" />
-            <span :title="s.label">{{ s.label }}</span>
-          </div>
-          <div class="stat-value">
-            <span v-if="s.loading">···</span>
-            <span v-else-if="s.error" class="stat-error" :title="s.error">—</span>
-            <span v-else>{{ format(s.value) }}</span>
-          </div>
-        </div>
+    <!-- 分组统计：统一用横向条形排行呈现，卡片按瀑布流分列 -->
+    <div v-show="activeTab === 'overview'" class="stat-groups">
+      <div v-for="(column, index) in statColumns" :key="`stat-col-${index}`" class="stat-col">
+        <section v-for="group in column" :key="group.title" class="chart-card stat-chart">
+          <header class="chart-head">
+            <div class="chart-title">
+              <i :class="group.icon" />
+              <span>{{ group.title }}</span>
+              <em v-if="group.hint">{{ group.hint }}</em>
+            </div>
+            <span class="chart-count">{{ group.items.length }} 项</span>
+          </header>
+          <BarList :items="group.items" />
+        </section>
       </div>
-    </section>
+    </div>
   </div>
 </template>
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import LineChart from '@/components/admin/LineChart.vue'
+import TrendChart from '@/components/admin/TrendChart.vue'
+import DonutChart from '@/components/admin/DonutChart.vue'
+import BarList from '@/components/admin/BarList.vue'
 /**
  * 后台概览（/admin/dashboard）
  *
@@ -190,7 +275,7 @@ import FormInput from '@/components/form/FormInput.vue'
  * 统计口径差异：article/comment/goods/users 的 count 支持 where 过滤，
  * 因此「待审核」「今日新增」用 where 传 JSON 字符串（后端 IWhere 支持字符串 JSON）。
  */
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import MarkdownIt from 'markdown-it'
 import { call, devService } from '@/api/request'
@@ -200,11 +285,36 @@ import { useAuthPagesStore } from '@/stores/auth-pages'
 import { ADMIN_PINNED, buildAdminMenus, buildAdminPinnedItems, getRecentAdminPaths } from '@/utils/admin-menu'
 import { toast } from '@/utils/toast'
 import pkg from '../../../package.json'
+import { useRoute, useRouter } from 'vue-router'
 
 const userStore = useUserStore()
 const siteStore = useSiteStore()
 const authPagesStore = useAuthPagesStore()
 const { user } = storeToRefs(userStore)
+
+// ---------- 分区导航 ----------
+// 两个分区共用同一页：概览看数据，快捷跳转找功能。
+// 选中项写进 query，刷新后停留在原分区；点「数据概览」时把 tab 从 URL 里去掉，保持地址干净。
+const route = useRoute()
+const router = useRouter()
+
+const TABS = [
+  { key: 'overview', label: '数据概览', icon: 'bi bi-bar-chart-line' },
+  { key: 'shortcut', label: '快捷跳转', icon: 'bi bi-lightning-charge' }
+]
+
+const activeTab = computed(() => (route.query.tab === 'shortcut' ? 'shortcut' : 'overview'))
+
+function switchTab(key) {
+  if (activeTab.value === key) return
+  const query = { ...route.query }
+  if (key === 'overview') {
+    delete query.tab
+  } else {
+    query.tab = key
+  }
+  router.replace({ query })
+}
 
 const appVersion = pkg.version || '—'
 
@@ -547,6 +657,37 @@ const C = {
 
 const statGroupDefs = [
   {
+    title: '今日新增',
+    icon: 'bi bi-calendar-day',
+    hint: '按服务器本地时间零点起算',
+    items: [
+      {
+        key: 'todayArticle',
+        label: '文章',
+        icon: 'bi bi-file-earmark-plus',
+        color: 'var(--primary)',
+        ctrl: 'article',
+        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
+      },
+      {
+        key: 'todayComment',
+        label: '评论',
+        icon: 'bi bi-chat-dots',
+        color: C.blue,
+        ctrl: 'comment',
+        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
+      },
+      {
+        key: 'todayUsers',
+        label: '新用户',
+        icon: 'bi bi-person-plus',
+        color: C.violet,
+        ctrl: 'users',
+        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
+      }
+    ]
+  },
+  {
     title: '内容',
     icon: 'bi bi-journal-text',
     items: [
@@ -605,37 +746,6 @@ const statGroupDefs = [
       { key: 'placard', label: '公告', icon: 'bi bi-megaphone', color: C.teal, ctrl: 'placard' },
       { key: 'authPages', label: '后台页面', icon: 'bi bi-layout-text-window', color: C.sky, ctrl: 'auth-pages' },
       { key: 'apiKeys', label: '接口密钥', icon: 'bi bi-key', color: C.amber, ctrl: 'api-keys' }
-    ]
-  },
-  {
-    title: '今日新增',
-    icon: 'bi bi-calendar-day',
-    hint: '按服务器本地时间零点起算',
-    items: [
-      {
-        key: 'todayArticle',
-        label: '文章',
-        icon: 'bi bi-file-earmark-plus',
-        color: 'var(--primary)',
-        ctrl: 'article',
-        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
-      },
-      {
-        key: 'todayComment',
-        label: '评论',
-        icon: 'bi bi-chat-dots',
-        color: C.blue,
-        ctrl: 'comment',
-        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
-      },
-      {
-        key: 'todayUsers',
-        label: '新用户',
-        icon: 'bi bi-person-plus',
-        color: C.violet,
-        ctrl: 'users',
-        params: { where: JSON.stringify({ create_time: { $gte: startOfToday() } }) }
-      }
     ]
   }
 ]
@@ -721,6 +831,161 @@ const groups = ref(
 )
 const todos = ref(todoDefs.map((t) => ({ ...t, count: 0, loading: true })))
 
+// ---------- 分组统计：瀑布流分列 ----------
+// 网格布局会把同一行的卡片按最高的一张对齐，项数少的卡片下面就会空出一大片。
+// 这里按「估算高度 + 最短列优先」把卡片分到两列，卡片高度基本由行数决定，
+// 用 72 + 行数×23 估算足够稳定；分配顺序仍是先左后右、先上后下。
+const statColumnCount = ref(2)
+
+const statColumns = computed(() => {
+  const count = statColumnCount.value
+  const columns = Array.from({ length: count }, () => [])
+  const heights = new Array(count).fill(0)
+
+  for (const group of groups.value) {
+    let target = 0
+    for (let i = 1; i < count; i += 1) {
+      if (heights[i] < heights[target]) target = i
+    }
+    columns[target].push(group)
+    heights[target] += 72 + group.items.length * 23
+  }
+
+  return columns
+})
+
+let statColumnQuery = null
+
+function syncStatColumns() {
+  statColumnCount.value = statColumnQuery?.matches ? 1 : 2
+}
+
+// ---------- 图表：KPI / 新增趋势 / 内容构成 ----------
+const RANGES = [7, 14, 30]
+
+const TREND_META = [
+  { key: 'article', name: '文章', color: C.blue },
+  { key: 'moment', name: '动态', color: C.amber },
+  { key: 'comment', name: '评论', color: C.green },
+  { key: 'user', name: '用户', color: C.violet }
+]
+
+const KPI_META = [
+  { key: 'article', label: '文章', icon: 'bi bi-file-earmark-text', color: C.blue },
+  { key: 'moment', label: '动态', icon: 'bi bi-chat-square-quote', color: C.amber },
+  { key: 'comment', label: '评论', icon: 'bi bi-chat-square-text', color: C.green },
+  { key: 'user', label: '用户', icon: 'bi bi-people', color: C.violet }
+]
+
+// 环形图口径：文章 / 动态 / 评论 / 独立页面。总计优先用 stats/overview 的 totals，
+// 接口不可用时回退到下方分组统计卡片的数值，保证图不至于空白
+const COMPOSE_META = [
+  { key: 'article', label: '文章', statKey: 'article', color: C.blue },
+  { key: 'moment', label: '动态', statKey: 'moments', color: C.amber },
+  { key: 'comment', label: '评论', statKey: 'comment', color: C.green },
+  { key: 'page', label: '独立页面', statKey: 'pages', color: C.sky }
+]
+
+const trend = reactive({
+  days: 14,
+  dates: [],
+  series: {},
+  totals: {},
+  today: {},
+  loading: true,
+  loaded: false,
+  error: ''
+})
+
+// 切范围时可能有旧请求在途：用序号丢弃过期响应，避免 7 天的数据覆盖 30 天的图
+let trendSeq = 0
+const trendCache = new Map()
+
+async function loadTrend(days = trend.days) {
+  const target = RANGES.includes(days) ? days : 14
+  trend.days = target
+  trend.error = ''
+
+  const cached = trendCache.get(target)
+  if (cached) {
+    applyTrend(cached)
+    return
+  }
+
+  const seq = ++trendSeq
+  trend.loading = true
+  try {
+    const res = await call('stats', 'overview', { method: 'GET', params: { days: target } })
+    if (seq !== trendSeq) return
+    const data = res?.data || {}
+    trendCache.set(target, data)
+    applyTrend(data)
+  } catch (e) {
+    if (seq !== trendSeq) return
+    trend.error = e?.msg || e?.response?.data?.msg || '趋势数据加载失败'
+  } finally {
+    if (seq === trendSeq) trend.loading = false
+  }
+}
+
+function applyTrend(data) {
+  trend.dates = Array.isArray(data?.dates) ? data.dates : []
+  trend.series = data?.series || {}
+  trend.totals = data?.totals || {}
+  trend.today = data?.today || {}
+  trend.loaded = true
+  trend.loading = false
+}
+
+function setRange(days) {
+  if (days === trend.days) return
+  loadTrend(days)
+}
+
+// 分组统计里的同名字段作为兜底：趋势接口失败时 KPI 仍能显示总量
+function statItem(statKey) {
+  for (const group of groups.value) {
+    const item = group.items.find((entry) => entry.key === statKey)
+    if (item) return item
+  }
+  return null
+}
+
+const trendSeries = computed(() =>
+  TREND_META.map((meta) => ({
+    ...meta,
+    values: Array.isArray(trend.series[meta.key]) ? trend.series[meta.key] : []
+  }))
+)
+
+const kpis = computed(() =>
+  KPI_META.map((meta) => {
+    const values = Array.isArray(trend.series[meta.key]) ? trend.series[meta.key] : []
+    const statKey = meta.key === 'moment' ? 'moments' : meta.key === 'user' ? 'users' : meta.key
+    const fallback = statItem(statKey)
+    return {
+      ...meta,
+      values,
+      total: Number(trend.totals[meta.key] ?? fallback?.value ?? 0),
+      recent: values.reduce((sum, value) => sum + (Number(value) || 0), 0),
+      today: Number(trend.today[meta.key] || 0),
+      loading: !trend.loaded && (fallback ? fallback.loading : true)
+    }
+  })
+)
+
+const composition = computed(() =>
+  COMPOSE_META.map((meta) => {
+    const raw = Number(trend.totals[meta.key] ?? statItem(meta.statKey)?.value ?? 0)
+    return {
+      key: meta.key,
+      label: meta.label,
+      color: meta.color,
+      value: Number.isFinite(raw) ? raw : 0
+    }
+  })
+)
+
 function format(n) {
   return typeof n === 'number' ? n.toLocaleString('zh-CN') : n
 }
@@ -782,10 +1047,21 @@ onMounted(async () => {
   siteStore.load()
   loadVersion()
   loadStats()
+  loadTrend()
+
+  // 瀑布流分列数跟随布局断点：窄屏只留一列，卡片顺序保持原样
+  statColumnQuery = window.matchMedia('(max-width: 980px)')
+  syncStatColumns()
+  statColumnQuery.addEventListener('change', syncStatColumns)
 
   // 快捷跳转：等页面清单就绪后再取「最近访问」，避免首屏闪一下空列表
   await authPagesStore.ensureLoaded()
   recentPaths.value = getRecentAdminPaths()
+})
+
+onBeforeUnmount(() => {
+  statColumnQuery?.removeEventListener('change', syncStatColumns)
+  statColumnQuery = null
 })
 </script>
 
@@ -794,6 +1070,65 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* ---------- 分区导航 ---------- */
+.dash-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.dash-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+.dash-tab:hover {
+  color: var(--primary);
+}
+.dash-tab.is-active {
+  background: var(--bg-card);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.dash-tab .bi {
+  font-size: 14px;
+}
+.dash-tab em {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .dash-tabs {
+    display: flex;
+    align-self: stretch;
+  }
+  .dash-tab {
+    flex: 1;
+    justify-content: center;
+  }
 }
 
 /* ---------- 概览横幅 ---------- */
@@ -1346,81 +1681,209 @@ onMounted(async () => {
   color: var(--text-muted);
 }
 
-/* ---------- 统计分组 ---------- */
-.stat-group {
+/* ---------- 数据概览（图表区） ---------- */
+.insight {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
-.group-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-soft);
-}
-.group-head .bi {
-  color: var(--primary);
-}
-.group-hint {
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--text-light);
-}
-.stat-grid {
+.insight-kpis {
   display: grid;
-  /* 小卡片自适应列数：窄屏也能一排放两三个，不用一路往下滚 */
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
 }
-.stat-card {
+.kpi-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 2px;
+  padding: 12px 14px 6px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  overflow: hidden;
   transition: border-color 0.2s;
 }
-.stat-card:hover {
-  border-color: var(--primary);
+.kpi-card:hover {
+  border-color: var(--primary-soft);
 }
-.stat-label {
+.kpi-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
   font-size: 12px;
   color: var(--text-muted);
 }
-.stat-label i {
-  flex-shrink: 0;
+.kpi-icon {
+  display: flex;
   font-size: 13px;
-  color: var(--text-light);
-  transition: color 0.2s;
 }
-.stat-card:hover .stat-label i {
-  color: var(--primary);
-}
-.stat-label span {
+.kpi-label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stat-value {
-  font-size: 20px;
+.kpi-today {
+  font-style: normal;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.3;
-  min-height: 26px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary);
+  white-space: nowrap;
+}
+.kpi-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 1px;
+}
+.kpi-value b {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.stat-error {
-  color: var(--text-muted);
+.kpi-loading {
+  color: var(--text-light);
+}
+.kpi-add {
+  font-size: 12px;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-add.is-zero {
+  opacity: 0.7;
+}
+.kpi-spark {
+  margin-top: 2px;
+}
+.kpi-spark--empty {
+  height: 40px;
+}
+
+.insight-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.chart-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.chart-title .bi {
+  font-size: 14px;
+  color: var(--primary);
+}
+.chart-title em {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 12px;
   font-weight: 400;
-  cursor: help;
+  color: var(--text-light);
+}
+.range-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.range-switch button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+.range-switch button:hover {
+  color: var(--primary);
+}
+.range-switch button.is-active {
+  background: var(--bg-card);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.chart-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 30px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.chart-error button {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--primary);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 980px) {
+  .insight-main {
+    grid-template-columns: 1fr;
+  }
+  .stat-groups {
+    flex-direction: column;
+  }
+}
+
+/* ---------- 分组统计（条形排行 / 瀑布流） ---------- */
+.stat-groups {
+  /* 瀑布流：两列各自纵向排列，卡片按「最短列优先」分配（见 statColumns），
+     不做行对齐，项数少的卡片下方不会再留下成片空白 */
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.stat-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stat-chart {
+  padding: 12px 14px 8px;
+}
+.chart-count {
+  font-size: 12px;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 说明面板 ---------- */

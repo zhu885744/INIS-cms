@@ -27,3 +27,11 @@ func Route(engine *gin.Engine) {
 		socket.GET("/", class.Connect)
 	}
 }
+
+// Shutdown - 通知并断开所有实时连接（进程退出时由 main 调用）
+//
+// WebSocket 握手后连接已被 net/http hijack，http.Server.Shutdown 既不会等待
+// 也不会通知它们，必须在这里显式收尾。
+func Shutdown() {
+	controller.Hub.Shutdown()
+}

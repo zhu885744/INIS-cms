@@ -394,7 +394,7 @@ onMounted(() => {
   justify-content: center;
   border-radius: 14px;
   background: linear-gradient(135deg, var(--primary), var(--primary-deep));
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
   font-family: var(--font-serif);
   font-size: 15px;
   font-weight: 700;
@@ -456,7 +456,7 @@ onMounted(() => {
 .install-steps-item.is-active .install-steps-dot {
   border-color: var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .install-steps-item.is-done .install-steps-dot {
   border-color: var(--primary-soft);

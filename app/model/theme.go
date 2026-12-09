@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"inis/app/facade"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -153,7 +154,7 @@ var themePresets = []ThemePreset{
 		Light: map[string]string{
 			"paper-0": "#fbf9f5", "paper-1": "#f6f1e8", "paper-2": "#efe8da",
 			"line": "#e2d9c8", "line-soft": "#ede6d8",
-			"ink-900": "#322e26", "ink-700": "#554e42", "ink-500": "#7b7361", "ink-300": "#a79e8b",
+			"ink-900": "#322e26", "ink-700": "#554e42", "ink-500": "#79715e", "ink-300": "#a79e8b",
 			"cinnabar": "#c7482a", "cinnabar-deep": "#a5371c", "cinnabar-soft": "#e0a08a",
 			"bamboo": "#2e7a5c", "bamboo-deep": "#24624a", "warning": "#c08a2e",
 		},
@@ -172,7 +173,7 @@ var themePresets = []ThemePreset{
 		Light: map[string]string{
 			"paper-0": "#fbfbf7", "paper-1": "#f4f7f2", "paper-2": "#e8efe7",
 			"line": "#d3e0d3", "line-soft": "#e2ebdf",
-			"ink-900": "#24302a", "ink-700": "#3f5147", "ink-500": "#67796e", "ink-300": "#9aab9e",
+			"ink-900": "#24302a", "ink-700": "#3f5147", "ink-500": "#64776b", "ink-300": "#9aab9e",
 			"cinnabar": "#2f7b5b", "cinnabar-deep": "#22603f", "cinnabar-soft": "#a8cdb8",
 			"bamboo": "#2f7b5b", "bamboo-deep": "#22603f", "warning": "#b8862f",
 		},
@@ -238,6 +239,44 @@ var themePresets = []ThemePreset{
 			"line": "#38383d", "line-soft": "#2c2c30",
 			"ink-900": "#ececef", "ink-700": "#c6c6cc", "ink-500": "#94949c", "ink-300": "#6e6e77",
 			"cinnabar": "#b6b6c2", "cinnabar-deep": "#d6d6e0", "cinnabar-soft": "#71717c",
+			"bamboo": "#5aa884", "bamboo-deep": "#7cc0a0", "warning": "#d8b264",
+		},
+	},
+	{
+		Key:  "sepia",
+		Name: "茶烟旧卷",
+		Desc: "茶褐纸色配赭石印，偏暖复古",
+		Light: map[string]string{
+			"paper-0": "#fdfaf3", "paper-1": "#f7f0e2", "paper-2": "#eee4d0",
+			"line": "#dfd1b8", "line-soft": "#ebe0cc",
+			"ink-900": "#33291d", "ink-700": "#55462f", "ink-500": "#7d6c50", "ink-300": "#a99a7f",
+			"cinnabar": "#a9662f", "cinnabar-deep": "#8a5222", "cinnabar-soft": "#dcb693",
+			"bamboo": "#3f7a52", "bamboo-deep": "#2f5f3f", "warning": "#bf8324",
+		},
+		Dark: map[string]string{
+			"paper-0": "#241f18", "paper-1": "#1b1710", "paper-2": "#2e2820",
+			"line": "#40372a", "line-soft": "#342d23",
+			"ink-900": "#efe5d4", "ink-700": "#cec0aa", "ink-500": "#a0927a", "ink-300": "#786d5b",
+			"cinnabar": "#d79a5d", "cinnabar-deep": "#e8b681", "cinnabar-soft": "#a2754a",
+			"bamboo": "#6aa87f", "bamboo-deep": "#8ac79c", "warning": "#ddb166",
+		},
+	},
+	{
+		Key:  "ocean",
+		Name: "湖蓝素笺",
+		Desc: "冷白纸色配湖蓝，清爽通透",
+		Light: map[string]string{
+			"paper-0": "#fbfcfd", "paper-1": "#f2f6f9", "paper-2": "#e5edf3",
+			"line": "#cfdfe9", "line-soft": "#e0eaf2",
+			"ink-900": "#212b33", "ink-700": "#3c4b56", "ink-500": "#647681", "ink-300": "#97a7b1",
+			"cinnabar": "#1f7a8c", "cinnabar-deep": "#15606f", "cinnabar-soft": "#9bcbd5",
+			"bamboo": "#2e7a5c", "bamboo-deep": "#24624a", "warning": "#bb842b",
+		},
+		Dark: map[string]string{
+			"paper-0": "#1a2126", "paper-1": "#131a1e", "paper-2": "#232d33",
+			"line": "#33434c", "line-soft": "#29363d",
+			"ink-900": "#e3edf2", "ink-700": "#bccbd3", "ink-500": "#8fa2ac", "ink-300": "#6b7d86",
+			"cinnabar": "#4fb3c4", "cinnabar-deep": "#7ac9d6", "cinnabar-soft": "#3d8592",
 			"bamboo": "#5aa884", "bamboo-deep": "#7cc0a0", "warning": "#d8b264",
 		},
 	},
@@ -899,6 +938,28 @@ func themeBlock(selector string, settings ThemeSettings, dark bool) string {
 		fmt.Fprintf(&builder, "  --switch-knob: %s;\n", knob)
 	}
 
+	// 实心按钮 / 标签的文字色：主色、成功色、警告色在深色模式往往偏亮，
+	// 写死白字会掉到 2:1 上下。这里按 WCAG 对比度在「白字」「卡片底」「最高对比文字色」之间自动选，
+	// 深色主题下浅底按钮自然变成深字，浅色主题维持白字（警告色这类浅底则取墨色）。
+	// 品牌色块上还可能叠了渐变（gradient-brand），文字要照亮整条渐变，色标一并当背景参与计算。
+	brandStops := themeColorTokens(themeTokenValue(values, themeTokenByKey("gradient-brand"), dark))
+
+	solidText := func(tokenKey string, extra ...string) string {
+		backgrounds := make([]string, 0, 1+len(extra))
+		backgrounds = append(backgrounds, themeTokenValue(values, themeTokenByKey(tokenKey), dark))
+		backgrounds = append(backgrounds, extra...)
+		return themeContrastTextOn(
+			backgrounds,
+			"#ffffff",
+			themeTokenValue(values, themeTokenByKey("paper-0"), dark),
+			themeTokenValue(values, themeTokenByKey("ink-900"), dark),
+		)
+	}
+	fmt.Fprintf(&builder, "  --primary-contrast: %s;\n", solidText("cinnabar", brandStops...))
+	fmt.Fprintf(&builder, "  --primary-deep-contrast: %s;\n", solidText("cinnabar-deep", brandStops...))
+	fmt.Fprintf(&builder, "  --success-contrast: %s;\n", solidText("bamboo"))
+	fmt.Fprintf(&builder, "  --warning-contrast: %s;\n", solidText("warning"))
+
 	// 自由 CSS 变量：排序后输出，保证 ETag 稳定
 	keys := make([]string, 0, len(settings.Extras))
 	for key := range settings.Extras {
@@ -959,6 +1020,94 @@ func themeParseHex(value string) (int, int, int, bool) {
 	}
 
 	return int(number >> 16 & 0xff), int(number >> 8 & 0xff), int(number & 0xff), true
+}
+
+// themeContrastTextOn - 背景可能有多个（主色 + 渐变色标），挑「最差一处仍最清楚」的前景色
+//
+// 用于实心按钮 / 标签的文字色：主色在深色模式偏亮，白字压不住；
+// 叠了渐变时还要保证整条渐变上的文字都看得清，所以按各背景里最低的对比度来比较。
+// 候选顺序即「对比度相同时」的优先级。
+func themeContrastTextOn(backgrounds []string, candidates ...string) string {
+	best := ""
+	bestRatio := -1.0
+
+	for _, candidate := range candidates {
+		if candidate == "" {
+			continue
+		}
+
+		worst := -1.0
+		matched := false
+		for _, background := range backgrounds {
+			ratio := themeContrastRatio(background, candidate)
+			if ratio < 0 {
+				continue
+			}
+			matched = true
+			if worst < 0 || ratio < worst {
+				worst = ratio
+			}
+		}
+
+		if matched && worst > bestRatio {
+			best = candidate
+			bestRatio = worst
+		}
+	}
+
+	if best == "" {
+		return "#ffffff"
+	}
+	return best
+}
+
+// themeColorTokens - 从渐变里抽出可参与亮度计算的色标（只认 #hex，rgb() 无法解析亮度）
+func themeColorTokens(value string) []string {
+	if !themeGradientValid(value) {
+		return nil
+	}
+
+	matches := themeColorPattern.FindAllString(value, -1)
+	result := make([]string, 0, len(matches))
+	for _, match := range matches {
+		if _, _, _, ok := themeParseHex(match); ok {
+			result = append(result, match)
+		}
+	}
+	return result
+}
+
+var themeColorPattern = regexp.MustCompile(`#[0-9a-fA-F]{3,8}`)
+
+// themeContrastRatio - WCAG 对比度；任一颜色无法解析时返回 -1
+func themeContrastRatio(first string, second string) float64 {
+	a, okA := themeLuminance(first)
+	b, okB := themeLuminance(second)
+	if !okA || !okB {
+		return -1
+	}
+	if a < b {
+		a, b = b, a
+	}
+	return (a + 0.05) / (b + 0.05)
+}
+
+// themeLuminance - WCAG 相对亮度（0 ~ 1）
+func themeLuminance(value string) (float64, bool) {
+	red, green, blue, ok := themeParseHex(value)
+	if !ok {
+		return 0, false
+	}
+
+	channel := func(input int) float64 {
+		ratio := float64(input) / 255
+		if ratio <= 0.03928 {
+			return ratio / 12.92
+		}
+		return math.Pow((ratio+0.055)/1.055, 2.4)
+	}
+
+	return 0.2126*channel(red) + 0.7152*channel(green) + 0.0722*channel(blue), true
 }
 
 // InitTheme - 初始化主题配色

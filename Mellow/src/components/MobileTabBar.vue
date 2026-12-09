@@ -251,7 +251,7 @@ watch(
   padding: 0 4px;
   border-radius: 8px;
   background: var(--danger);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   font-size: 10px;
   line-height: 16px;
   text-align: center;

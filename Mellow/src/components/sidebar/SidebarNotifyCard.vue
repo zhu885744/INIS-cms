@@ -99,7 +99,7 @@ async function openLatest() {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--danger);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;

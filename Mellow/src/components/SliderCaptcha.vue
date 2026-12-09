@@ -347,7 +347,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   border-radius: 4px;
   background: linear-gradient(135deg, var(--primary), var(--primary-deep));
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
   font-size: 16px;
   box-shadow: 0 4px 12px rgba(140, 40, 40, 0.28);
 }
@@ -492,7 +492,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 4px;
   background: linear-gradient(135deg, var(--primary), var(--primary-deep));
-  color: #fff;
+  color: var(--primary-deep-contrast, #fff);
   font-size: 17px;
   cursor: grab;
   touch-action: none;

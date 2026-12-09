@@ -445,8 +445,11 @@ export const useChatStore = defineStore('chat', () => {
         })
       })
 
+      // online_user_count 是服务端去重后的人数（登录用户按 uid 合并多端，
+      // 多设备在线只算一人）；online_count 是连接数，仅作老服务端的回退
+      const uniqueCount = Number(content.online_user_count)
       presence.value = {
-        count: Number(content.online_count) || users.length,
+        count: Number.isFinite(uniqueCount) ? uniqueCount : Number(content.online_count) || users.length,
         users: [...seen.values()]
       }
       return

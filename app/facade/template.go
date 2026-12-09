@@ -43,17 +43,17 @@ description = "博客简介"
 # 适合在低配机器、或反向代理配不好 WebSocket 时一键降级：消息仍可用 HTTP 拉取。
 enabled = true                 # 开关socket
 debug = false                   # 开启调试日志
-ping_timeout = 120              # ping超时时间(秒)
-max_message_size = 1048576      # 最大消息大小(字节)
+ping_timeout = 120              # 心跳超时(秒)：这么久收不到 pong 就断开；ping 间隔为其 90%
+write_timeout = 10              # 单次写超时(秒)
+# 允许的跨域来源：留空表示只允许同源；跨域部署时把前端来源逐个写上，或写 "*" 放行全部
+enable_origin_check = true
+allowed_origins = []
+max_message_size = 1048576      # 最大消息大小(字节)，同时作为连接读取上限
+max_connections = 0             # 全站并发连接上限，0 表示不限（防 fd 被打满）
 max_connections_per_ip = 10     # 每个IP最大连接数
 max_messages_per_minute = 100   # 每分钟最大消息数
+compress = true                 # permessage-deflate 压缩（文本消息省带宽，浏览器自动协商）
 ack_timeout = 10                # ACK超时时间(秒)
-status_interval = 3             # 系统状态推送间隔(秒)；无管理员在线时跳过采集
-status_count_cache = 5          # 各表数据量与缓存探测的缓存时间(秒)
-
-# 数据统计配置（后台「数据统计」页的资源告警）
-[stats]
-sample_interval = 60            # 资源采样间隔(秒)，用于 CPU/内存/磁盘 阈值判定；不落库，无人查看时也持续采样
 max_retries = 3                 # 消息重试次数
 offline_msg_ttl = 300           # 离线消息过期时间(秒)
 max_offline_msgs = 100          # 离线消息最大数量
@@ -61,6 +61,12 @@ reconnect_timeout = 30          # 重连超时时间(秒)
 enable_ip_ban = false           # 是否启用IP临时封禁
 ip_ban_threshold = 3            # IP连续超限几次后临时封禁
 ip_ban_duration = 300           # IP临时封禁时长(秒)
+status_interval = 3             # 系统状态推送间隔(秒)；无管理员在线时跳过采集
+status_count_cache = 5          # 各表数据量与缓存探测的缓存时间(秒)
+
+# 数据统计配置（后台「数据统计」页的资源告警）
+[stats]
+sample_interval = 60            # 资源采样间隔(秒)，用于 CPU/内存/磁盘 阈值判定；不落库，无人查看时也持续采样
 
 # 通知配置
 [notification]

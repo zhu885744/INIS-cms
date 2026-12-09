@@ -198,7 +198,7 @@ onUnmounted(() => clearInterval(timer))
 .step.is-active .num {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .line {
   width: 40px;

@@ -508,7 +508,7 @@ onMounted(async () => {
 }
 .entry-primary .entry-ico {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 .entry-body {
   flex: 1;

@@ -214,11 +214,13 @@ type stats struct {
 	reconnectCount     int64
 	rateLimitHits      int64
 	ipLimitHits        int64
-	startTime          time.Time
-	messageLatency     []time.Duration
-	maxLatency         time.Duration
-	minLatency         time.Duration
-	avgLatency         time.Duration
+	// slowDrops - 慢消费者丢帧次数（出站队列满 / 连接已关闭）
+	slowDrops      int64
+	startTime      time.Time
+	messageLatency []time.Duration
+	maxLatency     time.Duration
+	minLatency     time.Duration
+	avgLatency     time.Duration
 }
 
 type securityConfig struct {
@@ -319,11 +321,38 @@ type hub struct {
 	clientSnap atomic.Pointer[[]string]
 	// refresh 请求刷新在线状态（任意 goroutine 可投递，由 hub goroutine 处理）
 	refresh chan struct{}
+	// shutdown - 进程退出信号：由任意 goroutine 投递，hub goroutine 统一收尾
+	shutdown chan struct{}
+	// shutdownDone - 收尾完成的回执（缓冲 1，重复关闭不会阻塞）
+	shutdownDone chan struct{}
+	// sweepTicker - 旁路表的周期性清理节奏（见 sweepSideTables）
+	sweepTicker *time.Ticker
+	// sideMu - 保护下面这些「旁路表」
+	//
+	// rateLimits / ipConnections / ipBanRecords / stats / security 不是由 hub goroutine
+	// 独占的：握手协程会写 ipConnections、每条连接的读协程会写 rateLimits、
+	// 统计计数在多个协程里累加。此前完全无锁 —— 并发写 Go map 会直接 fatal
+	// （runtime 错误不可 recover，一条连接就能把整个进程带走），这里统一加锁。
+	// 临界区都很短（一次查找 + 自增），不会成为吞吐瓶颈。
+	sideMu sync.Mutex
+	// connWriteWait / connPongWait / connPingPeriod / connReadLimit - 连接级参数
+	//
+	// 原先都是包级常量：移动端弱网想放宽心跳得改代码重新编译，
+	// max_message_size 改了也只对 ValidateMessage 生效（SetReadLimit 仍卡 1MB）。
+	connWriteWait  time.Duration
+	connPongWait   time.Duration
+	connPingPeriod time.Duration
+	connReadLimit  int64
+	// maxConnections - 全站并发连接上限，0 表示不限（防止 fd 被慢连接打满）
+	maxConnections int
+	// compress - 是否启用 permessage-deflate（浏览器自动协商，文本消息省一半以上流量）
+	compress bool
 }
 
 // IP封禁记录
 type ipBanRecord struct {
 	hits       int
+	lastHit    time.Time
 	bannedAt   time.Time
 	isBanned   bool
 	expireTime time.Time
@@ -331,7 +360,7 @@ type ipBanRecord struct {
 
 var Hub = func() *hub {
 	// 从 TOML 配置读取所有 socket 参数
-	return &hub{
+	h := &hub{
 		notice:               make(chan []byte),
 		connect:              make(chan *client),
 		close:                make(chan *client),
@@ -349,7 +378,10 @@ var Hub = func() *hub {
 		cluster:              make(chan []byte, 1024),
 		clusterKick:          make(chan string, 256),
 		statusTicker:         time.NewTicker(2 * time.Second),
+		sweepTicker:          time.NewTicker(time.Minute),
 		refresh:              make(chan struct{}, 16),
+		shutdown:             make(chan struct{}, 1),
+		shutdownDone:         make(chan struct{}, 1),
 		ackTimeout:           time.Duration(cast.ToInt(getSocketConfig("ack_timeout", 10))) * time.Second,
 		maxRetries:           cast.ToInt(getSocketConfig("max_retries", 3)),
 		offlineMsgTTL:        time.Duration(cast.ToInt(getSocketConfig("offline_msg_ttl", 300))) * time.Second,
@@ -360,6 +392,11 @@ var Hub = func() *hub {
 		ipBanEnabled:         cast.ToBool(getSocketConfig("enable_ip_ban", false)),
 		ipBanThreshold:       cast.ToInt(getSocketConfig("ip_ban_threshold", 3)),
 		ipBanDuration:        time.Duration(cast.ToInt(getSocketConfig("ip_ban_duration", 300))) * time.Second,
+		connWriteWait:        time.Duration(cast.ToInt(getSocketConfig("write_timeout", 10))) * time.Second,
+		connPongWait:         time.Duration(cast.ToInt(getSocketConfig("ping_timeout", 120))) * time.Second,
+		connReadLimit:        int64(cast.ToInt(getSocketConfig("max_message_size", 1024*1024))),
+		maxConnections:       cast.ToInt(getSocketConfig("max_connections", 0)),
+		compress:             cast.ToBool(getSocketConfig("compress", true)),
 		stats: &stats{
 			startTime:  time.Now(),
 			minLatency: time.Hour,
@@ -371,7 +408,29 @@ var Hub = func() *hub {
 			maxMessageSize:    cast.ToInt(getSocketConfig("max_message_size", 1024*1024)),
 		},
 	}
+
+	// 兜底：配置写了 0 / 负数时回到默认值，避免心跳周期为 0 把 ticker 打崩
+	if h.connWriteWait <= 0 {
+		h.connWriteWait = writeWait
+	}
+	if h.connPongWait <= 0 {
+		h.connPongWait = pongWait
+	}
+	if h.connReadLimit <= 0 {
+		h.connReadLimit = maxMessageSize
+	}
+	if h.maxConnections < 0 {
+		h.maxConnections = 0
+	}
+	h.connPingPeriod = h.connPongWait * 9 / 10
+
+	return h
 }()
+
+func init() {
+	// permessage-deflate 必须在握手前设置，且只能读一次配置
+	socket.EnableCompression = Hub.compress
+}
 
 const (
 	// Time allowed to write a message to the peer.
@@ -416,8 +475,8 @@ func socketLog(format string, args ...any) {
 	}
 }
 
-// checkIPBan 检查IP是否被临时封禁
-func (hub *hub) checkIPBan(ip string) bool {
+// checkIPBanLocked 检查IP是否被临时封禁（调用方需持有 sideMu）
+func (hub *hub) checkIPBanLocked(ip string) bool {
 	if !hub.ipBanEnabled {
 		return false
 	}
@@ -435,36 +494,42 @@ func (hub *hub) checkIPBan(ip string) bool {
 	return false
 }
 
-// recordIPLimitHit 记录IP超限次数，达到阈值时临时封禁
-func (hub *hub) recordIPLimitHit(ip string) {
+// recordIPLimitHitLocked 记录IP超限次数，达到阈值时临时封禁（调用方需持有 sideMu）
+func (hub *hub) recordIPLimitHitLocked(ip string) {
 	hub.stats.ipLimitHits++
 	if !hub.ipBanEnabled {
 		return
 	}
+	now := time.Now()
 	if record, ok := hub.ipBanRecords[ip]; ok {
 		record.hits++
+		record.lastHit = now
 		if record.hits >= hub.ipBanThreshold && !record.isBanned {
 			record.isBanned = true
-			record.bannedAt = time.Now()
-			record.expireTime = time.Now().Add(hub.ipBanDuration)
+			record.bannedAt = now
+			record.expireTime = now.Add(hub.ipBanDuration)
 			socketLog("IP已达超限阈值，临时封禁: %s, 时长: %.0f秒", ip, hub.ipBanDuration.Seconds())
 		}
 	} else {
 		hub.ipBanRecords[ip] = &ipBanRecord{
-			hits: 1,
+			hits:    1,
+			lastHit: now,
 		}
 	}
 }
 
 func (hub *hub) checkIPLimit(ip string) bool {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	// 先检查是否被封禁
-	if hub.checkIPBan(ip) {
+	if hub.checkIPBanLocked(ip) {
 		return false
 	}
 	if conn, ok := hub.ipConnections[ip]; ok {
 		if len(conn.clientIds) >= hub.maxConnectionsPerIP {
 			socketLog("IP连接数超限: %s, 当前连接数: %d", ip, len(conn.clientIds))
-			hub.recordIPLimitHit(ip)
+			hub.recordIPLimitHitLocked(ip)
 			return false
 		}
 	}
@@ -472,6 +537,9 @@ func (hub *hub) checkIPLimit(ip string) bool {
 }
 
 func (hub *hub) addIPConnection(ip string, clientId string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	if conn, ok := hub.ipConnections[ip]; ok {
 		conn.clientIds = append(conn.clientIds, clientId)
 		conn.lastSeen = time.Now()
@@ -484,6 +552,9 @@ func (hub *hub) addIPConnection(ip string, clientId string) {
 }
 
 func (hub *hub) removeIPConnection(ip string, clientId string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	if conn, ok := hub.ipConnections[ip]; ok {
 		for i, id := range conn.clientIds {
 			if id == clientId {
@@ -497,8 +568,19 @@ func (hub *hub) removeIPConnection(ip string, clientId string) {
 	}
 }
 
+// dropRateLimit - 连接断开时清掉它的限流计数，避免每来一个访客就留一条永远不删的记录
+func (hub *hub) dropRateLimit(clientId string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+	delete(hub.rateLimits, clientId)
+}
+
 func (hub *hub) checkRateLimit(clientId string) bool {
 	now := time.Now()
+
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	if rl, ok := hub.rateLimits[clientId]; ok {
 		if now.Sub(rl.timestamp) < time.Minute {
 			if rl.count >= hub.maxMessagesPerMinute {
@@ -520,16 +602,68 @@ func (hub *hub) checkRateLimit(clientId string) bool {
 	return true
 }
 
+// sweepSideTables - 周期性回收旁路表里的过期记录
+//
+// 这些表此前只增不减：限流表（每个连接一条）、IP 封禁记录（每次超限一条）、
+// 私信回执状态（每条私信一条）。长期运行 + 访客不断换 IP，内存会一直涨。
+func (hub *hub) sweepSideTables(now time.Time) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
+	// 限流窗口只有一分钟，超过两分钟的条目已无意义（正常情况下断连时也会删）
+	for id, rl := range hub.rateLimits {
+		if now.Sub(rl.timestamp) > 2*time.Minute {
+			delete(hub.rateLimits, id)
+		}
+	}
+
+	// IP 封禁：已封的到点删除；只记录过超限次数的，冷静期过后也删
+	for ip, record := range hub.ipBanRecords {
+		if record.isBanned {
+			if now.After(record.expireTime) {
+				delete(hub.ipBanRecords, ip)
+			}
+			continue
+		}
+		if !record.lastHit.IsZero() && now.Sub(record.lastHit) > 10*time.Minute {
+			delete(hub.ipBanRecords, ip)
+		}
+	}
+
+	// 旧版逐条已读回执只在前端做统计用，十分钟前的记录不会再被读取
+	for id, status := range hub.messageStatuses {
+		if now.Sub(status.sentAt) > 10*time.Minute {
+			delete(hub.messageStatuses, id)
+		}
+	}
+
+	// 会话摘要：一小时没有新消息的两人会话没有意义
+	for id, session := range hub.chatSessions {
+		if now.Sub(session.lastMessage) > time.Hour {
+			delete(hub.chatSessions, id)
+		}
+	}
+}
+
 func (hub *hub) recordConnection() {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.stats.totalConnections++
 	hub.stats.currentConnections = len(hub.clients)
 }
 
 func (hub *hub) recordDisconnection() {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.stats.currentConnections = len(hub.clients)
 }
 
 func (hub *hub) recordMessage(msgType string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.stats.totalMessages++
 	if msgType == "broadcast" {
 		hub.stats.broadcastMessages++
@@ -539,6 +673,9 @@ func (hub *hub) recordMessage(msgType string) {
 }
 
 func (hub *hub) recordAck(success bool) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	if success {
 		hub.stats.ackSuccess++
 	} else {
@@ -547,14 +684,27 @@ func (hub *hub) recordAck(success bool) {
 }
 
 func (hub *hub) recordOfflineMessage() {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.stats.offlineMessages++
 }
 
 func (hub *hub) recordReconnect() {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.stats.reconnectCount++
 }
 
 func (hub *hub) recordLatency(latency time.Duration) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
+	// 采样窗口封顶：这个切片以前只 append 不裁剪，长时间运行会一直涨
+	if len(hub.stats.messageLatency) >= 1024 {
+		hub.stats.messageLatency = hub.stats.messageLatency[1:]
+	}
 	hub.stats.messageLatency = append(hub.stats.messageLatency, latency)
 	if latency > hub.stats.maxLatency {
 		hub.stats.maxLatency = latency
@@ -571,7 +721,26 @@ func (hub *hub) recordLatency(latency time.Duration) {
 	}
 }
 
+// recordSlowDrop - 记录一次「出站队列满 / 连接已关闭」导致的丢帧
+func (hub *hub) recordSlowDrop() {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
+	hub.stats.slowDrops++
+}
+
+// setMessageStatus - 写入私信回执状态（唯一写入口，避免与清理协程并发写 map）
+func (hub *hub) setMessageStatus(msgId string, status *messageStatus) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
+	hub.messageStatuses[msgId] = status
+}
+
 func (hub *hub) GetStats() map[string]any {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	uptime := time.Since(hub.stats.startTime)
 	return map[string]any{
 		"uptime":              uptime.String(),
@@ -586,6 +755,7 @@ func (hub *hub) GetStats() map[string]any {
 		"reconnect_count":     hub.stats.reconnectCount,
 		"rate_limit_hits":     hub.stats.rateLimitHits,
 		"ip_limit_hits":       hub.stats.ipLimitHits,
+		"slow_drops":          hub.stats.slowDrops,
 		"max_latency":         hub.stats.maxLatency.String(),
 		"min_latency":         hub.stats.minLatency.String(),
 		"avg_latency":         hub.stats.avgLatency.String(),
@@ -593,20 +763,32 @@ func (hub *hub) GetStats() map[string]any {
 }
 
 func (hub *hub) AddToBlacklist(ip string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	hub.security.blacklistedIPs[ip] = true
 	socketLog("IP已加入黑名单: %s", ip)
 }
 
 func (hub *hub) RemoveFromBlacklist(ip string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	delete(hub.security.blacklistedIPs, ip)
 	socketLog("IP已从黑名单移除: %s", ip)
 }
 
 func (hub *hub) IsBlacklisted(ip string) bool {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	return hub.security.blacklistedIPs[ip]
 }
 
 func (hub *hub) AddAllowedOrigin(origin string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	for _, o := range hub.security.allowedOrigins {
 		if o == origin {
 			return
@@ -617,6 +799,9 @@ func (hub *hub) AddAllowedOrigin(origin string) {
 }
 
 func (hub *hub) RemoveAllowedOrigin(origin string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	for i, o := range hub.security.allowedOrigins {
 		if o == origin {
 			hub.security.allowedOrigins = append(hub.security.allowedOrigins[:i], hub.security.allowedOrigins[i+1:]...)
@@ -638,11 +823,16 @@ func (hub *hub) IsOriginAllowed(origin, host string) bool {
 		return true
 	}
 
-	if !hub.security.enableOriginCheck {
+	hub.sideMu.Lock()
+	enabled := hub.security.enableOriginCheck
+	origins := append([]string(nil), hub.security.allowedOrigins...)
+	hub.sideMu.Unlock()
+
+	if !enabled {
 		return true
 	}
 
-	for _, item := range hub.security.allowedOrigins {
+	for _, item := range origins {
 		if item == "*" || strings.EqualFold(item, origin) {
 			return true
 		}
@@ -704,7 +894,12 @@ func (hub *hub) GetOrCreateChatSession(user1, user2 string) string {
 	}
 	roomId := user1 + "_" + user2
 
-	if _, ok := hub.chatSessions[roomId]; !ok {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
+	if session, ok := hub.chatSessions[roomId]; ok {
+		session.lastMessage = time.Now()
+	} else {
 		hub.chatSessions[roomId] = &chatSession{
 			roomId:       roomId,
 			participants: []string{user1, user2},
@@ -715,53 +910,41 @@ func (hub *hub) GetOrCreateChatSession(user1, user2 string) string {
 	return roomId
 }
 
+// SendPrivateMessage - 服务端主动发一条私信
+//
+// 不直接读 hub.clients：那张表只允许 hub goroutine 访问，
+// 这里统一投递到 notice 通道，由 dispatch 的 private 分支按 uid 扇出、处理离线缓存。
 func (hub *hub) SendPrivateMessage(from, to string, content map[string]any) (string, error) {
 	msgId := guid()
 
-	if client, ok := hub.clients[to]; ok {
-		msg := &privateMessage{
-			from:    from,
-			to:      to,
-			content: content,
-			msgId:   msgId,
-			sentAt:  time.Now(),
-			status:  "sent",
-		}
-
-		data, _ := json.Marshal(map[string]any{
-			"type":    "private",
-			"from":    from,
-			"to":      to,
-			"msg_id":  msgId,
-			"content": content,
-			"sent_at": msg.sentAt.Unix(),
-		})
-
-		hub.messageStatuses[msgId] = &messageStatus{
-			msgId:     msgId,
-			readBy:    map[string]bool{from: false, to: false},
-			delivered: map[string]bool{from: true, to: false},
-			sentAt:    time.Now(),
-		}
-
-		if client.push(data) {
-			hub.messageStatuses[msgId].delivered[to] = true
-			return msgId, nil
-		}
-		return msgId, fmt.Errorf("发送队列满")
-	} else {
-		hub.storeOfflineMessage(to, content["data"].([]byte))
-		return msgId, nil
+	data, err := json.Marshal(map[string]any{
+		"id":     from,
+		"to":     to,
+		"type":   "private",
+		"msg_id": msgId,
+		"data":   content,
+	})
+	if err != nil {
+		return "", err
 	}
+
+	hub.notice <- data
+	return msgId, nil
 }
 
 func (hub *hub) MarkMessageRead(msgId, userId string) {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	if status, ok := hub.messageStatuses[msgId]; ok {
 		status.readBy[userId] = true
 	}
 }
 
 func (hub *hub) GetUnreadCount(userId string) int {
+	hub.sideMu.Lock()
+	defer hub.sideMu.Unlock()
+
 	count := 0
 	for _, status := range hub.messageStatuses {
 		if !status.readBy[userId] {

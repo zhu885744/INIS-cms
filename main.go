@@ -37,6 +37,10 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	// WebSocket 是 hijacked 连接，http.Server.Shutdown 不会处理：
+	// 先通知并断开实时连接，前端收到 shutdown 后按退避自动重连。
+	socket.Shutdown()
 	shutdownServer()
 }
 

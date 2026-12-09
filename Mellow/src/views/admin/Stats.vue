@@ -607,10 +607,12 @@ function onMessage(payload) {
   const content = payload.content
   if (!content || typeof content !== 'object') return
 
-  // 在线状态（广播给所有连接）：只有 online_users / online_count
+  // 在线状态（广播给所有连接）：online_users / online_user_count / online_count
+  // 优先展示去重人数（多端登录只算一人），老服务端没有该字段时回退到连接数
   if ('online_count' in content || Array.isArray(content.online_users)) {
+    const uniqueCount = Number(content.online_user_count)
     online.value = {
-      count: Number(content.online_count) || 0,
+      count: Number.isFinite(uniqueCount) ? uniqueCount : Number(content.online_count) || 0,
       users: Array.isArray(content.online_users) ? content.online_users : []
     }
     return

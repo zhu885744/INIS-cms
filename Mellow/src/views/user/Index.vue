@@ -707,7 +707,7 @@ onMounted(() => {
   height: 18px;
   border-radius: 50%;
   background: var(--danger);
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   font-size: 11px;
   line-height: 1;
 }
