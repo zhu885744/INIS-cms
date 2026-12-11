@@ -19,7 +19,8 @@ const routes = [
     path: '/admin/login',
     component: () => import('@shared/layouts/AuthLayout.vue'),
     children: [
-      { path: '', name: 'login', component: () => import('@shared/views/auth/Login.vue'), meta: { title: '登录' } }
+      // meta.panel = 'admin'：登录页是后台入口，后端在同一次登录请求里签发后台管理会话
+      { path: '', name: 'login', component: () => import('@shared/views/auth/Login.vue'), meta: { title: '登录', panel: 'admin' } }
     ]
   },
   // 必须展开：admin-routes 导出的是「路由数组」，直接写成 adminRoutes 会变成
@@ -83,15 +84,9 @@ router.beforeEach(async (to, from, next) => {
       return
     }
 
-    // 有后台页面权限 ≠ 后台入口已解锁：后台是独立会话（cookie INIS_ADMIN_TOKEN），
-    // 必须重新输入一次密码才签发；取消或密码错误则回站点首页。
-    const { ensureAdminSession } = await import('@shared/utils/adminSession')
-    const unlocked = await ensureAdminSession()
-    if (!unlocked) {
-      toast.warning('未通过后台验证')
-      window.location.assign('/')
-      return
-    }
+    // 后台管理会话（cookie INIS_ADMIN_TOKEN）不再在进入时预检：
+    // 后台登录页登录时已一并签发，之后只有会话过期（默认 2 小时）才需要重新验证，
+    // 由接口返回 { code: 401, auth: 'admin' } → 密码弹窗兜底（见 shared/api/request.js）。
   }
 
   next()

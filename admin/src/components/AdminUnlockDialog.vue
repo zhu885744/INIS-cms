@@ -6,12 +6,12 @@
           class="unlock-box card card-pad"
           role="dialog"
           aria-modal="true"
-          aria-label="进入后台需要验证"
+          aria-label="后台会话已过期"
           @submit.prevent="onConfirm"
         >
           <h3 class="unlock-title">
             <i class="bi bi-shield-lock-fill unlock-title-icon" aria-hidden="true" />
-            进入后台需要验证
+            后台会话已过期
           </h3>
           <p class="unlock-message">{{ hint }}</p>
 
@@ -33,7 +33,7 @@
           </p>
 
           <p class="unlock-tip">
-            后台使用独立的管理会话，退出登录或会话过期后需要重新验证。
+            后台使用独立的管理会话（默认 2 小时），过期后需要重新输入密码。
           </p>
 
           <div class="unlock-actions">

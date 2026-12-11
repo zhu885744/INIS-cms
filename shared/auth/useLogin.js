@@ -22,11 +22,12 @@ function resolveRedirect(value) {
 // options:
 //   redirect  登录成功后的回跳地址；不传时依次取 route.query.redirect、'/'
 //   onSuccess 登录成功回调；传了就不再自动跳转（弹层用它来关闭弹层）
+//   panel     登录来源，'admin' 表示后台登录页（后端同时签发后台会话）
 //
 // 返回的表单状态与动作都是响应式引用，主题可以自己写模板，
 // 也可以直接用 <LoginPanel /> 现成的界面。
 export function useLogin(options = {}) {
-  const { redirect = '', onSuccess = null } = options
+  const { redirect = '', onSuccess = null, panel = '' } = options
 
   const router = useRouter()
   const route = useRoute()
@@ -90,7 +91,7 @@ export function useLogin(options = {}) {
 
     loading.value = true
     try {
-      const res = await login(account.value, password.value)
+      const res = await login(account.value, password.value, { panel })
       if (res.code === 200 || res.code === 201) {
         await afterLogin(res.data || {}, '登录成功')
       }

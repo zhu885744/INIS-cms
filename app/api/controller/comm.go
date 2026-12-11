@@ -339,6 +339,15 @@ func (this *Comm) login(ctx *gin.Context) {
 	// 登录成功：清空失败计数
 	loginReset(ctx.ClientIP(), account)
 
+	// 后台登录页（panel=admin）：密码本身就是后台入口凭证，同一请求里直接签发后台会话，
+	// 不再弹第二次密码框。非后台账号直接从后台登录页登录会被拒绝，
+	// 避免「前台会话建好了、进后台才发现没权限」这种半登录状态。
+	adminPanel := isAdminPanelParams(params)
+	if adminPanel && !backendUser(table.Id) {
+		this.json(ctx, nil, facade.Lang(ctx, "当前账号没有后台管理权限！"), 403)
+		return
+	}
+
 	// 签发服务端会话（Redis）：token 只是随机会话 id，可随时撤销
 	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent())
 	if err != nil {
@@ -370,6 +379,17 @@ func (this *Comm) login(ctx *gin.Context) {
 	setToken(ctx, token)
 	// 登录增加经验
 	go this.loginExp(item["id"])
+
+	// 后台登录页同一请求内顺带签发后台会话（独立 cookie）。
+	// 失败只记日志、不中断前台登录：后台会话过期后仍可走弹窗兜底，
+	// 不应因为后台 cookie 写失败就把用户挡在登录页。
+	if adminPanel {
+		if expire, err := issueAdminSession(ctx, table); err != nil {
+			facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "签发后台管理会话失败")
+		} else {
+			result["admin_valid_time"] = expire
+		}
+	}
 
 	// 登录成功后，异步创建“账号登录通知”，记录账号/昵称/时间/IP/设备
 	go func(uid int, account, nickname, ip, ua string) {
@@ -1346,8 +1366,48 @@ func (this *Comm) logout(ctx *gin.Context) {
 // 代理日志拿到，就等于拿到了后台入口。后台因此另建一条会话：
 //   - 独立 cookie（INIS_ADMIN_TOKEN）+ scope=admin，与前台会话互不通用；
 //   - 有效期更短（crypt.toml 的 session.admin_expire，默认 2 小时）；
-//   - 必须由「有后台页面权限」的账号**重新输入一次密码**才能签发；
+//   - 只能由「有后台页面权限」的账号签发：后台登录页输一次密码即同时签发，
+//     其余情况进后台时重新输入密码（弹窗兜底）；
 //   - 退出登录 / 改密 / 封禁时与前台会话一起失效（SessionDestroyUser 走版本号）。
+
+// isAdminPanelParams - 本次登录是否来自后台登录页
+//
+// 后台登录页（admin 工程）提交时会带 panel=admin，后端据此在同一次请求里
+// 顺便签发后台管理会话，避免「登录一次、进后台再输一次密码」。
+// 走参数而不是 Origin / Referer：反代改写、同域部署下这些头都不可靠。
+func isAdminPanelParams(params map[string]any) bool {
+	return cast.ToString(params["panel"]) == "admin"
+}
+
+// issueAdminSession - 为已通过密码校验的账号签发后台管理会话
+//
+// 与 adminLogin 的后半段同源：scope=admin 会话 + 独立 cookie。密码当前已校验过，
+// 这里不再比对；权限、状态等前置条件由调用方在签发前确认。
+func issueAdminSession(ctx *gin.Context, table model.Users) (int64, error) {
+
+	sid, expire, err := facade.SessionLoginScope(
+		facade.SessionScopeAdmin,
+		table.Id,
+		utils.Hash.Sum32(table.Password),
+		ctx.ClientIP(),
+		ctx.Request.UserAgent(),
+	)
+	if err != nil {
+		return 0, err
+	}
+
+	setAdminToken(ctx, sid)
+	// 之前的后台验证失败计数一并清掉：密码已经验对，不该留着快触发的锁
+	adminLoginReset(ctx.ClientIP(), table.Id)
+
+	facade.Log.Info(map[string]any{
+		"uid":   table.Id,
+		"ip":    ctx.ClientIP(),
+		"agent": ctx.Request.UserAgent(),
+	}, "登录时已签发后台管理会话")
+
+	return expire, nil
+}
 
 // adminLogin - 签发后台管理会话
 //

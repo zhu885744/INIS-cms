@@ -4,7 +4,9 @@
     <p class="subtitle">登录以访问更多功能</p>
 
     <!-- 登录方式切换：密码登录 / 验证码登录（免密） -->
-    <div class="login-tabs">
+    <!-- 后台登录页只保留密码：后台会话只认密码，验证码登录进后台还要再输一次，
+         不如直接不提供这个入口，避免用户困惑 -->
+    <div v-if="!isAdminPanel" class="login-tabs">
       <button
         v-for="item in tabs"
         :key="item.value"
@@ -91,17 +93,18 @@
       <AuthAgreement />
     </form>
 
-    <!-- 第三方登录（QQ / GitHub / Gitee）：后台开启后才会出现 -->
-    <SocialLogin mode="login" />
+    <!-- 第三方登录（QQ / GitHub / Gitee）：后台开启后才会出现；
+         后台登录页不提供（第三方登录拿不到后台会话，进后台还要再输密码） -->
+    <SocialLogin v-if="!isAdminPanel" mode="login" />
 
-    <div class="auth-bottom">
+    <div v-if="!isAdminPanel" class="auth-bottom">
       还没有账号？<button type="button" class="link link-btn" @click="emit('switch', 'register')">立即注册</button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { unref } from 'vue'
+import { computed, unref } from 'vue'
 import FormInput from '@shared/components/form/FormInput.vue'
 import AuthAgreement from '@shared/components/AuthAgreement.vue'
 import SocialLogin from '@shared/components/SocialLogin.vue'
@@ -111,10 +114,14 @@ const props = defineProps({
   // 登录成功后的回跳地址；页面从 route.query.redirect 传，弹层从 useAuth 的 redirect 传
   redirect: { type: String, default: '' },
   // inline = 作为弹层内嵌：成功后只发 success 事件，由外层关闭弹层，不自动跳转
-  inline: { type: Boolean, default: false }
+  inline: { type: Boolean, default: false },
+  // panel = 'admin' 表示后台登录页：只提供密码登录，后端在同一次请求里签发后台会话
+  panel: { type: String, default: '' }
 })
 
 const emit = defineEmits(['switch', 'success'])
+
+const isAdminPanel = computed(() => props.panel === 'admin')
 
 const {
   loginMode,
@@ -130,6 +137,7 @@ const {
   loginByCode
 } = useLogin({
   redirect: () => unref(props.redirect),
+  panel: props.panel,
   onSuccess: props.inline ? (data) => emit('success', data) : null
 })
 
