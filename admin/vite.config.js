@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
     plugins: [vue()],
     base: '/admin/',
     resolve: {
+      // 同站点：只允许解析到工作区根 node_modules 的同一份 vue / pinia
+      dedupe: ['vue', 'pinia', 'vue-router', 'vue-demi', '@vue/devtools-api'],
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
         '@shared': path.resolve(import.meta.dirname, '../shared')
@@ -77,6 +79,8 @@ export default defineConfig(({ mode }) => {
         input: path.resolve(import.meta.dirname, 'index.html'),
         output: {
           manualChunks(id) {
+            // 与站点同一约束：Pinia 只打一份，避免主包 / 异步块各持一个 activePinia
+            if (id.includes('node_modules/pinia') || id.includes('node_modules/vue-demi')) return 'pinia'
             if (id.includes('highlight.js')) return 'highlight'
             if (id.includes('markdown-it')) return 'markdown'
             return undefined

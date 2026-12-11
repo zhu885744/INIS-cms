@@ -26,6 +26,7 @@
 
 ### 修复
 
+- 修复站点白屏且控制台报 `Cannot read properties of undefined (reading '_s')`：子工程残留的独立 `node_modules` 会让 vue / pinia 各打两份，构建时强制只解析根依赖
 - 修复本地 `go run main.go` 不显示前端：未内嵌构建时改为直接读取 `theme/dist` 产物
 - 修复安装向导可被远程抢装：`/dev/install/*` 增加一次性安装令牌，安装完成后自动作废
 - 修复新装站点默认管理员口令固定为 `admin123456`：改为安装时由用户自行填写管理员账号与密码，并校验长度与字母数字组合

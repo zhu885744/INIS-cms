@@ -26,6 +26,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue()],
     resolve: {
+      // 强制这些包只解析到工作区根 node_modules 的那一份：
+      // 子目录若残留自己的 node_modules，主题会同时打进两份 pinia / vue，
+      // 两份模块各有 activePinia，useStore() 会读到 undefined（_s 报错）
+      dedupe: ['vue', 'pinia', 'vue-router', 'vue-demi', '@vue/devtools-api'],
       alias: {
         // 使用 import.meta.dirname（Node 20.11+），替代 Vite 8 原生配置加载器不支持的 __dirname
         '@': path.resolve(import.meta.dirname, './src'),
@@ -91,6 +95,10 @@ export default defineConfig(({ mode }) => {
           // 大依赖单独成 chunk：语法高亮只在正文页用到，不必拖累首屏
           // （用函数形式匹配，避免写死模块 id 后在依赖升级时失效）
           manualChunks(id) {
+            // Pinia 必须单独且只打一份：否则 rolldown 会把它同时塞进主包和异步共享块，
+            // 两份模块实例各有一份 activePinia，组件里 useStore() 会读到 undefined
+            // （表现为 Uncaught TypeError: Cannot read properties of undefined (reading '_s')）
+            if (id.includes('node_modules/pinia') || id.includes('node_modules/vue-demi')) return 'pinia'
             if (id.includes('highlight.js')) return 'highlight'
             if (id.includes('markdown-it')) return 'markdown'
             return undefined
