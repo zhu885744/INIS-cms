@@ -96,8 +96,7 @@ const HUB_TABS = {
   ],
   system: [
     { label: '网站设置', to: '/admin/system', icon: 'bi bi-gear' },
-    { label: '主题配色', to: '/admin/system/theme', icon: 'bi bi-palette2' },
-    { label: '主题管理', to: '/admin/system/themes', icon: 'bi bi-window-stack' }
+    { label: '主题配色', to: '/admin/system/theme', icon: 'bi bi-palette2' }
   ],
   chat: [
     { label: '私信会话', to: '/admin/chat/conversations', icon: 'bi bi-envelope-paper' },

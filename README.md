@@ -165,7 +165,7 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 
 #### 安装 / 切换主题
 
-除了内置的 Mellow，还能装外部主题包（后台 → 系统配置 → 主题管理）：
+除了内置的 Mellow，还能装外部主题包（后台 → 主题管理）：
 
 ```text
 themes/aurora/

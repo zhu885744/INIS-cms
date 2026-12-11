@@ -173,6 +173,10 @@ export default [
       { path: 'attachment', name: 'admin-attachment', component: () => import('@/views/Attachment.vue'), meta: { title: '附件管理' } },
       // ==================== 数据统计 ====================
       { path: 'stats', name: 'admin-stats', component: () => import('@/views/Stats.vue'), meta: { title: '数据统计' } },
+      // ==================== 主题管理 ====================
+      // 安装 / 启停 themes/<key> 前端产物；一级菜单，独立页面权限点 /admin/themes
+      // （配色仍在「系统配置 → 主题配色」里）
+      { path: 'themes', name: 'admin-theme-packs', component: () => import('@/views/ThemePacks.vue'), meta: { title: '主题管理' } },
       // ==================== 系统配置 ====================
       {
         path: 'system',
@@ -181,9 +185,7 @@ export default [
         meta: { title: '系统配置' },
         children: [
           { path: '', name: 'admin-system', component: () => import('@/views/SystemConfig.vue'), meta: { title: '系统设置' } },
-          { path: 'theme', name: 'admin-theme', component: () => import('@/views/Theme.vue'), meta: { title: '主题配色' } },
-          // 主题管理：安装 / 启停 themes/<key> 前端产物（配色在上面的「主题配色」里）
-          { path: 'themes', name: 'admin-theme-packs', component: () => import('@/views/ThemePacks.vue'), meta: { title: '主题管理' } }
+          { path: 'theme', name: 'admin-theme', component: () => import('@/views/Theme.vue'), meta: { title: '主题配色' } }
         ]
       },
       // ==================== 安全中心 ====================
@@ -238,6 +240,8 @@ export default [
       { path: 'decoration', redirect: '/admin/goods/decoration' },
       { path: 'checkin', redirect: '/admin/goods/checkin' },
       { path: 'theme', redirect: '/admin/system/theme' },
+      // 主题管理已从「系统配置」拆为一级菜单，旧地址兜底
+      { path: 'system/themes', redirect: '/admin/themes' },
       { path: 'system/pages', redirect: '/admin/security/pages' },
       { path: 'auth/pages', redirect: '/admin/security/pages' },
       { path: 'auth/rules', redirect: '/admin/security/rules' },

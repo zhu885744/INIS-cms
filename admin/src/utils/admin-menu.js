@@ -110,6 +110,14 @@ export const ADMIN_MENU_GROUPS = [
         pages: ['/admin/attachment']
       },
       {
+        // 主题管理：独立一级菜单，权限点单列（/admin/themes），不跟着「系统配置」走 ——
+        // 上传 / 启用主题包会替换站点整套前端产物，属于高权限操作
+        path: '/admin/themes',
+        name: '主题管理',
+        icon: 'bi bi-window-stack',
+        pages: ['/admin/themes']
+      },
+      {
         path: '/admin/system',
         name: '系统配置',
         icon: 'bi bi-gear',

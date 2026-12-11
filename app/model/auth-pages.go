@@ -78,7 +78,9 @@ var defaultAuthPages = []AuthPages{
 	// 友链管理：友链列表 / 友链分组
 	{Name: "友链管理", Icon: "bi bi-link-45deg", Path: "/admin/links", Size: "14px"},
 	{Name: "附件管理", Icon: "bi bi-folder2-open", Path: "/admin/attachment", Size: "14px"},
-	// 系统配置：网站设置 / 主题配色 / 后台页面管理
+	// 主题管理：安装 / 启用 / 卸载 themes/<key> 前端产物（主题配色仍在系统配置里）
+	{Name: "主题管理", Icon: "bi bi-window-stack", Path: "/admin/themes", Size: "14px"},
+	// 系统配置：网站设置 / 主题配色
 	{Name: "系统配置", Icon: "bi bi-gear", Path: "/admin/system", Size: "14px"},
 	// 安全中心：权限规则 / 权限分组 / 接口密钥 / IP 黑白名单 / QPS 预警
 	{Name: "安全中心", Icon: "bi bi-shield-lock", Path: "/admin/security", Size: "14px"},

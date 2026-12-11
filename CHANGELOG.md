@@ -4,7 +4,7 @@
 
 ### 新增
 
-- 新增主题包管理：后台「系统配置 → 主题管理」可上传 zip 安装、预览、启用与卸载，站点整套切换前端产物（`themes/<key>/theme.json` + `dist`）
+- 新增主题包管理：后台「主题管理」可上传 zip 安装、预览、启用与卸载，站点整套切换前端产物（`themes/<key>/theme.json` + `dist`）
 - 新增 `/theme-preview/:key`：主题列表展示清单里的预览图，缺图时前端显示占位
 - 新增主题清单 `auth_pages` 声明：主题未自带登录 / 注册页时，`/auth/*` 入口自动回退内置主题，站点不会因换主题而无法登录
 - 新增 `@shared/auth` 公共认证钩子：`useAuth` / `AuthDialog` / `useLogin` / `useRegister` / `useResetPassword`，主题可零界面内置登录、注册、找回密码
@@ -15,6 +15,7 @@
 - 优化后台登录：登录页输入一次密码即同时签发后台会话，访问 `/admin` 不再二次验证；会话过期（默认 2 小时）后才需重新输入密码
 - 后台登录页只保留密码登录，隐藏验证码登录、注册与第三方登录入口
 - 后台概览改为显示当前启用主题的名称与版本（此前固定显示 Mellow 与后台工程版本）
+- 主题管理从「系统配置」拆为一级菜单（`/admin/themes`，位于系统配置上方），并新增独立的页面权限点
 - 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/`、共用核心 `shared/` 分目录维护，三者为根目录 npm workspace
 - 后台不再由主题工程构建：`npm run build -w admin` 产出 `admin/dist` 并同步到 `adminui/dist`，站点构建不再包含任何后台页面
 - 共用 api / stores / utils / 通用组件收进 `shared/`，两个工程分别用 `@shared` 引用；`@` 只指向各自工程 `src`

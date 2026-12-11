@@ -227,7 +227,7 @@
 
 <script setup>
 /**
- * 主题管理（/admin/system/themes）
+ * 主题管理（/admin/themes）
  *
  * 数据来自 /api/theme/packs（app/api/controller/theme.go + inis/theme）：
  * - packs：内置主题（key=mellow，不可卸载）+ themes/ 下已安装的主题
