@@ -44,15 +44,21 @@ export default defineConfig(({ mode }) => {
       port: 5174,
       host: '0.0.0.0',
       proxy: {
+        // 后台请求带 X-Requested-With: inis-admin，后端会做同源校验（比较 Origin 与 Host）。
+        // Vite 代理 changeOrigin:true 会把 Host 改成 API_URI 域名，但浏览器 Origin 仍是
+        // localhost:5174，于是本地开发被判跨站、登录回 403「跨站请求被拒绝」。
+        // 本地代理把 Origin 也改写成目标站，使两条头一致；这只影响 dev 代理，不改动后端校验。
         '/api': {
           target: API_URI,
           changeOrigin: true,
+          headers: { Origin: new URL(API_URI).origin },
           cookieDomainRewrite: '',
           cookiePathRewrite: '/'
         },
         '/assets': {
           target: API_URI,
           changeOrigin: true,
+          headers: { Origin: new URL(API_URI).origin },
           cookieDomainRewrite: '',
           cookiePathRewrite: '/'
         },
@@ -64,6 +70,7 @@ export default defineConfig(({ mode }) => {
         '/dev': {
           target: API_URI,
           changeOrigin: true,
+          headers: { Origin: new URL(API_URI).origin },
           cookieDomainRewrite: '',
           cookiePathRewrite: '/'
         }

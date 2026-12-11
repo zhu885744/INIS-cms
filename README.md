@@ -505,6 +505,10 @@ INIS-cms/
 权限规则与新表都在**后端启动时**同步（`EnsureAuthRules` + `AutoMigrate`）。升级后必须重启后端，
 只替换前端产物不够。
 
+### Q：本地 `/admin` 登录报 403「跨站请求被拒绝」？
+
+后台请求带 `X-Requested-With: inis-admin`，后端会额外校验 Origin 与 Host 是否同站，这与 CORS 白名单是两回事。开发代理的 `changeOrigin: true` 会把 Host 改成 API 域名而浏览器 Origin 仍是 `localhost`，因此 `admin/vite.config.js` 已在 `/api`、`/dev` 代理上把 Origin 一并改写为目标站；自行调整代理时请保留这一点。
+
 ### Q：`#话题#` 没变成可点击链接？
 
 话题解析与规范化在后端完成，需重新编译并重启后端。

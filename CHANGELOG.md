@@ -40,6 +40,7 @@
 
 - 修复启用第三方主题后只能登录、点注册 / 找回密码落到主题 404：主题缺对应认证路由时自动整页回退内置主题
 - 修复后台登录页点「忘记密码」无法切换：找回密码改在 `/admin/forgot` 内页，不再整页跳转站点
+- 修复本地后台开发登录被拒 403「跨站请求被拒绝」：dev 代理同步改写 Origin 以匹配后端同源校验
 - 修复 `/goods` 不显示装扮商城、装扮兑换 / 佩戴被已废弃的 `enabled` 开关拦住：前后端统一按恒开启处理
 - 修复 gopls 打开 `admin_embed.go` / `theme_embed.go` 提示找不到包：工作区固定传 `-tags=embed`
 - 修复站点白屏且控制台报 `Cannot read properties of undefined (reading '_s')`：子工程残留的独立 `node_modules` 会让 vue / pinia 各打两份，构建时强制只解析根依赖
