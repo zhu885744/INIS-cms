@@ -31,28 +31,35 @@ OUT_NAME="inis_${GOOS_TARGET}_${GOARCH_TARGET}"
 
 FRONT_DIR="Mellow"
 EMBED_DIR="theme/dist"
+ADMIN_EMBED_DIR="adminui/dist"
 TAGS=""
 
 if [ "$SKIP_FRONT" = "skip" ]; then
   echo "[跳过] 按要求不重新构建前端"
 elif command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
-  echo "[构建] 前端（$FRONT_DIR）..."
+  echo "[构建] 前端（$FRONT_DIR：站点 + 后台）..."
   [ -d "$FRONT_DIR/node_modules" ] || (cd "$FRONT_DIR" && npm install --no-fund --no-audit)
-  (cd "$FRONT_DIR" && npm run build)
+  (cd "$FRONT_DIR" && npm run build && npm run build:admin)
 else
-  echo "[警告] 未安装 Node.js，跳过前端构建（本次不内嵌主题）"
+  echo "[警告] 未安装 Node.js，跳过前端构建（本次不内嵌主题与后台）"
 fi
 
-if [ -f "$FRONT_DIR/dist/index.html" ]; then
-  echo "[打包] 拷贝前端产物到 $EMBED_DIR ..."
+if [ -f "$FRONT_DIR/dist/index.html" ] && [ -f "$FRONT_DIR/admin-dist/admin.html" ]; then
+  echo "[打包] 拷贝前端产物到 $EMBED_DIR 与 $ADMIN_EMBED_DIR ..."
   rm -rf "$EMBED_DIR"
   mkdir -p "$EMBED_DIR"
   cp -R "$FRONT_DIR/dist/." "$EMBED_DIR/"
+
+  rm -rf "$ADMIN_EMBED_DIR"
+  mkdir -p "$ADMIN_EMBED_DIR"
+  cp -R "$FRONT_DIR/admin-dist/." "$ADMIN_EMBED_DIR/"
+  mv "$ADMIN_EMBED_DIR/admin.html" "$ADMIN_EMBED_DIR/index.html"
+
   TAGS="-tags embed"
-  echo "[成功] 前端产物已就绪，编译时打进二进制"
+  echo "[成功] 站点与后台产物已就绪，编译时打进二进制"
 else
-  echo "[警告] 没找到 $FRONT_DIR/dist/index.html，本次编译不内嵌主题"
-  echo "       部署时仍需把主题文件放进 public 目录"
+  echo "[警告] 没找到 $FRONT_DIR/dist/index.html 或 $FRONT_DIR/admin-dist/admin.html，本次编译不内嵌主题与后台"
+  echo "       部署时仍需把主题文件放进 public 目录，后台会走 adminui/dist 磁盘兜底"
 fi
 
 echo "[编译] $GOOS_TARGET/$GOARCH_TARGET ..."

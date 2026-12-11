@@ -22,21 +22,25 @@ import (
 const (
 	// frontSourceDir 前端工程目录（源码仓库里才有）
 	frontSourceDir = "Mellow"
-	// frontDistDir 前端构建产物
+	// frontDistDir 站点/默认主题构建产物
 	frontDistDir = "Mellow/dist"
+	// frontAdminDistDir 后台构建产物
+	frontAdminDistDir = "Mellow/admin-dist"
 	// themeDistDir 后端读取的主题产物目录
 	themeDistDir = "theme/dist"
+	// adminDistDir 后端读取的后台产物目录
+	adminDistDir = "adminui/dist"
 )
 
-// EnsureLocalBuild - 本地运行时按需构建前端并同步到 theme/dist
+// EnsureLocalBuild - 本地运行时按需构建前端并同步产物
 //
+// 站点（默认主题）与后台是两个构建，产物分别同步到 theme/dist 与 admin/dist。
 // 触发条件（全部满足）：
 //   - 当前二进制没有内嵌主题（即不是 -tags embed 构建）；
 //   - 当前目录有 Mellow/package.json（源码仓库）；
-//   - theme/dist/index.html 不存在，或 Mellow/src 里有文件比它更新。
+//   - theme/dist/index.html 或 admin/dist/index.html 不存在，或源码比它们更新。
 //
-// 已经装好依赖（Mellow/node_modules）才会构建；缺依赖时只提示 npm install，
-// 避免在启动阶段做联网安装这种不可控的事。
+// 已装依赖（Mellow/node_modules）才会构建；缺依赖时只提示 npm install。
 func EnsureLocalBuild() {
 	if dist != nil {
 		return
@@ -46,7 +50,9 @@ func EnsureLocalBuild() {
 		return
 	}
 
-	if !needFrontBuild() {
+	needTheme := needFrontBuild(themeDistDir, "index.html")
+	needAdmin := needFrontBuild(adminDistDir, "index.html")
+	if !needTheme && !needAdmin {
 		return
 	}
 
@@ -55,29 +61,35 @@ func EnsureLocalBuild() {
 		return
 	}
 
-	fmt.Println("[inis] 正在构建前端（Mellow）...")
+	fmt.Println("[inis] 正在构建前端（站点 + 后台）...")
 
-	command := exec.Command("npm", "run", "build")
-	command.Dir = frontSourceDir
-	command.Stdout = os.Stdout
-	command.Stderr = os.Stderr
+	for _, script := range []string{"build", "build:admin"} {
+		command := exec.Command("npm", "run", script)
+		command.Dir = frontSourceDir
+		command.Stdout = os.Stdout
+		command.Stderr = os.Stderr
 
-	if err := command.Run(); err != nil {
-		fmt.Printf("[inis] 前端构建失败：%v（继续使用现有 theme/dist）\n", err)
-		return
+		if err := command.Run(); err != nil {
+			fmt.Printf("[inis] 前端构建失败（%s）：%v（继续使用现有产物）\n", script, err)
+			return
+		}
 	}
 
 	if err := syncFrontDist(); err != nil {
-		fmt.Printf("[inis] 同步前端产物失败：%v\n", err)
+		fmt.Printf("[inis] 同步主题产物失败：%v\n", err)
+		return
+	}
+	if err := syncAdminDist(); err != nil {
+		fmt.Printf("[inis] 同步后台产物失败：%v\n", err)
 		return
 	}
 
-	fmt.Println("[inis] 前端产物已同步到 theme/dist")
+	fmt.Println("[inis] 前端产物已同步到 theme/dist 与 admin/dist")
 }
 
-// needFrontBuild - 是否需要重新构建前端
-func needFrontBuild() bool {
-	info, err := os.Stat(filepath.Join(themeDistDir, "index.html"))
+// needFrontBuild - 目标产物是否存在/过期
+func needFrontBuild(targetDir, indexName string) bool {
+	info, err := os.Stat(filepath.Join(targetDir, indexName))
 	if err != nil {
 		// 产物不存在：首次运行
 		return true
@@ -87,7 +99,14 @@ func needFrontBuild() bool {
 	newest := distTime
 
 	// 入口文件与构建配置改了也要重打包（例如 vite.config.js、package.json）
-	for _, name := range []string{"package.json", "vite.config.js", "vite.config.ts", "index.html"} {
+	for _, name := range []string{
+		"package.json",
+		"vite.config.js",
+		"vite.config.ts",
+		"vite.admin.config.js",
+		"index.html",
+		"admin.html",
+	} {
 		if item, err := os.Stat(filepath.Join(frontSourceDir, name)); err == nil && item.ModTime().After(newest) {
 			newest = item.ModTime()
 		}
@@ -123,4 +142,24 @@ func syncFrontDist() error {
 	}
 
 	return os.CopyFS(themeDistDir, source)
+}
+
+// syncAdminDist - 用 Mellow/admin-dist 覆盖 admin/dist，并把 admin.html 改名为 index.html
+func syncAdminDist() error {
+	source := os.DirFS(frontAdminDistDir)
+	if _, err := os.Stat(filepath.Join(frontAdminDistDir, "admin.html")); err != nil {
+		return fmt.Errorf("没有找到 %s/admin.html", frontAdminDistDir)
+	}
+
+	if err := os.RemoveAll(adminDistDir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(adminDistDir, 0o755); err != nil {
+		return err
+	}
+	if err := os.CopyFS(adminDistDir, source); err != nil {
+		return err
+	}
+
+	return os.Rename(filepath.Join(adminDistDir, "admin.html"), filepath.Join(adminDistDir, "index.html"))
 }

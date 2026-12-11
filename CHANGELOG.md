@@ -4,6 +4,10 @@
 
 ### 优化
 
+- 后台从主题中拆出为独立构建（`Mellow/admin.html` + `src/admin`），固定托管 `/admin`，不再随主题变化
+- 默认主题只保留前台页面与安装向导，站点构建不再包含后台代码
+- 构建脚本同步产出 `theme/dist` 与 `adminui/dist`，`go run` 时按需构建两者
+- 后台内的前台页面入口（返回前台、个人资料、签到、动态、小黑屋等）改为整页跳转，不再被后台路由兜底
 - 本地 `go run` 启动时按需构建前端并同步 `theme/dist`，不再需要手动打包拷贝
 - 启动时在控制台打印面板访问地址 `http://127.0.0.1:<端口>` 与 `http://localhost:<端口>`
 - 新增全局安全响应头：`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、基础 CSP，HTTPS 下自动加 HSTS

@@ -7,9 +7,9 @@
           <h2 class="block-title">消息管理</h2>
           <p class="block-desc">
             {{ currentView.desc }}
-            <RouterLink to="/notifications" class="panel-link">
+            <a href="/notifications" class="panel-link">
               个人消息请到「用户中心 → 消息通知」查看
-            </RouterLink>
+            </a>
           </p>
         </div>
         <div class="head-actions">

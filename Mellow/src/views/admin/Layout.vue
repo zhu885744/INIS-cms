@@ -49,10 +49,10 @@
       <div class="admin-nav-empty" v-else-if="!authReady">加载菜单中…</div>
 
       <div class="admin-sidebar-footer">
-        <RouterLink to="/" class="admin-nav-item">
+        <a href="/" class="admin-nav-item">
           <i class="bi bi-box-arrow-left" />
           <span class="admin-nav-text">返回前台</span>
-        </RouterLink>
+        </a>
       </div>
     </aside>
 
@@ -90,14 +90,14 @@
             </button>
 
             <div v-if="userMenuOpen" class="admin-user-menu" role="menu">
-              <RouterLink to="/user/profile" class="admin-menu-item" @click="userMenuOpen = false">
+              <a href="/user/profile" class="admin-menu-item">
                 <i class="bi bi-person" />
                 <span>个人资料</span>
-              </RouterLink>
-              <RouterLink to="/" class="admin-menu-item" @click="userMenuOpen = false">
+              </a>
+              <a href="/" class="admin-menu-item">
                 <i class="bi bi-house" />
                 <span>返回前台</span>
-              </RouterLink>
+              </a>
               <div class="admin-menu-divider" />
               <button
                 class="admin-menu-item is-danger"

@@ -13,9 +13,9 @@
           </p>
         </div>
         <div class="head-actions">
-          <router-link to="/checkin" target="_blank" class="btn btn-sm">
+          <a href="/checkin" target="_blank" rel="noopener" class="btn btn-sm">
             <i class="bi bi-box-arrow-up-right" /> 前台效果
-          </router-link>
+          </a>
           <button class="btn btn-sm" type="button" :disabled="loading" title="重新读取" @click="load">
             <i class="bi bi-arrow-clockwise" />
           </button>

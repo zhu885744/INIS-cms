@@ -6,7 +6,7 @@ import { toast } from '@/utils/toast'
 import { useSiteStore } from '@/stores/site'
 import { useNotificationStore } from '@/stores/notification'
 import { logoutState } from '@/utils/authFlow'
-import router from '@/router'
+import { getAppRouter } from '@/router/registry'
 
 const TOKEN_KEY = 'blog_user'
 const TOKEN_VALID = 'blog_token_valid'
@@ -240,6 +240,11 @@ export const useUserStore = defineStore('user', () => {
    * 3. 仍然没回到首页时兜底整页跳转 —— 退出登录必须回首页，不能停在后台/用户中心。
    */
   async function gotoHome() {
+    const router = getAppRouter()
+    if (!router) {
+      window.location.assign('/')
+      return
+    }
     try {
       await router.replace('/')
     } catch {}
@@ -250,6 +255,7 @@ export const useUserStore = defineStore('user', () => {
     } catch {}
     if (router.currentRoute.value.path === '/') return
 
+    // 后台是独立应用：它的 '/' 会落到 /admin/dashboard，这里兜底整页回站点首页
     window.location.assign('/')
   }
 

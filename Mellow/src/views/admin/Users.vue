@@ -25,9 +25,9 @@
           >
             <i class="bi bi-arrow-clockwise" />
           </button>
-          <router-link to="/blackroom" class="btn btn-ghost btn-sm">
+          <a href="/blackroom" class="btn btn-ghost btn-sm">
             <i class="bi bi-shield-slash" /> 小黑屋公示
-          </router-link>
+          </a>
         </div>
       </header>
 

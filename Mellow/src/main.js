@@ -7,9 +7,13 @@ import './assets/styles.css'
 import { useUserStore } from './stores/user'
 import { useThemeStore } from './stores/theme'
 import { initTheme } from './utils/theme-runtime'
+import { setAppRouter } from './router/registry'
 
 const app = createApp(App)
 const pinia = createPinia()
+
+// 请求层与用户 store 通过注册表取路由，站点/后台各自注册自己的实例
+setAppRouter(router)
 
 app.use(pinia)
 app.use(router)

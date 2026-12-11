@@ -148,7 +148,11 @@ npm install
 npm run dev      # Vite 开发服务器，接口代理见 vite.config.js
 ```
 
-生产构建产物默认在 `Mellow/dist`，需要内嵌时由构建脚本同步到 `theme/dist`。
+生产构建有两个产物：站点（默认主题）`Mellow/dist` 与后台 `Mellow/admin-dist`。
+构建脚本会把它们分别同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
+
+> 站点与后台是两个 Vite 入口：`src/main.js` / `index.html` 是主题，`src/admin/main.js` / `admin.html` 是后台。
+> 后台固定托管在 `/admin`，不随主题变化；`Mellow` 不再包含后台页面（`views/admin` 只被后台入口引用）。
 
 ### 4. 移动端
 
@@ -166,7 +170,7 @@ npm run dev      # Vite 开发服务器，接口代理见 vite.config.js
 1. 双击 `build.bat`
 2. 选择平台（单平台或「所有平台」）
 3. 询问「是否把前端构建产物打包进二进制」时选 `y`：
-   脚本会自动 `npm install`（首次）→ `npm run build` → 同步到 `theme/dist` → 带 `-tags embed` 编译
+   脚本会自动 `npm install`（首次）→ `npm run build` + `npm run build:admin` → 同步到 `theme/dist` 与 `adminui/dist` → 带 `-tags embed` 编译
 4. 产物输出到 `dist/`；若装了 UPX 会询问压缩等级
 
 **Linux / macOS（`build.sh`）**

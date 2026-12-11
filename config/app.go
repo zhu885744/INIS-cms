@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"inis/adminui"
 	"inis/app/facade"
 	"inis/app/middleware"
 	"inis/app/model"
@@ -96,6 +97,11 @@ func init() {
 	// 部署不再需要单独分发 public 目录里的主题文件
 	if theme.Ready() {
 		facade.Log.Info(map[string]any{"source": "theme/dist（内嵌）"}, "已启用内嵌主题，前端产物从二进制内读取")
+	}
+
+	// 后台产物独立于主题：打包在二进制里就固定从内嵌文件读，否则本地读 admin/dist
+	if adminui.Ready() {
+		facade.Log.Info(map[string]any{"source": "admin/dist（内嵌）"}, "已启用内嵌后台产物")
 	}
 }
 
@@ -286,6 +292,12 @@ func notRoute(Gin *gin.Engine) {
 		// 路径安全校验：拒绝目录穿越（../），防止读取 public 目录之外的任意文件
 		if strings.Contains(path, "..") {
 			ctx.JSON(HTTPStatusOK, gin.H{"code": CodeError, "msg": RouteNotDefined, "data": nil})
+			return
+		}
+
+		// 后台独立产物：/admin、/admin/* 永远走 adminui，不受主题切换影响。
+		// 必须放在主题之前，否则 /admin 会被站点主题的 index.html 吞掉。
+		if adminui.Serve(ctx, path) {
 			return
 		}
 

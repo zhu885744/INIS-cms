@@ -25,12 +25,12 @@
           >
             <i class="bi bi-arrow-clockwise" />
           </button>
-          <router-link to="/manage/moments" class="btn btn-ghost btn-sm">
+          <a href="/manage/moments" class="btn btn-ghost btn-sm">
             <i class="bi bi-person-lines-fill" /> 我的动态
-          </router-link>
-          <router-link to="/moments" class="btn btn-primary btn-sm">
+          </a>
+          <a href="/moments" class="btn btn-primary btn-sm">
             <i class="bi bi-plus-lg" /> 发布动态
-          </router-link>
+          </a>
         </div>
       </header>
 

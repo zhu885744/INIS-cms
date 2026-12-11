@@ -143,6 +143,7 @@ if /i "!EMBED_INPUT!"=="y" (
         )
         echo [构建] 前端产物...
         call npm --prefix "%~dp0Mellow" run build
+        call npm --prefix "%~dp0Mellow" run build:admin
 
         if not exist "%~dp0Mellow\dist\index.html" (
             echo [警告] 前端未产出 dist\index.html，跳过内嵌（请检查上面的构建输出）。
@@ -157,6 +158,7 @@ if /i "!EMBED_INPUT!"=="y" (
 ) else (
     echo [信息] 已跳过前端打包（编译出的二进制需自行把主题文件部署到 public 目录）。
 )
+call node "%~dp0scripts\prepare-frontend.mjs" --skip-build
 echo.
 
 :: ======================== 编译逻辑 ========================

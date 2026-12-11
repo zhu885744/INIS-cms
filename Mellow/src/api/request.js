@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { toast } from '@/utils/toast'
 import { useUserStore } from '@/stores/user'
-import router from '@/router'
+import { getAppRouter } from '@/router/registry'
 import { cache } from '@/utils/cache'
 import { getCookie } from '@/utils/cookie'
 import { showAuthDialog, clearLocalAuthData } from '@/utils/authDialog'
@@ -128,6 +128,12 @@ export const isInstallGate = () => installGate
 const enterInstallGate = () => {
   if (installGate) return
   installGate = true
+  const router = getAppRouter()
+  // 安装向导只存在于站点应用：后台是独立构建，没有 install 路由，只能整页跳过去
+  if (!router || !router.hasRoute('install')) {
+    window.location.assign('/install')
+    return
+  }
   if (router.currentRoute.value?.name !== 'install') {
     // 跳转失败（如与当前导航冲突）不影响后续判断，忽略即可
     Promise.resolve(router.replace({ name: 'install' })).catch(() => {})
@@ -147,8 +153,9 @@ const handleLogout = () => {
   // 页面上仍在飞的接口返回的 401 会把路由抢到登录页，导致「退出后回不到首页」
   if (!logoutState.active) {
     // 仅当前页面需要登录时才跳转
-    const current = router.currentRoute.value
-    if (current.meta?.auth) {
+    const router = getAppRouter()
+    const current = router?.currentRoute.value
+    if (current?.meta?.auth) {
       router.push({ name: 'login', query: { redirect: current.fullPath } })
     }
   }
@@ -161,8 +168,13 @@ const confirmClearAndRelogin = () => {
   useUserStore().clear()
   // 再彻底清空当前域的 cookie 与本地/会话存储
   clearLocalAuthData()
-  const current = router.currentRoute.value
-  router.push({ name: 'login', query: { redirect: current.fullPath } })
+  const router = getAppRouter()
+  const current = router?.currentRoute.value
+  if (router) {
+    router.push({ name: 'login', query: { redirect: current?.fullPath || '/' } })
+  } else {
+    window.location.assign('/')
+  }
 }
 
 // 401 统一处理：自动清理登录态 + 弹窗提示（用户点击可彻底清除并重新登录）
