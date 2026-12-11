@@ -53,6 +53,8 @@
 
       <div v-if="loading && !packs.length" class="is-loading"><span class="spinner" /> 加载中...</div>
 
+      <div v-else-if="!packs.length" class="pack-empty">还没有可用主题，请上传主题包或把主题放到 themes/ 目录</div>
+
       <div v-else class="pack-grid">
         <article
           v-for="pack in packs"
@@ -206,7 +208,10 @@ function previewUrl(pack) {
   return `/theme-preview/${encodeURIComponent(pack.key)}?v=${encodeURIComponent(pack.version || '')}`
 }
 
-function applyPayload(data) {
+// 后端统一返回 { code, data, msg }：request 拦截器给出的是整个响应体，
+// 主题数据在 data 里（少了这层解包，列表会永远是空的）
+function applyPayload(res) {
+  const data = res?.data && typeof res.data === 'object' ? res.data : res
   if (!data) return
   packs.value = Array.isArray(data.packs) ? data.packs : []
   active.value = data.active || 'mellow'
@@ -347,10 +352,48 @@ onMounted(load)
   gap: 16px;
 }
 
+/* .theme-meta / .theme-chip / .stat-error 在 Theme.vue 里是 scoped 样式，
+   这里用同一套外观再声明一份，避免两页拼在一起显示成一串 */
+.theme-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.theme-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.theme-chip.is-dirty {
+  border-color: var(--primary-soft);
+  color: var(--primary);
+}
+.stat-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
 .pack-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 14px;
+}
+
+.pack-empty {
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 .pack-card {
