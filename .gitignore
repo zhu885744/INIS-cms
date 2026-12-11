@@ -20,6 +20,8 @@
 /Mellow/.env.*.local
 # 内嵌主题产物（构建时由 Mellow/dist 拷入，见 build.bat / build.sh）
 /theme/dist
+# 外部主题包（后台「主题管理」上传后解压到这里，属于运行期数据）
+/themes
 /adminui/dist
 *.exe*
 *.conf
@@ -28,6 +30,9 @@
 # 运行时生成的配置：数据库密码、短信密钥、云端审核 AK/SK 都在这里，不进仓库
 /config/*.toml
 /app/config/*.toml
+# go test ./theme 的测试进程以包目录为工作目录，配置组件会自动生成默认配置与日志
+/theme/config/
+/theme/runtime/
 # 安装令牌（未安装时生成，安装完成后自动删除）
 /config/install.token
 # Added by goreleaser init:

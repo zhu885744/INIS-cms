@@ -163,11 +163,18 @@ func InitApp() {
 	model.ReloadTheme()
 	Gin.GET("/theme-custom.css", themeStyle)
 
+	// 主题包：从数据库恢复「当前启用的主题」，并挂主题预览图路由。
+	// 同样放在 InitApp：安装完成 / 配置热更新会重建引擎，必须重新解析一次，
+	// 否则装完站后仍停在内置主题（未安装时 ActivePackKey 恒为内置）。
+	model.ReloadThemePack()
+	Gin.GET("/theme-preview/:key", themePreview)
+
 	// 启动时打一条：既能确认本次二进制确实带了主题样式表路由
 	//（旧二进制里没有这行日志，/theme-custom.css 会落到 NoRoute 返回「资源不存在」）
 	facade.Log.Info(map[string]any{
 		"path":   "/theme-custom.css",
 		"preset": model.ThemeCurrent().Preset,
+		"theme":  theme.ActivePackKey(),
 	}, "主题配色样式表已注册")
 
 	// 调试模式才挂 pprof：内存问题靠猜没意义，
@@ -517,6 +524,21 @@ func themeStyle(ctx *gin.Context) {
 	if _, err := ctx.Writer.Write([]byte(css)); err != nil {
 		facade.Log.Error(map[string]any{"error": err}, "写入主题样式表失败")
 	}
+}
+
+// themePreview 输出主题预览图（后台「主题管理」列表用）
+//
+// 单独一条路由而不是塞进 /static：预览图不属于站点产物，路径由 theme 包按
+// 清单的 preview 字段解析（已挡掉 ../），不存在时回 404 让前端显示占位。
+// 公开可读：后台列表用 <img> 加载，浏览器不会给图片请求带 Authorization。
+func themePreview(ctx *gin.Context) {
+	file := theme.PreviewFile(ctx.Param("key"))
+	if file == nil {
+		ctx.Status(http.StatusNotFound)
+		return
+	}
+
+	theme.ServeFile(ctx, file)
 }
 
 // handleImageFile 处理图片文件

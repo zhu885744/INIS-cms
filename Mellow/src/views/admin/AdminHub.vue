@@ -33,7 +33,7 @@
  *   商城管理  商品 / 积分 / 装扮 / 签到
  *   独立页面  页面列表 / 撰写页面
  *   友链管理  友链列表 / 友链分组
- *   系统配置  网站设置 / 主题配色
+ *   系统配置  网站设置 / 主题配色 / 主题管理
  *   聊天管理  私信会话 / 聊天审核 / 群聊管理（群资料、成员、消息，公共大厅还含资料与自动清空）/ 禁言名单
  *   安全中心  内容审核 / 安全与限流 / 权限规则 / 权限分组 / 接口密钥 / IP 黑白名单 / QPS 预警 / 后台页面管理
  *
@@ -96,7 +96,8 @@ const HUB_TABS = {
   ],
   system: [
     { label: '网站设置', to: '/admin/system', icon: 'bi bi-gear' },
-    { label: '主题配色', to: '/admin/system/theme', icon: 'bi bi-palette2' }
+    { label: '主题配色', to: '/admin/system/theme', icon: 'bi bi-palette2' },
+    { label: '主题管理', to: '/admin/system/themes', icon: 'bi bi-window-stack' }
   ],
   chat: [
     { label: '私信会话', to: '/admin/chat/conversations', icon: 'bi bi-envelope-paper' },

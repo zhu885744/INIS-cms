@@ -181,7 +181,9 @@ export default [
         meta: { title: '系统配置' },
         children: [
           { path: '', name: 'admin-system', component: () => import('@/views/admin/SystemConfig.vue'), meta: { title: '系统设置' } },
-          { path: 'theme', name: 'admin-theme', component: () => import('@/views/admin/Theme.vue'), meta: { title: '主题配色' } }
+          { path: 'theme', name: 'admin-theme', component: () => import('@/views/admin/Theme.vue'), meta: { title: '主题配色' } },
+          // 主题管理：安装 / 启停 themes/<key> 前端产物（配色在上面的「主题配色」里）
+          { path: 'themes', name: 'admin-theme-packs', component: () => import('@/views/admin/ThemePacks.vue'), meta: { title: '主题管理' } }
         ]
       },
       // ==================== 安全中心 ====================

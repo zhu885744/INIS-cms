@@ -949,15 +949,20 @@ func createAuthRules() (result []AuthRules) {
 			"POST":   permCreate(),
 			"DELETE": permDelete(),
 		},
-		// 主题配色（后台）：读取公开（配色页与后台首屏都要用），保存 / 重置需要权限点
+		// 主题（后台）：配色读取公开（配色页与后台首屏都要用），
+		// 保存配色 / 主题列表 / 启用 / 安装 / 卸载需要权限点
 		"theme": {
 			"GET": {
 				"path=config&type=common&name=主题配色配置",
 				"path=active&type=common&name=主题样式表",
+				"path=packs&type=default&name=主题列表",
 			},
 			"POST": {
 				"path=save&type=default&name=保存主题配色",
 				"path=reset&type=default&name=重置主题配色",
+				"path=pack-activate&type=default&name=启用主题",
+				"path=pack-install&type=default&name=安装主题包",
+				"path=pack-remove&type=default&name=卸载主题包",
 			},
 		},
 		"article": standardModule(),
@@ -1505,7 +1510,7 @@ func createAuthRules() (result []AuthRules) {
 		"comment":            "【评论 API】",
 		"placard":            "【公告 API】",
 		"config":             "【配置 API】",
-		"theme":              "【主题配色 API】",
+		"theme":              "【主题 API】",
 		"toml":               "【服务配置 API】",
 		"log":                "【日志 API】",
 		"stats":              "【统计 API】",

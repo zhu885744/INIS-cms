@@ -154,6 +154,25 @@ npm run dev      # Vite 开发服务器，接口代理见 vite.config.js
 > 站点与后台是两个 Vite 入口：`src/main.js` / `index.html` 是主题，`src/admin/main.js` / `admin.html` 是后台。
 > 后台固定托管在 `/admin`，不随主题变化；`Mellow` 不再包含后台页面（`views/admin` 只被后台入口引用）。
 
+#### 安装 / 切换主题
+
+除了内置的 Mellow，还能装外部主题包（后台 → 系统配置 → 主题管理）：
+
+```text
+themes/aurora/
+├── theme.json     # 清单：key / name / version / description / author / preview / entry
+└── dist/          # 前端产物目录（默认 dist，可用 entry 改名）
+    ├── index.html
+    └── static/...
+```
+
+- 把上面的目录压成 zip（根目录或唯一一层子目录里有 `theme.json`），在「主题管理」上传即可；
+  后端会校验清单、`index.html`、路径（拒绝 `..` / 绝对路径 / 符号链接）与大小（≤32MB）
+- 上传后在列表里点「启用」：写 `config` 表的 `SYSTEM_THEME_PACK`，站点静态产物整套切换，前台刷新即生效
+- 内置主题（key 固定 `mellow`）不可卸载；当前使用的主题要先切走才能卸载
+- 未完成安装时始终使用内置主题（安装向导只在 Mellow 产物里）；`/admin` 由独立产物托管，不受主题影响
+- 主题包与安装产物是两件事：换主题不影响「主题配色」（设计 token 存在 `SYSTEM_THEME`）
+
 ### 4. 移动端
 
 用 HBuilderX 打开 `inis-app` 目录，先把 `inis-app/config/env.ts` 的 `API_DOMAIN` 改成你的后端地址
@@ -367,8 +386,13 @@ INIS-cms/
 │
 ├── theme/                      # 内嵌主题
 │   ├── theme.go                # 主题查找与响应元信息（默认空实现）
+│   ├── packs.go                # 多主题：清单解析 / 启用 / 列表 / 预览图
+│   ├── install.go              # 主题包 zip 安装（路径与大小校验）
 │   ├── theme_embed.go          # //go:embed all:dist（仅 -tags embed）
 │   └── dist/                   # Mellow 构建产物（构建时同步）
+│
+├── themes/                     # 外部主题包（运行期生成，后台「主题管理」上传解压）
+│   └── <key>/theme.json + dist/
 │
 ├── public/                     # 静态资源（表情包；非内嵌构建时主题产物部署位置）
 └── docs/                       # 接口文档、功能清单、二次开发与主题开发规范

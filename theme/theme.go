@@ -65,9 +65,9 @@ func HasIndex() bool {
 	return Lookup("/index.html") != nil
 }
 
-// Serve - 把内嵌主题文件写进响应，命中返回 true（调用方直接 return 即可）
+// Serve - 把主题文件写进响应，命中返回 true（调用方直接 return 即可）
 //
-// 未打包主题（默认构建）或路径没命中时返回 false，调用方继续走原有的磁盘逻辑。
+// 未命中时返回 false，调用方继续走原有的磁盘逻辑。
 // Content-Type / Cache-Control / ETag 与 304 都在这里统一处理。
 func Serve(ctx *gin.Context, urlPath string) bool {
 	file := Lookup(urlPath)
@@ -75,6 +75,15 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 		return false
 	}
 
+	ServeFile(ctx, file)
+	return true
+}
+
+// ServeFile - 输出一个主题文件（含 ETag / 304 / 缓存头）
+//
+// 抽出来给「主题预览图」这类不在 URL 路径映射里的文件复用，
+// 保证浏览器缓存行为与普通静态资源一致。
+func ServeFile(ctx *gin.Context, file *File) {
 	ctx.Header("Content-Type", file.Type)
 	ctx.Header("Cache-Control", file.Cache)
 	ctx.Header("ETag", file.ETag)
@@ -83,7 +92,7 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 	if !ctx.Writer.Written() {
 		if match := ctx.GetHeader("If-None-Match"); match != "" && strings.Contains(match, file.ETag) {
 			ctx.Status(http.StatusNotModified)
-			return true
+			return
 		}
 	}
 
@@ -91,10 +100,8 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 
 	// 已经开始写响应体了，出错只记录日志
 	if _, err := ctx.Writer.Write(file.Body); err != nil {
-		facade.Log.Error(map[string]any{"error": err, "path": file.Name}, "写入内嵌主题文件失败")
+		facade.Log.Error(map[string]any{"error": err, "path": file.Name}, "写入主题文件失败")
 	}
-
-	return true
 }
 
 // Lookup - 按 URL 路径查主题文件；没命中返回 nil（调用方继续走原有的磁盘逻辑）
@@ -104,14 +111,28 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 //   - "/static/a.js"   → static/a.js（构建产物的静态资源）
 //   - "/user/profile"  → user/profile/index.html（history 模式主题的子目录；没有则返回 nil）
 //
-// 未带 -tags embed 构建时（本地 go run），dist 为 nil，此时直接读磁盘上的
-// theme/dist —— 前端构建产物已经在那里，本地调试不必额外打包进二进制。
+// 取文件顺序：
+//  1. 当前启用的外部主题（themes/<key>/<entry>）；
+//  2. 内置主题：内嵌产物（-tags embed）优先，本地开发时读磁盘 theme/dist。
+//
+// 第 1 步没命中时继续走内置，是为了「第三方主题少打几个文件（favicon、占位图）时站点不会 404」；
+// 带 hash 的构建产物文件名各不相同，实际几乎不会串用。
 func Lookup(urlPath string) *File {
 	name, ok := themePath(urlPath)
 	if !ok {
 		return nil
 	}
 
+	// 1. 当前启用的外部主题（未安装时 ActivePackKey 恒为内置，安装向导不会被第三方主题吞掉）
+	if key := ActivePackKey(); key != PackBuiltinKey {
+		if source := packEntryFS(key); source != nil {
+			if file := loadIn(source, name); file != nil {
+				return file
+			}
+		}
+	}
+
+	// 2. 内置主题
 	source := dist
 	if source == nil {
 		source = diskDist()
@@ -120,16 +141,15 @@ func Lookup(urlPath string) *File {
 		}
 	}
 
+	return loadIn(source, name)
+}
+
+// loadIn - 在文件系统里读文件，兼容「目录形式」的地址（/user/profile → user/profile/index.html）
+func loadIn(source fs.FS, name string) *File {
 	if file := load(source, name); file != nil {
 		return file
 	}
-
-	// 目录形式：/user/profile → user/profile/index.html
-	if file := load(source, strings.TrimSuffix(name, "/")+"/index.html"); file != nil {
-		return file
-	}
-
-	return nil
+	return load(source, strings.TrimSuffix(name, "/")+"/index.html")
 }
 
 // themePath - 把 URL 路径规整成主题内的相对文件名

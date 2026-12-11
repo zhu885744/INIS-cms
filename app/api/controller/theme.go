@@ -3,6 +3,7 @@ package controller
 import (
 	"inis/app/facade"
 	"inis/app/model"
+	"inis/theme"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -25,6 +26,7 @@ func (this *Theme) IGET(ctx *gin.Context) {
 	allow := map[string]any{
 		"config": this.config,
 		"active": this.active,
+		"packs":  this.packs,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -36,8 +38,11 @@ func (this *Theme) IPOST(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"save":  this.save,
-		"reset": this.reset,
+		"save":          this.save,
+		"reset":         this.reset,
+		"pack-activate": this.packActivate,
+		"pack-install":  this.packInstall,
+		"pack-remove":   this.packRemove,
 	}
 
 	if err := this.call(allow, method, ctx); err != nil {
@@ -133,4 +138,80 @@ func (this *Theme) reset(ctx *gin.Context) {
 		"settings": result,
 		"css":      css,
 	}, facade.Lang(ctx, "已恢复默认配色！"), 200)
+}
+
+// packs - 主题列表（内置主题 + themes/ 下的外部主题）
+func (this *Theme) packs(ctx *gin.Context) {
+	this.json(ctx, model.ThemePackPayload(), facade.Lang(ctx, "主题列表"), 200)
+}
+
+// packActivate - 启用主题
+//
+// 参数：key（themes/<key> 的目录名；内置主题固定为 mellow）
+// 切换后站点静态产物立即改为新主题，后台 /admin 由独立产物托管、不受影响。
+func (this *Theme) packActivate(ctx *gin.Context) {
+	params := this.params(ctx)
+
+	payload, err := model.SaveThemePack(cast.ToString(params["key"]))
+	if err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+
+	this.json(ctx, payload, facade.Lang(ctx, "已切换主题，前台刷新后生效"), 200)
+}
+
+// packInstall - 安装主题包（multipart/form-data）
+//
+// 参数：
+//   - file      必填，zip 主题包（根目录需有 theme.json）
+//   - overwrite 可选，1 = 覆盖同名主题
+//
+// 安装后不会自动启用：管理员先在列表里看预览，再点「启用」。
+func (this *Theme) packInstall(ctx *gin.Context) {
+	file, err := ctx.FormFile("file")
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "请选择要上传的主题包！"), 400)
+		return
+	}
+
+	if file.Size <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "主题包内容为空！"), 400)
+		return
+	}
+
+	if file.Size > theme.PackZipMaxSize {
+		this.json(ctx, nil, facade.Lang(ctx, "主题包不能超过 %dMB！", theme.PackZipMaxSize>>20), 400)
+		return
+	}
+
+	reader, err := file.Open()
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "读取主题包失败！"), 400)
+		return
+	}
+	defer reader.Close()
+
+	overwrite := cast.ToBool(strings.TrimSpace(ctx.PostForm("overwrite")))
+
+	payload, err := model.InstallThemePack(reader, file.Size, overwrite)
+	if err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+
+	this.json(ctx, payload, facade.Lang(ctx, "主题包已安装，可在列表中启用"), 200)
+}
+
+// packRemove - 卸载主题（只删 themes/<key>，当前启用的主题不允许直接删）
+func (this *Theme) packRemove(ctx *gin.Context) {
+	params := this.params(ctx)
+
+	payload, err := model.RemoveThemePack(cast.ToString(params["key"]))
+	if err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+
+	this.json(ctx, payload, facade.Lang(ctx, "主题已卸载"), 200)
 }
