@@ -144,6 +144,28 @@ func ActivePackAuthPages() bool {
 	return manifest.AuthPages
 }
 
+// ActivePackInfo - 当前启用主题的名称与版本（给后台概览 / 前端的「当前主题」展示用）
+//
+// 内置主题没有 theme.json，名称固定 Mellow、版本显示「内置」（与 ListPacks 口径一致）；
+// 外部主题读清单，名称缺失时回退 key。
+func ActivePackInfo() (name string, version string) {
+	key := ActivePackKey()
+	if key == PackBuiltinKey {
+		return "Mellow", "内置"
+	}
+
+	manifest, err := readManifest(key)
+	if err != nil {
+		return key, ""
+	}
+
+	name = strings.TrimSpace(manifest.Name)
+	if name == "" {
+		name = key
+	}
+	return name, strings.TrimSpace(manifest.Version)
+}
+
 // SetActivePack - 设置启用主题（只改内存；落库由 model 层负责）
 //
 // 切换前先校验主题确实可用，避免把站点切到一个只会 404 的 key 上。

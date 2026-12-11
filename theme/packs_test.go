@@ -313,6 +313,32 @@ func TestAuthPagesFallback(t *testing.T) {
 	}
 }
 
+// TestActivePackInfo - 后台概览展示的「当前主题名称 / 版本」
+func TestActivePackInfo(t *testing.T) {
+	chdirTemp(t)
+	markInstalled(t)
+
+	// 未启用外部主题：内置主题的名称与版本口径与 ListPacks 一致
+	if name, version := ActivePackInfo(); name != "Mellow" || version != "内置" {
+		t.Fatalf("builtin info = (%s, %s), want (Mellow, 内置)", name, version)
+	}
+
+	body := buildZip(t, map[string]string{
+		"theme.json":      `{"key":"aurora","name":"Aurora","version":"1.2.3"}`,
+		"dist/index.html": "<!doctype html>",
+	})
+	if _, err := InstallPack(bytes.NewReader(body), int64(len(body)), false); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if err := SetActivePack("aurora"); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	if name, version := ActivePackInfo(); name != "Aurora" || version != "1.2.3" {
+		t.Fatalf("active info = (%s, %s), want (Aurora, 1.2.3)", name, version)
+	}
+}
+
 // TestLookupBuiltinSkipsActivePack - 认证页回退只能取内置产物，不能命中当前主题
 func TestLookupBuiltinSkipsActivePack(t *testing.T) {
 	chdirTemp(t)

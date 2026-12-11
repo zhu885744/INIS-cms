@@ -74,13 +74,18 @@ func (this *Theme) config(ctx *gin.Context) {
 // 可以明确要求不缓存（no-store），每次回源拿最新值。
 func (this *Theme) active(ctx *gin.Context) {
 	css, _ := model.ThemeCSS()
+	// 顺带下发「当前启用主题」的名称与版本：后台概览要展示它，
+	// 走这个公开接口就不用再要求「主题列表」权限点。
+	packName, packVersion := theme.ActivePackInfo()
 
 	// 主题随时可能被保存修改，必须回源
 	ctx.Header("Cache-Control", "no-store")
 
 	this.json(ctx, facade.H{
-		"version": model.ThemeVersion(),
-		"css":     css,
+		"version":      model.ThemeVersion(),
+		"css":          css,
+		"pack_name":    packName,
+		"pack_version": packVersion,
 	}, facade.Lang(ctx, "主题样式表"), 200)
 }
 

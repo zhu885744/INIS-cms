@@ -40,9 +40,9 @@
             <i class="bi bi-arrow-clockwise" />
           </button>
         </span>
-        <span class="meta-item" title="当前主题版本">
-          <i class="bi bi-palette" /> Mellow
-          <b>{{ appVersion }}</b>
+        <span class="meta-item" :title="`当前启用主题：${themeInfo.name || '未知'}`">
+          <i class="bi bi-palette" /> {{ themeInfo.name || '—' }}
+          <b>{{ themeVersionLabel }}</b>
         </span>
         <span class="meta-item" title="后端 Go 运行环境版本">
           <i class="bi bi-cpu" /> Go
@@ -284,7 +284,6 @@ import { useSiteStore } from '@shared/stores/site'
 import { useAuthPagesStore } from '@/stores/auth-pages.js'
 import { ADMIN_PINNED, buildAdminMenus, buildAdminPinnedItems, getRecentAdminPaths } from '@/utils/admin-menu.js'
 import { toast } from '@shared/utils/toast'
-import pkg from '../../package.json'
 import { useRoute, useRouter } from 'vue-router'
 
 const userStore = useUserStore()
@@ -316,7 +315,13 @@ function switchTab(key) {
   router.replace({ query })
 }
 
-const appVersion = pkg.version || '—'
+// 当前启用的主题：名称 + 版本（内置主题版本显示为「内置」，与主题管理页一致）
+const themeInfo = reactive({ name: '', version: '' })
+const themeVersionLabel = computed(() => {
+  const value = String(themeInfo.version || '').trim()
+  if (!value) return '—'
+  return value === '内置' ? value : `v${value}`
+})
 
 const defaultAvatar =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/></svg>'
@@ -1042,10 +1047,28 @@ async function loadStats() {
   await Promise.all(tasks)
 }
 
+// 当前启用主题：走公开的 theme/active（同一响应里带 pack_name / pack_version），
+// 避免为展示一行信息去要求「主题列表」的权限点
+async function loadThemeInfo() {
+  try {
+    const { code, data } = await call('theme', 'active', {
+      method: 'GET',
+      config: { silent: true, dedupe: false }
+    })
+    if (code === 200 && data) {
+      themeInfo.name = data.pack_name || ''
+      themeInfo.version = data.pack_version || ''
+    }
+  } catch {
+    /* 接口不可用时保持占位 */
+  }
+}
+
 onMounted(async () => {
   avatar.value = user.value?.avatar || defaultAvatar
   siteStore.load()
   loadVersion()
+  loadThemeInfo()
   loadStats()
   loadTrend()
 
