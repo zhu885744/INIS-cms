@@ -52,17 +52,17 @@ func chdirTemp(t *testing.T) string {
 	return dir
 }
 
-const testManifest = `{"key":"aurora","name":"Aurora","version":"1.0.0","description":"测试主题","author":"tester","preview":"preview.svg"}`
+const testManifest = `{"key":"aurora","name":"Aurora","version":"1.0.0","description":"测试主题","author":"tester"}`
 
 func TestInstallListPreviewRemove(t *testing.T) {
 	chdirTemp(t)
 
 	body := buildZip(t, map[string]string{
-		"theme.json":        testManifest,
-		"dist/index.html":   "<!doctype html><title>aurora</title>",
-		"dist/static/a.js":  "console.log('aurora')",
-		"preview.svg":       "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
-		"README.md":         "ignored",
+		"theme.json":       testManifest,
+		"dist/index.html":  "<!doctype html><title>aurora</title>",
+		"dist/static/a.js": "console.log('aurora')",
+		"screenshot.png":   "\x89PNG\r\n\x1a\ntest",
+		"README.md":        "ignored",
 	})
 
 	pack, err := InstallPack(bytes.NewReader(body), int64(len(body)), false)
@@ -84,8 +84,11 @@ func TestInstallListPreviewRemove(t *testing.T) {
 	if file == nil {
 		t.Fatal("preview not found")
 	}
-	if !strings.HasPrefix(file.Type, "image/svg+xml") {
+	if !strings.HasPrefix(file.Type, "image/png") {
 		t.Fatalf("preview type: %s", file.Type)
+	}
+	if file.Name != PackPreview {
+		t.Fatalf("preview name: %s", file.Name)
 	}
 
 	// 列表里能看到

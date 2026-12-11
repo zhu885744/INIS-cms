@@ -18,6 +18,7 @@
 - 主题管理从「系统配置」拆为一级菜单（`/admin/themes`，位于系统配置上方），并新增独立的页面权限点
 - 整理文档体系：新增主题开发、后端开发统一入口，完善 README 使用指引与文档索引
 - 主题开发文档补充 `theme.json` 完整示例与最简示例
+- 主题预览图统一为根目录 `screenshot.png`，不再读取清单里的 `preview` 字段
 - 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/`、共用核心 `shared/` 分目录维护，三者为根目录 npm workspace
 - 后台不再由主题工程构建：`npm run build -w admin` 产出 `admin/dist` 并同步到 `adminui/dist`，站点构建不再包含任何后台页面
 - 共用 api / stores / utils / 通用组件收进 `shared/`，两个工程分别用 `@shared` 引用；`@` 只指向各自工程 `src`

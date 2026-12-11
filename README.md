@@ -169,7 +169,8 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 
 ```text
 themes/aurora/
-├── theme.json     # 清单：key / name / version / description / author / preview / entry
+├── theme.json     # 清单：key / name / version / description / author / entry
+├── screenshot.png # 预览图（固定文件名，放主题根目录）
 └── dist/          # 前端产物目录（默认 dist，可用 entry 改名）
     ├── index.html
     └── static/...

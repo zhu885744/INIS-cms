@@ -6,7 +6,8 @@ package theme
 //
 //   themes/
 //     aurora/
-//       theme.json       清单（名称 / 版本 / 作者 / 预览图 / 产物目录）
+//       theme.json       清单（名称 / 版本 / 作者 / 产物目录）
+//       screenshot.png   预览图（固定文件名，放在主题根目录）
 //       dist/            前端构建产物（默认目录名，可在清单里用 entry 改）
 //         index.html
 //         static/...
@@ -22,10 +23,9 @@ package theme
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"inis/app/facade"
+	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -41,6 +41,8 @@ const (
 	PacksDir = "themes"
 	// PackManifest 主题清单文件名（放在主题根目录）
 	PackManifest = "theme.json"
+	// PackPreview 主题预览图：统一为根目录的 screenshot.png，不读清单字段
+	PackPreview = "screenshot.png"
 	// packDefaultEntry 清单没写 entry 时默认从 dist 目录取产物
 	packDefaultEntry = "dist"
 )
@@ -58,8 +60,6 @@ type Manifest struct {
 	Version     string `json:"version"`
 	Description string `json:"description"`
 	Author      string `json:"author"`
-	// Preview 预览图（相对主题根目录），缺省时按 preview.png / preview.jpg ... 兜底查找
-	Preview string `json:"preview"`
 	// Entry 产物目录（相对主题根目录，默认 dist）
 	Entry string `json:"entry"`
 	// AuthPages 主题是否自带 /auth/* 认证页（登录 / 注册 / 找回密码 / 第三方回调）
@@ -339,66 +339,30 @@ func ListPacks() []Pack {
 	return items
 }
 
-// PreviewFile - 主题预览图；没有预览图时返回 nil
+// PreviewFile - 主题预览图；统一读取主题根目录下的 screenshot.png，没有则返回 nil
 //
-// 查找顺序：清单里的 preview → 产物目录下的 preview.* → 主题根目录下的 preview.*
+// 内置主题没有 themes/<key> 目录，等价于从自己的产物根目录读取同名文件。
 func PreviewFile(key string) *File {
 	key = normalizePackKey(key)
 
+	var source fs.FS
 	if key == "" || key == PackBuiltinKey {
-		source := dist
+		source = dist
 		if source == nil {
 			source = diskDist()
 		}
-		if source == nil {
+	} else {
+		// 清单损坏 / 主题不存在时不从任意目录里读图
+		if _, err := readManifest(key); err != nil {
 			return nil
 		}
-		return firstPreview(source, "")
+		source = os.DirFS(filepath.Join(PacksDir, key))
 	}
 
-	manifest, err := readManifest(key)
-	if err != nil {
+	if source == nil {
 		return nil
 	}
-
-	root := os.DirFS(filepath.Join(PacksDir, key))
-	if name := safeRel(manifest.Preview); name != "" {
-		if file := load(root, name); file != nil {
-			return file
-		}
-	}
-
-	if file := firstPreview(root, manifest.entry()); file != nil {
-		return file
-	}
-
-	return firstPreview(root, "")
-}
-
-// previewNames - 默认预览图文件名（清单没写时按这些名字找）
-var previewNames = []string{"preview.png", "preview.jpg", "preview.jpeg", "preview.webp", "preview.avif"}
-
-// firstPreview - 在指定子目录里按默认文件名找预览图
-func firstPreview(source fs.FS, dir string) *File {
-	for _, name := range previewNames {
-		if dir != "" {
-			name = path.Join(dir, name)
-		}
-		if file := load(source, name); file != nil {
-			return file
-		}
-	}
-	return nil
-}
-
-// safeRel - 把清单里的相对路径规整成主题内路径，越界 / 非法时返回空串
-func safeRel(name string) string {
-	name = strings.TrimSpace(strings.ReplaceAll(name, "\\", "/"))
-	name = strings.TrimPrefix(path.Clean("/"+name), "/")
-	if name == "" || name == "." || strings.Contains(name, "..") {
-		return ""
-	}
-	return name
+	return load(source, PackPreview)
 }
 
 // RemovePack - 卸载一个外部主题（只删 themes/<key>，不动内置主题与数据库记录）

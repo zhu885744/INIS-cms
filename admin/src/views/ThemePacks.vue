@@ -175,7 +175,7 @@
             <span class="step-no">1</span>
             <div>
               <strong>准备目录</strong>
-              <small>主题根目录放 <code>theme.json</code> 清单与 <code>dist/</code> 前端产物，清单里的 <code>preview</code> 指向预览图。</small>
+              <small>主题根目录放 <code>theme.json</code> 清单、<code>dist/</code> 前端产物，以及固定命名的预览图 <code>screenshot.png</code>。</small>
             </div>
           </li>
           <li>
@@ -195,8 +195,9 @@
         </ol>
 
         <pre class="pack-tree">themes/aurora/
-├── theme.json     # 清单：key / name / version / description / author / preview / entry
-└── dist/          # 前端产物目录（默认 dist，可用 entry 改名）
+├── theme.json      # 清单：key / name / version / description / author / entry
+├── screenshot.png  # 预览图（固定文件名，放主题根目录）
+└── dist/           # 前端产物目录（默认 dist，可用 entry 改名）
     ├── index.html
     └── static/...
 </pre>
