@@ -23,6 +23,21 @@ const routes = [
       { path: '', name: 'login', component: () => import('@shared/views/auth/Login.vue'), meta: { title: '登录', panel: 'admin' } }
     ]
   },
+  {
+    // 找回密码也放在后台工程内：/auth/forgot 属于站点，整页跳过去会丢后台上下文，
+    // 开发态（vite 单页兜底）还会被反复重定向
+    path: '/admin/forgot',
+    component: () => import('@shared/layouts/AuthLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'forgot',
+        component: () => import('@shared/auth/pages/ForgotPage.vue'),
+        props: { loginPath: '/admin/login' },
+        meta: { title: '找回密码' }
+      }
+    ]
+  },
   // 必须展开：admin-routes 导出的是「路由数组」，直接写成 adminRoutes 会变成
   // routes 里的一个嵌套数组元素（vue-router 不会拍平），结果 /admin 系列路由根本没有注册，
   // 所有地址都落到下面的兜底重定向 → 兜底再重定向回 /admin/dashboard → 无限递归

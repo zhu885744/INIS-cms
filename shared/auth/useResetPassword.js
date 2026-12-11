@@ -7,8 +7,9 @@ import { toast } from '@shared/utils/toast'
 //
 // options:
 //   onSuccess 重置成功回调；传了就不再自动回登录页（弹层用它切回登录表单）
+//   loginPath 重置成功后跳转的登录页路径（后台在自己工程里传 /admin/login）
 export function useResetPassword(options = {}) {
-  const { onSuccess = null } = options
+  const { onSuccess = null, loginPath = '/auth/login' } = options
 
   const router = useRouter()
 
@@ -84,7 +85,7 @@ export function useResetPassword(options = {}) {
         onSuccess()
         return
       }
-      router?.replace('/auth/login')
+      router?.replace(loginPath)
     } catch {
       // toast 已显示
     } finally {

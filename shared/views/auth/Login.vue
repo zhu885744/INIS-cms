@@ -17,6 +17,13 @@ const redirect = computed(() => (typeof route.query.redirect === 'string' ? rout
 const panel = computed(() => (route.meta?.panel === 'admin' ? 'admin' : ''))
 
 function go(mode) {
+  // 后台工程只构建了 /admin 下的认证页：切到找回密码时在后台内部跳转，
+  // 否则会落到 /auth/forgot 被整页交给站点（开发态还会在兜底重定向上打转）
+  if (panel.value === 'admin') {
+    const target = mode === 'forgot' ? '/admin/forgot' : '/admin/login'
+    router.push(redirect.value ? { path: target, query: { redirect: redirect.value } } : target)
+    return
+  }
   router.push(AUTH_PATHS[mode] || AUTH_PATHS.login)
 }
 </script>

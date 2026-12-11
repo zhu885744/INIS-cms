@@ -84,12 +84,15 @@ import { useResetPassword } from '../useResetPassword.js'
 
 const props = defineProps({
   // inline = 作为弹层内嵌：重置成功后只发 success 事件，由外层切回登录表单
-  inline: { type: Boolean, default: false }
+  inline: { type: Boolean, default: false },
+  // loginPath = 重置成功后的登录页路径（后台页面传 /admin/login，避免跳到站点登录页）
+  loginPath: { type: String, default: '/auth/login' }
 })
 
 const emit = defineEmits(['switch', 'success'])
 
 const { step, form, sending, loading, countdown, sendCode, nextStep, submit } = useResetPassword({
+  loginPath: props.loginPath,
   onSuccess: props.inline ? () => emit('success') : null
 })
 </script>
