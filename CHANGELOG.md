@@ -43,6 +43,7 @@
 - 修复找回密码入口分裂：统一走 `/auth/forgot`，旧后台地址自动跳转
 - 修复本地后台开发登录被拒 403「跨站请求被拒绝」：dev 代理同步改写 Origin 以匹配后端同源校验
 - 修复 `/goods` 不显示装扮商城、装扮兑换 / 佩戴被已废弃的 `enabled` 开关拦住：前后端统一按恒开启处理
+- 修复佩戴装扮仍报「头衔功能未开启」：归一化删掉旧 `enabled` 键后空值被当成 0，佩戴不再读取该废弃开关
 - 修复 gopls 打开 `admin_embed.go` / `theme_embed.go` 提示找不到包：工作区固定传 `-tags=embed`
 - 修复站点白屏且控制台报 `Cannot read properties of undefined (reading '_s')`：子工程残留的独立 `node_modules` 会让 vue / pinia 各打两份，构建时强制只解析根依赖
 - 修复本地 `go run main.go` 不显示前端：未内嵌构建时改为直接读取 `theme/dist` 产物

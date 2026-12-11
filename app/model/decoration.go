@@ -1608,8 +1608,6 @@ func WearDecoration(uid int, decorationId int, text string) (facade.H, error) {
 		return nil, errors.New("请先登录！")
 	}
 
-	config := GetDecorationConfig()
-
 	var deco Decoration
 	if err := facade.DB.Drive().Where("id = ?", decorationId).First(&deco).Error; err != nil {
 		return nil, errors.New("装扮不存在！")
@@ -1621,10 +1619,7 @@ func WearDecoration(uid int, decorationId int, text string) (facade.H, error) {
 		return nil, errors.New("暂不支持的装扮类型！")
 	}
 
-	typeConfig := asStringMap(config[deco.Type])
-	if typeConfig != nil && cast.ToInt(typeConfig["enabled"]) == 0 {
-		return nil, errors.New(DecorationTypeName(deco.Type) + "功能未开启！")
-	}
+	// 旧的 enabled 开关已废弃（GetDecorationConfig 会清掉），这里不再按它拦截佩戴。
 
 	// 拥有校验：系统默认装扮人人可用，其余必须已拥有且未过期
 	if deco.IsDefault != 1 {
