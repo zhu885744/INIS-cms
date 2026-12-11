@@ -183,6 +183,7 @@ func InstallPack(reader io.Reader, size int64, overwrite bool) (Pack, error) {
 		Author:      manifest.Author,
 		Active:      ActivePackKey() == key,
 		HasPreview:  PreviewFile(key) != nil,
+		Settings:    manifest.Settings,
 	}, nil
 }
 

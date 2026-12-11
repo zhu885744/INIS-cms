@@ -148,6 +148,15 @@
                 {{ pack.active ? '已启用' : '启用' }}
               </button>
               <button
+                v-if="pack.active && settingsFields(pack).length"
+                class="btn btn-sm"
+                :disabled="busy"
+                :title="`${pack.name} 主题设置`"
+                @click="openSettings(pack)"
+              >
+                <i class="bi bi-sliders2" /> 设置
+              </button>
+              <button
                 class="btn btn-ghost btn-sm is-danger"
                 :disabled="pack.active || pack.builtin || busy"
                 @click="askRemove(pack)"
@@ -211,6 +220,62 @@
       </p>
     </section>
 
+    <!-- 主题设置：字段由主题清单 theme.json 的 settings 声明，值存站点配置 theme_settings[key] -->
+    <AdminFormDialog
+      v-model:visible="settingsDialog.visible"
+      :title="`${settingsPack?.name || '主题'} 设置`"
+      icon="bi bi-sliders2"
+      width="560px"
+      :confirm-text="editableFields.length ? '保存设置' : '关闭'"
+      :loading="savingSettings"
+      @confirm="saveSettings"
+    >
+      <p v-if="settingsPack?.settings?.description" class="settings-desc">
+        {{ settingsPack.settings.description }}
+      </p>
+      <div v-if="!settingsFields(settingsPack).length" class="settings-empty">
+        该主题没有声明设置项。
+      </div>
+      <div v-else class="form-grid">
+        <template v-for="field in settingsFields(settingsPack)" :key="field.key || field.label">
+          <div v-if="field.type === 'link'" class="form-item">
+            <button type="button" class="btn" @click="goSettingLink(field.url)">
+              <i class="bi bi-box-arrow-up-right" /> {{ field.label }}
+            </button>
+            <p v-if="field.hint" class="form-hint">{{ field.hint }}</p>
+          </div>
+          <div v-else class="form-item">
+            <label class="form-label">{{ field.label || field.key }}</label>
+            <FormCheckbox
+              v-if="field.type === 'switch'"
+              v-model="settingsValues[field.key]"
+              variant="switch"
+              :label="String(settingsValues[field.key] ? '开启' : '关闭')"
+            />
+            <FormSelect
+              v-else-if="field.type === 'select'"
+              v-model="settingsValues[field.key]"
+              :options="field.options || []"
+              :placeholder="field.placeholder || '请选择'"
+            />
+            <FormTextarea
+              v-else-if="field.type === 'textarea'"
+              v-model="settingsValues[field.key]"
+              :placeholder="field.placeholder || ''"
+              rows="4"
+            />
+            <FormInput
+              v-else
+              v-model="settingsValues[field.key]"
+              :type="field.type === 'number' ? 'number' : field.type === 'color' ? 'color' : 'text'"
+              :placeholder="field.placeholder || ''"
+            />
+            <p v-if="field.hint" class="form-hint">{{ field.hint }}</p>
+          </div>
+        </template>
+      </div>
+    </AdminFormDialog>
+
     <ConfirmDialog
       v-model:visible="confirm.visible"
       :title="confirm.title"
@@ -239,7 +304,15 @@
  * 后台固定由 adminui 独立产物托管，所以这里启用任何主题都不会影响当前页面。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import AdminFormDialog from '@/components/AdminFormDialog.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
+import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
+import { saveConfig } from '@shared/api/config'
+import { useSiteStore } from '@shared/stores/site'
 import {
   activateThemePack,
   getThemePacks,
@@ -247,6 +320,9 @@ import {
   removeThemePack
 } from '@/api/theme.js'
 import { toast } from '@shared/utils/toast'
+
+const router = useRouter()
+const siteStore = useSiteStore()
 
 const loading = ref(false)
 const busy = ref(false)
@@ -269,6 +345,75 @@ const confirm = reactive({
   confirmText: '确定',
   action: null
 })
+
+// 主题设置：schema 来自主题清单，值存在站点配置 theme_settings[主题 key]
+const settingsPack = ref(null)
+const settingsDialog = reactive({ visible: false })
+const settingsValues = reactive({})
+const savingSettings = ref(false)
+
+function settingsFields(pack) {
+  return Array.isArray(pack?.settings?.fields) ? pack.settings.fields : []
+}
+
+const editableFields = computed(() => settingsFields(settingsPack.value).filter((field) => field.type !== 'link'))
+
+function fieldDefault(field) {
+  if (field.default !== undefined && field.default !== null) return field.default
+  if (field.type === 'switch') return false
+  return ''
+}
+
+async function openSettings(pack) {
+  settingsPack.value = pack
+  for (const key of Object.keys(settingsValues)) delete settingsValues[key]
+  try {
+    const config = (await siteStore.load(true)) || {}
+    const saved = config.theme_settings?.[pack.key] || {}
+    for (const field of settingsFields(pack)) {
+      if (field.type === 'link') continue
+      const value = saved[field.key]
+      settingsValues[field.key] = value === undefined || value === null ? fieldDefault(field) : value
+    }
+  } catch {
+    toast.warning('站点配置读取失败，已使用主题默认值')
+    for (const field of settingsFields(pack)) {
+      if (field.type !== 'link') settingsValues[field.key] = fieldDefault(field)
+    }
+  }
+  settingsDialog.visible = true
+}
+
+function goSettingLink(url) {
+  settingsDialog.visible = false
+  if (url) router.push(url)
+}
+
+async function saveSettings() {
+  if (!editableFields.value.length) {
+    settingsDialog.visible = false
+    return
+  }
+  savingSettings.value = true
+  try {
+    // 合并最新配置，避免覆盖网站设置 / 菜单 / 侧边栏等其它字段
+    const latest = (await siteStore.load(true)) || {}
+    await saveConfig('Mellow_functions', {
+      ...latest,
+      theme_settings: {
+        ...(latest.theme_settings || {}),
+        [settingsPack.value.key]: { ...settingsValues }
+      }
+    })
+    siteStore.invalidate()
+    settingsDialog.visible = false
+    toast.success('主题设置已保存')
+  } catch (err) {
+    toast.error(err?.msg || '主题设置保存失败')
+  } finally {
+    savingSettings.value = false
+  }
+}
 
 const maxSizeLabel = computed(() => `${Math.round(maxSize.value / (1 << 20))}MB`)
 
@@ -938,6 +1083,37 @@ onMounted(load)
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.75;
+}
+.settings-desc {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.settings-empty {
+  padding: 24px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.settings-desc + .form-grid .form-hint {
+  margin-top: 5px;
+}
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.form-item .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.form-item input[type='color'] {
+  width: 72px;
+  height: 34px;
+  padding: 2px;
 }
 
 @media (max-width: 880px) {

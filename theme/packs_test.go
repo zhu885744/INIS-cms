@@ -342,6 +342,39 @@ func TestActivePackInfo(t *testing.T) {
 	}
 }
 
+// TestThemeSettingsInPack - 主题设置 schema 从清单下发，内置主题提供侧栏入口
+func TestThemeSettingsInPack(t *testing.T) {
+	chdirTemp(t)
+	markInstalled(t)
+
+	builtin := ListPacks()[0]
+	if builtin.Settings == nil || len(builtin.Settings.Fields) != 1 || builtin.Settings.Fields[0].Type != "link" {
+		t.Fatalf("builtin settings = %+v", builtin.Settings)
+	}
+
+	manifest := `{"key":"aurora","name":"Aurora","settings":{"title":"Aurora 设置","fields":[{"key":"accent","label":"强调色","type":"color","default":"#ff0000"}]}}`
+	body := buildZip(t, map[string]string{
+		"theme.json":      manifest,
+		"dist/index.html": "<!doctype html>",
+	})
+	pack, err := InstallPack(bytes.NewReader(body), int64(len(body)), false)
+	if err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if pack.Settings == nil || pack.Settings.Title != "Aurora 设置" || len(pack.Settings.Fields) != 1 {
+		t.Fatalf("installed settings = %+v", pack.Settings)
+	}
+	for _, item := range ListPacks() {
+		if item.Key == "aurora" {
+			if item.Settings == nil || item.Settings.Fields[0].Key != "accent" {
+				t.Fatalf("list settings = %+v", item.Settings)
+			}
+			return
+		}
+	}
+	t.Fatal("aurora not found in packs")
+}
+
 // TestLookupBuiltinSkipsActivePack - 认证页回退只能取内置产物，不能命中当前主题
 func TestLookupBuiltinSkipsActivePack(t *testing.T) {
 	chdirTemp(t)

@@ -67,6 +67,39 @@ type Manifest struct {
 	// 默认 false：后端把认证页入口回退到内置主题，避免第三方主题没写这些页面时
 	// 游客点「登录」只看到自己的 404、站点无法登录。主题确实实现了认证页时再设为 true。
 	AuthPages bool `json:"auth_pages"`
+	// Settings 主题自定义设置表单（由主题作者在清单里声明，后台按 schema 渲染）
+	Settings *ThemeSettings `json:"settings,omitempty"`
+}
+
+// ThemeSettings - 主题设置表单定义
+//
+// 只描述「字段」，不承载值：值按主题 key 存在站点配置 Mellow_functions 的
+// theme_settings 里（见 admin/src/views/ThemePacks.vue），主题运行时自行读取。
+type ThemeSettings struct {
+	Title       string              `json:"title"`
+	Description string              `json:"description,omitempty"`
+	Fields      []ThemeSettingField `json:"fields"`
+}
+
+// ThemeSettingField - 设置项
+//
+// Type 支持 text / textarea / number / switch / select / color / link：
+// link 只提供一个跳转入口（如内置主题的「个性侧边栏」），不写入配置值。
+type ThemeSettingField struct {
+	Key         string               `json:"key"`
+	Label       string               `json:"label"`
+	Type        string               `json:"type"`
+	Default     any                  `json:"default,omitempty"`
+	Options     []ThemeSettingOption `json:"options,omitempty"`
+	Placeholder string               `json:"placeholder,omitempty"`
+	Hint        string               `json:"hint,omitempty"`
+	Url         string               `json:"url,omitempty"`
+}
+
+// ThemeSettingOption - select 类型的选项
+type ThemeSettingOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 // entry - 规整后的产物目录名
@@ -93,6 +126,26 @@ type Pack struct {
 	HasPreview bool `json:"has_preview"`
 	// AuthPages 是否自带认证页；false 时 /auth/* 由内置主题渲染
 	AuthPages bool `json:"auth_pages"`
+	// Settings 主题设置表单；没有声明时后台不显示「设置」按钮
+	Settings *ThemeSettings `json:"settings,omitempty"`
+}
+
+// builtinSettings - 内置 Mellow 的设置入口
+//
+// 侧边栏模块是复杂结构（见 shared/utils/sidebar.js），不适合塞进通用表单 schema，
+// 这里用 link 字段指向它已有的可视化编辑页。
+func builtinSettings() *ThemeSettings {
+	return &ThemeSettings{
+		Title:       "Mellow 主题设置",
+		Description: "内置主题的可视化设置入口",
+		Fields: []ThemeSettingField{{
+			Key:   "sidebar",
+			Label: "个性侧边栏",
+			Type:  "link",
+			Url:   "/admin/system?tab=sidebar",
+			Hint:  "管理前台右侧栏的模块与内容",
+		}},
+	}
 }
 
 // activePackKey - 当前启用的主题 key（从数据库读回后由 SetActivePack 写入）
@@ -289,6 +342,7 @@ func ListPacks() []Pack {
 		Active:      active == PackBuiltinKey,
 		HasPreview:  PreviewFile(PackBuiltinKey) != nil,
 		AuthPages:   true,
+		Settings:    builtinSettings(),
 	}}
 
 	entries, err := os.ReadDir(PacksDir)
@@ -328,6 +382,7 @@ func ListPacks() []Pack {
 			Active:      active == key,
 			HasPreview:  PreviewFile(key) != nil,
 			AuthPages:   manifest.AuthPages,
+			Settings:    manifest.Settings,
 		})
 	}
 

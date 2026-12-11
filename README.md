@@ -180,6 +180,7 @@ themes/aurora/
 - 把上面的目录压成 zip（根目录或唯一一层子目录里有 `theme.json`），在「主题管理」上传即可；
   后端会校验清单、`index.html`、路径（拒绝 `..` / 绝对路径 / 符号链接）与大小（≤32MB）
 - 上传后在列表里点「启用」：写 `config` 表的 `SYSTEM_THEME_PACK`，站点静态产物整套切换，前台刷新即生效
+- 主题可在 `theme.json` 里声明 `settings` 表单（`text` / `textarea` / `number` / `switch` / `select` / `color` / `link`）；启用后卡片出现「设置」按钮，值存站点配置 `theme_settings[主题 key]`，主题运行时从 `siteStore.config.theme_settings` 读取。内置 Mellow 的设置入口指向「个性侧边栏」
 - 内置主题（key 固定 `mellow`）不可卸载；当前使用的主题要先切走才能卸载
 - 未完成安装时始终使用内置主题（安装向导只在 Mellow 产物里）；`/admin` 由独立产物托管，不受主题影响
 - 主题包与安装产物是两件事：换主题不影响「主题配色」（设计 token 存在 `SYSTEM_THEME`）
