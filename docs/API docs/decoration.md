@@ -40,31 +40,26 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
 > ⚠️ `price asc` / `price desc` **不带 `, id` 后缀**。写成 `price desc, id desc` 不在白名单内，
 > 会被静默回退成默认排序（`app/api/controller/decoration.go:28-33`）。
 
-### 功能开关（`SYSTEM_DECORATION`）
+### 配置（`SYSTEM_DECORATION`）
 
-装扮是**唯一带总开关**的模块。开关存在 `Config` 表的 `key = SYSTEM_DECORATION` 记录
-（常量 `model.DecorationConfigKey`，`app/model/decoration.go:498`），读取后由
-`DecorationEnabled()` 判定 `enabled == 1`。
+装扮功能**恒开启**，不再有总开关。配置存在 `Config` 表的 `key = SYSTEM_DECORATION` 记录
+（常量 `model.DecorationConfigKey`），读取时 `normalizeDecorationConfig` 会丢弃已废弃的
+`enabled` / `show_in_goods` / `avatar_frame.enabled` / `title.enabled` /
+`title.allow_custom` / `title.max_length`，老库无需迁移。
 
-默认配置（`app/model/decoration.go:88-104`）：
+当前生效的配置（`app/model/decoration.go:89-104`）：
 
 ```json
-{ "enabled": 1, "show_in_goods": 1, "currency": "integral",
-  "avatar_frame": { "enabled": 1 },
-  "title": { "enabled": 1, "allow_custom": 1, "max_length": 10, "presets": [] } }
+{ "currency": "integral", "title": { "presets": [] } }
 ```
 
-| 字段 | 作用 | 关闭后的表现 |
-| :--- | :--- | :--- |
-| `enabled` | 装扮总开关 | `shop` → **200** + `data = null` + `装扮商城未开启！`；`buy` → **202** `装扮商城未开启！`；`wear` → **202** `装扮功能未开启！` |
-| `show_in_goods` | 积分商城页是否展示装扮分区 | 纯前端显隐（`enabled === 1 && show_in_goods === 1`），不影响接口 |
-| `avatar_frame.enabled` | 头像框分开关 | `wear` 头像框 → **202** `头像框功能未开启！` |
-| `title.enabled` | 头衔分开关 | `wear` 头衔 → **202** `头衔功能未开启！` |
-| `title.allow_custom` / `title.max_length` | 纯样式模板头衔的自填文字开关与长度上限 | 超长 → **202** `头衔最多 N 个字！` |
-| `currency` | 货币标识 | 恒为 `integral`（后台保存时硬编码），仅用于展示 |
+| 字段 | 作用 |
+| :--- | :--- |
+| `currency` | 货币标识，恒为 `integral`（后台保存时硬编码），仅用于展示 |
+| `title.presets` | 后台可编辑的内置头衔模板 |
 
-> `shop` 关闭时返回 **200 + `data = null`**，不是 202；`buy` / `wear` 才是 202。
-> 前端判断顺序：先判 `data === null`，再判 `code`。
+> 积分商城的「装扮」分区、`decoration/shop`、`buy`、`wear` 均不再读取开关；
+> 自填头衔文字统一按「允许自填 + 最多 10 字」处理。
 
 ### 方法总表
 
@@ -110,8 +105,7 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
 | **404** | 资源不存在 | `user-decorations` 的目标用户不存在 |
 | **405** | 方法不允许 | method 不在 allow |
 
-> ⚠️ **`202` 在这个项目里表示「业务拒绝」**（不是「已接受」），前端要按 `code` 弹提示；
-> 而「商城未开启」更特殊：返回 **200** + `data = null`。
+> ⚠️ **`202` 在这个项目里表示「业务拒绝」**（不是「已接受」），前端要按 `code` 弹提示。
 
 ---
 
@@ -133,9 +127,7 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
       "fields": ["text", "image", "scale", "color", "bg", "border", "glow", "icon", "animated"],
       "description": "展示在昵称旁，支持纯文字配色与图片徽章。" }
   ],
-  "config": { "enabled": 1, "show_in_goods": 1, "currency": "integral",
-              "avatar_frame": { "enabled": 1 },
-              "title": { "enabled": 1, "allow_custom": 1, "max_length": 10, "presets": [] } }
+  "config": { "currency": "integral", "title": { "presets": [] } }
 }
 ```
 
@@ -157,7 +149,6 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
 
 - **无分页**：一次返回全部上架装扮，`count = len(list)`；不要传 `page` / `limit`。
 - 排序**固定**为 `sort desc, id asc`（`app/model/decoration.go:182`），不接受 `order` 参数。
-- 装扮商城未开启时不报错：**200** + `data = null` + `装扮商城未开启！`
 - 列表项额外带计算字段：`payload`(map)、`is_default`(bool)、`price`(int)、`stock`(int)、
   `unlimited`、`sold_out`、`duration`、`permanent`、`on_sale`、`buy_reason`
 - `on_sale` / `buy_reason` 推导规则（`app/model/decoration.go:202-215`）：
@@ -280,9 +271,7 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
 
 | msg | 触发条件 |
 | :--- | :--- |
-| `装扮功能未开启！` | 总开关 `SYSTEM_DECORATION.enabled != 1` |
 | `装扮不存在！` / `装扮已下架！` / `暂不支持的装扮类型！` | 装扮校验 |
-| `头像框功能未开启！` / `头衔功能未开启！` | 对应类型的 `enabled == 0` |
 | `你还没有这个装扮，先去商城兑换吧！` | 非默认装扮且无拥有记录 |
 | `该装扮已过期！` | 拥有记录已过期（同时把状态刷成「过期」） |
 | `请填写头衔文字！` / `头衔最多 N 个字！` | 纯样式模板头衔的文字校验 |
@@ -318,7 +307,6 @@ duration, unlock, category, status, sort, is_default, stock, min_exp, json, text
 | msg | 触发条件 |
 | :--- | :--- |
 | `请先登录！` | `uid <= 0`（正常由中间件先拦 401） |
-| `装扮商城未开启！` | 总开关 `enabled != 1` |
 | `装扮不存在！` | `decoration_id` 查不到 |
 | `装扮已下架！` | `status != 1` |
 | `暂不支持的装扮类型！` | `type` 不在类型元数据里 |

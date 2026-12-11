@@ -66,9 +66,8 @@
       >
         <i class="bi bi-bag" aria-hidden="true" /> 积分商品
       </button>
-      <!-- 装扮分区受后台「装扮配置」的总开关与「商城显示」开关控制 -->
+      <!-- 装扮分区恒展示：后端已移除 enabled / show_in_goods 开关 -->
       <button
-        v-if="decorationVisible"
         type="button"
         class="shop-tab"
         :class="{ 'is-active': activeTab === 'decoration' }"
@@ -78,8 +77,7 @@
       </button>
     </div>
 
-    <!-- 装扮分区被后台关闭时，始终回落到积分商品，避免出现空白区 -->
-    <template v-if="activeTab === 'goods' || !decorationVisible">
+    <template v-if="activeTab === 'goods'">
 
     <!-- 商品分类 -->
     <div v-if="categories.length > 1" class="category-bar">
@@ -368,7 +366,7 @@
     </template>
 
     <!-- 装扮商城：头像框 / 头衔（类型分区由后端元数据驱动） -->
-    <DecorationShop v-else-if="decorationVisible" @purchased="onDecorationPurchased" />
+    <DecorationShop v-else @purchased="onDecorationPurchased" />
   </div>
 </template>
 
@@ -396,27 +394,12 @@ import EmptyState from '@shared/components/EmptyState.vue'
 import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
 import DecorationShop from '@/components/DecorationShop.vue'
 import GoodsDetailDialog from '@/components/goods/GoodsDetailDialog.vue'
-import { getDecorationConfig } from '@shared/api/decoration'
 
 const route = useRoute()
 const userStore = useUserStore()
 
 // 商城分区：goods 积分商品 / decoration 装扮
 const activeTab = ref(route.query.tab === 'decoration' ? 'decoration' : 'goods')
-// 装扮分区是否展示（受后台「装扮配置」的 enabled + show_in_goods 控制）
-const decorationVisible = ref(false)
-
-async function loadDecorationConfig() {
-  try {
-    const res = await getDecorationConfig()
-    const data = res?.data || {}
-    decorationVisible.value = Number(data.enabled) === 1 && Number(data.show_in_goods) === 1
-    if (!decorationVisible.value && activeTab.value === 'decoration') activeTab.value = 'goods'
-  } catch {
-    decorationVisible.value = false
-  }
-}
-
 const goodsList = ref([])
 const orders = ref([])
 const balance = ref(0)
@@ -796,7 +779,6 @@ function onDecorationPurchased() {
 }
 
 onMounted(() => {
-  loadDecorationConfig()
   loadGoods()
   loadBalance()
   loadOrders()

@@ -252,9 +252,9 @@ func BuyDecoration(uid int, decorationId int) (result facade.H, err error) {
 	if uid <= 0 {
 		return nil, errors.New("请先登录！")
 	}
-	if cast.ToInt(GetDecorationConfig()["enabled"]) != 1 {
-		return nil, errors.New("装扮商城未开启！")
-	}
+
+	// 注：旧的 enabled / show_in_goods 开关已废弃（GetDecorationConfig 会清掉这些键），
+	// 商城恒开启，不要再按 config["enabled"] 拒绝兑换。
 
 	// 事务外通知管理员用（昵称在事务内读取）
 	nickname, decoName, price := "", "", 0
@@ -1609,9 +1609,6 @@ func WearDecoration(uid int, decorationId int, text string) (facade.H, error) {
 	}
 
 	config := GetDecorationConfig()
-	if cast.ToInt(config["enabled"]) != 1 {
-		return nil, errors.New("装扮功能未开启！")
-	}
 
 	var deco Decoration
 	if err := facade.DB.Drive().Where("id = ?", decorationId).First(&deco).Error; err != nil {

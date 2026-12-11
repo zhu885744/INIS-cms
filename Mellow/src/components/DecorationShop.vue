@@ -221,7 +221,7 @@ async function loadShop() {
     if (activePrice.value) params.price_type = activePrice.value
     const res = await getDecorationShop(params)
     const data = res.data
-    // 后端「装扮商城未开启」等业务性拒绝：200 + 空 data + 说明性 msg
+    // 后端业务性拒绝：200 + 空 data + 说明性 msg（装扮商城现已恒开启）
     if (!data) {
       list.value = []
       loadError.value = res.msg || ''
