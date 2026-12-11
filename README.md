@@ -327,20 +327,33 @@ go build -tags embed -o inis main.go
 
 ### 版本号
 
-后端版本定义在 `app/facade/const.go` 的 `Version`（当前 `1.0.8`）。
+后端版本定义在 `app/facade/const.go` 的 `Version`（当前 `1.1.5`）。
 该变量是 `var`，正式发布时由 GoReleaser 通过 `-ldflags "-X inis/app/facade.Version=<tag>"` 注入，无需手改。
 
 设备签名盐值 `DefaultToken` 可用环境变量 `INIS_DEVICE_TOKEN` 覆盖。
 
 ### 文档
 
-- 在线接口文档：<https://zhuxu.asia/docs/inisdocs>
-- 仓库内文档更详细：`docs/API docs/`（按模块划分）、`docs/功能清单.md`、`docs/socket.md`、`docs/topics.md`、
-  `docs/cache.md`、`docs/database-index.md`、`docs/二次开发规范.md`、`docs/前端主题开发及API调用规范.md`、
-  [`docs/安装部署教程.md`](docs/安装部署教程.md)（部署方式选型 / MySQL 准备 / systemd / Docker / 反代 / 升级与排错）、
-  [`docs/GoReleaser构建与发布.md`](docs/GoReleaser构建与发布.md)（交叉编译 / 内嵌前端 / Docker 镜像 / 发版流程）、
-  [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)（公告 / 广告位 / 社交 / 快捷入口等 HTML 模块示例）、
-  [`docs/主题配色.md`](docs/主题配色.md)（设计 token / 7 套预设 / 派生变量 / 主色联动 / 可读性检查 / API 与二次开发）
+在线接口文档：<https://zhuxu.asia/docs/inisdocs>。仓库内的文档按用途分三类，**先看对应入口文档**即可：
+
+**使用与部署**
+
+- [`docs/安装部署教程.md`](docs/安装部署教程.md)：部署方式选型 / MySQL 准备 / systemd / Docker / 反代 / 升级与排错
+- [`docs/GoReleaser构建与发布.md`](docs/GoReleaser构建与发布.md)：交叉编译 / 内嵌前端 / Docker 镜像 / 发版流程
+- [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)：公告 / 广告位 / 社交 / 快捷入口等 HTML 模块
+
+**开发**
+
+- [`docs/主题开发.md`](docs/主题开发.md)：**主题开发入口**（主题包、构建、认证页、配色、发布与排错）；token 细节见 [`docs/主题配色.md`](docs/主题配色.md)
+- [`docs/后端开发.md`](docs/后端开发.md)：**后端开发入口**（分层、接口约定、鉴权权限、基础设施、新增模块清单）
+- [`docs/API docs/`](docs/API%20docs/)：按模块划分的接口文档；[`docs/功能清单.md`](docs/功能清单.md)：接口 / 数据表快照
+- [`docs/二次开发规范.md`](docs/二次开发规范.md)：缓存 / 通知 / 存储 / 奖励 / 搜索 / 安全专题
+- [`docs/socket.md`](docs/socket.md)、[`docs/topics.md`](docs/topics.md)、[`docs/cache.md`](docs/cache.md)、[`docs/database-index.md`](docs/database-index.md)：专题
+
+**内容与运营**
+
+- [`docs/shortcodes.md`](docs/shortcodes.md)、[`docs/mention.md`](docs/mention.md)、[`docs/自定义表情包.md`](docs/自定义表情包.md)
+
 
 ---
 
@@ -359,6 +372,17 @@ go build -tags embed -o inis main.go
 
 **统一接口约定**：`{ code, msg, data }`；`all` 支持 `page` / `limit` / `order` / `where` / `like` / `withTrashed`；
 标准 CRUD 含 `save`（upsert）、`remove`（软删除）、`restore`、`delete`（物理删除）、`clear`（清空回收站）。
+
+---
+
+## 日常使用
+
+1. **首次安装**：启动后访问 <http://localhost:8642>，在向导里填管理员账号与密码、数据库连接；完成后向导自动失效。
+2. **进后台**：访问 `/admin/login`，输入一次密码即同时签发前台与后台会话，登录后到 `/admin/dashboard`。后台会话默认 2 小时，过期后弹窗重新验证密码即可（无需重新登录站点）。
+3. **发内容**：左侧「文章管理 / 独立页面 / 动态管理」写文章与页面；内容里的短代码见 [`docs/shortcodes.md`](docs/shortcodes.md)，@提及见 [`docs/mention.md`](docs/mention.md)。
+4. **换外观**：「系统配置 → 主题配色」改设计 token，全站立即换肤；「主题管理」`/admin/themes` 上传 zip 安装 / 启用第三方主题，前台刷新生效而后台不变。细节见 [`docs/主题开发.md`](docs/主题开发.md)。
+5. **配权限**：「安全中心 → 权限规则 / 权限分组 / 后台页面管理」分别管接口权限、页面可见范围与菜单项；`root=1` 的分组是越权分组，不要给普通管理员。
+6. **运营与排查**：积分商城 / 装扮商城、签到、勋章、私信与举报在左侧对应模块；「日志」看运行错误，「系统配置」改站点参数；前端资源不刷新时先硬刷新浏览器，再检查 `theme/dist` 与二进制是否重新构建。
 
 ---
 
