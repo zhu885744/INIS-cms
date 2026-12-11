@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"inis/app/facade"
 
@@ -268,5 +269,76 @@ func TestLookupUsesActivePack(t *testing.T) {
 	}
 	if Lookup("/static/a.js") != nil {
 		t.Fatal("builtin should not contain pack asset")
+	}
+}
+
+// TestAuthPagesFallback - 主题没声明 auth_pages 时，认证页入口回退内置主题
+func TestAuthPagesFallback(t *testing.T) {
+	chdirTemp(t)
+	markInstalled(t)
+
+	install := func(manifest string) {
+		t.Helper()
+		body := buildZip(t, map[string]string{
+			"theme.json":      manifest,
+			"dist/index.html": "<!doctype html><title>aurora</title>",
+		})
+		if _, err := InstallPack(bytes.NewReader(body), int64(len(body)), true); err != nil {
+			t.Fatalf("install: %v", err)
+		}
+	}
+
+	install(`{"key":"aurora","name":"Aurora"}`)
+	if err := SetActivePack("aurora"); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	if ActivePackAuthPages() {
+		t.Fatal("未声明 auth_pages 时应回退内置认证页")
+	}
+
+	install(`{"key":"aurora","name":"Aurora","auth_pages":true}`)
+	if err := SetActivePack("aurora"); err != nil {
+		t.Fatalf("reactivate: %v", err)
+	}
+	if !ActivePackAuthPages() {
+		t.Fatal("声明 auth_pages 后应使用主题自己的认证页")
+	}
+
+	// 内置主题恒为 true
+	if err := SetActivePack(PackBuiltinKey); err != nil {
+		t.Fatalf("back to builtin: %v", err)
+	}
+	if !ActivePackAuthPages() {
+		t.Fatal("builtin should always provide auth pages")
+	}
+}
+
+// TestLookupBuiltinSkipsActivePack - 认证页回退只能取内置产物，不能命中当前主题
+func TestLookupBuiltinSkipsActivePack(t *testing.T) {
+	chdirTemp(t)
+	markInstalled(t)
+
+	body := buildZip(t, map[string]string{
+		"theme.json":      `{"key":"aurora","name":"Aurora"}`,
+		"dist/index.html": "<!doctype html><title>AURORA THEME</title>",
+	})
+	if _, err := InstallPack(bytes.NewReader(body), int64(len(body)), false); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if err := SetActivePack("aurora"); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	old := dist
+	dist = fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<title>BUILTIN THEME</title>")},
+	}
+	t.Cleanup(func() { dist = old })
+
+	if file := Lookup("/index.html"); file == nil || !strings.Contains(string(file.Body), "AURORA THEME") {
+		t.Fatal("Lookup should prefer active pack")
+	}
+	if file := LookupBuiltin("/index.html"); file == nil || !strings.Contains(string(file.Body), "BUILTIN THEME") {
+		t.Fatal("LookupBuiltin should skip active pack")
 	}
 }

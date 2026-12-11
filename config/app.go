@@ -308,6 +308,21 @@ func notRoute(Gin *gin.Engine) {
 			return
 		}
 
+		// 认证页兜底：外部主题没声明自带认证页（theme.json 的 auth_pages）时，
+		// 入口 HTML 改用内置主题，由内置 SPA 路由渲染 /auth/login 等页面。
+		// 不做这层兜底的话，第三方主题少写登录 / 注册页时，游客点「登录」
+		// 只会看到主题自己的 404，站点无法登录。
+		if isAuthRoute(path) && !theme.ActivePackAuthPages() {
+			if theme.ServeBuiltin(ctx, "/index.html") {
+				return
+			}
+			// 不内嵌部署：内置产物在 public/ 下，顺序与 handleThemeRoute 一致
+			if utils.File().Exist("public/index.html") {
+				writeThemePage(ctx, "public/index.html", path)
+				return
+			}
+		}
+
 		// 内嵌主题（go build -tags embed 时才有内容）：命中就直接返回。
 		// 放在写状态码之前，这样命中浏览器缓存时还能回 304；
 		// 没打包（默认构建）或没命中时，继续走下面原有的「读 public 目录」逻辑。
@@ -455,6 +470,23 @@ func loadThemeRouteIgnore() {
 		seen[item] = true
 		themeRouteIgnore = append(themeRouteIgnore, item)
 	}
+}
+
+// authRoutePrefixes - 认证页路径前缀（登录 / 注册 / 找回密码 / 第三方回调）
+//
+// 这些页面是「能登录站点」的最低要求，主题可以不实现，但不能因此让站点锁死：
+// 外部主题没在 theme.json 里声明 auth_pages 时，入口 HTML 回退内置主题
+// （见 NoRoute 与 theme.ActivePackAuthPages）。
+var authRoutePrefixes = []string{"/auth"}
+
+// isAuthRoute - 是否命中认证页前缀
+func isAuthRoute(path string) bool {
+	for _, prefix := range authRoutePrefixes {
+		if path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // handleThemeRoute 主题前端路由回退（history 模式 SPA）

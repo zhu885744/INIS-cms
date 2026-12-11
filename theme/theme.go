@@ -118,16 +118,31 @@ func ServeFile(ctx *gin.Context, file *File) {
 // 第 1 步没命中时继续走内置，是为了「第三方主题少打几个文件（favicon、占位图）时站点不会 404」；
 // 带 hash 的构建产物文件名各不相同，实际几乎不会串用。
 func Lookup(urlPath string) *File {
+	return lookup(urlPath, true)
+}
+
+// LookupBuiltin - 只查内置主题（不看当前启用的外部主题）
+//
+// 认证页回退用：第三方主题没实现 /auth/* 时，入口 HTML 必须来自内置主题，
+// 否则主题自己的 SPA 路由会把「登录 / 注册」渲染成 404，站点无法登录。
+func LookupBuiltin(urlPath string) *File {
+	return lookup(urlPath, false)
+}
+
+// lookup - Lookup 的共用实现；includeActive 为 false 时跳过外部主题
+func lookup(urlPath string, includeActive bool) *File {
 	name, ok := themePath(urlPath)
 	if !ok {
 		return nil
 	}
 
 	// 1. 当前启用的外部主题（未安装时 ActivePackKey 恒为内置，安装向导不会被第三方主题吞掉）
-	if key := ActivePackKey(); key != PackBuiltinKey {
-		if source := packEntryFS(key); source != nil {
-			if file := loadIn(source, name); file != nil {
-				return file
+	if includeActive {
+		if key := ActivePackKey(); key != PackBuiltinKey {
+			if source := packEntryFS(key); source != nil {
+				if file := loadIn(source, name); file != nil {
+					return file
+				}
 			}
 		}
 	}
@@ -143,6 +158,18 @@ func Lookup(urlPath string) *File {
 
 	return loadIn(source, name)
 }
+
+// ServeBuiltin - 只从内置主题取文件并写进响应，命中返回 true
+func ServeBuiltin(ctx *gin.Context, urlPath string) bool {
+	file := LookupBuiltin(urlPath)
+	if file == nil {
+		return false
+	}
+
+	ServeFile(ctx, file)
+	return true
+}
+
 
 // loadIn - 在文件系统里读文件，兼容「目录形式」的地址（/user/profile → user/profile/index.html）
 func loadIn(source fs.FS, name string) *File {

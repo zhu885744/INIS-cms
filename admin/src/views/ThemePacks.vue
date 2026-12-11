@@ -132,6 +132,7 @@
               <span class="meta-item"><i class="bi bi-hash" aria-hidden="true" /><code>{{ pack.key }}</code></span>
               <span class="meta-item"><i class="bi bi-tag" aria-hidden="true" />{{ versionLabel(pack) }}</span>
               <span v-if="pack.author" class="meta-item"><i class="bi bi-person" aria-hidden="true" />{{ pack.author }}</span>
+              <span v-if="!pack.builtin && !pack.auth_pages" class="meta-item"><i class="bi bi-shield-lock" aria-hidden="true" />登录页用内置</span>
             </p>
 
             <p class="pack-desc">{{ pack.description || '暂无说明' }}</p>
@@ -204,6 +205,8 @@
       <p class="form-hint">
         主题包只能解压到 <code>themes/&lt;key&gt;/</code>，不允许绝对路径、<code>..</code>、符号链接；
         单个包不超过 {{ maxSizeLabel }}。启用后如需回滚，切回「Mellow（内置）」即可。
+        主题没实现登录 / 注册页时不用管，<code>/auth/*</code> 会自动使用内置主题的认证页；
+        自己实现了这些页面，再在清单里声明 <code>"auth_pages": true</code>。
       </p>
     </section>
 

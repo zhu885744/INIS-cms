@@ -62,6 +62,11 @@ type Manifest struct {
 	Preview string `json:"preview"`
 	// Entry 产物目录（相对主题根目录，默认 dist）
 	Entry string `json:"entry"`
+	// AuthPages 主题是否自带 /auth/* 认证页（登录 / 注册 / 找回密码 / 第三方回调）
+	//
+	// 默认 false：后端把认证页入口回退到内置主题，避免第三方主题没写这些页面时
+	// 游客点「登录」只看到自己的 404、站点无法登录。主题确实实现了认证页时再设为 true。
+	AuthPages bool `json:"auth_pages"`
 }
 
 // entry - 规整后的产物目录名
@@ -86,6 +91,8 @@ type Pack struct {
 	Active bool `json:"active"`
 	// HasPreview 是否有预览图（前端据此决定显示图片还是占位）
 	HasPreview bool `json:"has_preview"`
+	// AuthPages 是否自带认证页；false 时 /auth/* 由内置主题渲染
+	AuthPages bool `json:"auth_pages"`
 }
 
 // activePackKey - 当前启用的主题 key（从数据库读回后由 SetActivePack 写入）
@@ -116,6 +123,25 @@ func ActivePackKey() string {
 		return PackBuiltinKey
 	}
 	return key
+}
+
+// ActivePackAuthPages - 当前启用的主题是否自带认证页
+//
+// 内置主题恒为 true；外部主题看清单里的 auth_pages（缺省 false）。
+// 返回 false 时，/auth/* 的入口 HTML 由内置主题提供（见 config/app.go NoRoute），
+// 页面本身仍在内置 SPA 路由里渲染，URL 不变，登录态与接口调用都不受影响。
+func ActivePackAuthPages() bool {
+	key := ActivePackKey()
+	if key == PackBuiltinKey {
+		return true
+	}
+
+	manifest, err := readManifest(key)
+	if err != nil {
+		return false
+	}
+
+	return manifest.AuthPages
 }
 
 // SetActivePack - 设置启用主题（只改内存；落库由 model 层负责）
@@ -240,6 +266,7 @@ func ListPacks() []Pack {
 		BuiltIn:     true,
 		Active:      active == PackBuiltinKey,
 		HasPreview:  PreviewFile(PackBuiltinKey) != nil,
+		AuthPages:   true,
 	}}
 
 	entries, err := os.ReadDir(PacksDir)
@@ -278,6 +305,7 @@ func ListPacks() []Pack {
 			Author:      manifest.Author,
 			Active:      active == key,
 			HasPreview:  PreviewFile(key) != nil,
+			AuthPages:   manifest.AuthPages,
 		})
 	}
 
