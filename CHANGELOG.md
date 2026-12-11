@@ -8,6 +8,7 @@
 - 新增 `/theme-preview/:key`：主题列表展示清单里的预览图，缺图时前端显示占位
 - 新增主题清单 `auth_pages` 声明：主题未自带登录 / 注册页时，`/auth/*` 入口自动回退内置主题，站点不会因换主题而无法登录
 - 新增 `@shared/auth` 公共认证钩子：`useAuth` / `AuthDialog` / `useLogin` / `useRegister` / `useResetPassword`，主题可零界面内置登录、注册、找回密码
+- 新增后台「菜单设置」：多菜单组、主菜单标记与克隆，菜单项支持内容类型、层级与拖拽排序
 
 ### 优化
 
@@ -19,6 +20,7 @@
 - 整理文档体系：新增主题开发、后端开发统一入口，完善 README 使用指引与文档索引
 - 主题开发文档补充 `theme.json` 完整示例与最简示例
 - 主题预览图统一为根目录 `screenshot.png`，不再读取清单里的 `preview` 字段
+- 原「网站表单设置」拆为「菜单设置」与「个性侧边栏」两个独立分页
 - 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/`、共用核心 `shared/` 分目录维护，三者为根目录 npm workspace
 - 后台不再由主题工程构建：`npm run build -w admin` 产出 `admin/dist` 并同步到 `adminui/dist`，站点构建不再包含任何后台页面
 - 共用 api / stores / utils / 通用组件收进 `shared/`，两个工程分别用 `@shared` 引用；`@` 只指向各自工程 `src`

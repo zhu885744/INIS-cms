@@ -256,7 +256,7 @@
     <section class="card card-pad">
       <div class="config-foot">
         <span class="save-hint">
-          修改后需点击保存才会写入配置，前台会立即读取最新值；自定义菜单与个性侧边栏在「网站表单设置」里可视化调整
+          修改后需点击保存才会写入配置，前台会立即读取最新值；导航菜单与个性侧边栏分别在系统配置的「菜单设置」「个性侧边栏」里调整
         </span>
         <button class="btn" :disabled="saving" @click="resetGlobalConfig">重置</button>
         <button class="btn btn-primary" :disabled="saving" @click="saveGlobalConfig">
@@ -443,8 +443,8 @@ async function getGlobalConfig() {
         show_back_to_top: config.float_buttons?.show_back_to_top !== false,
         buttons: config.float_buttons?.buttons || []
       }
-      // 自定义菜单 / 个性侧边栏已抽到「网站表单设置」（components/SiteLayoutForm.vue）：
-      // 本表单不再读写 custom_menus / sidebar，保存时靠合并最新配置把它们原样保留
+      // 导航菜单 / 个性侧边栏分别由 SiteMenuForm / SiteLayoutForm 管理：
+      // 本表单不再读写 menu_groups / custom_menus / sidebar，保存时靠合并最新配置原样保留
     }
   } catch {
     toast.error('获取网站设置失败')

@@ -5,16 +5,16 @@
       <div class="toolbar-main">
         <span class="toolbar-badge"><i class="bi bi-layout-three-columns" /></span>
         <div>
-          <h3 class="toolbar-title">网站布局</h3>
+          <h3 class="toolbar-title">{{ sidebarOnly ? '个性侧边栏' : '网站布局' }}</h3>
           <p class="toolbar-desc">
-            左栏自定义菜单、右栏个性侧边栏；下面按前台的栏宽比例预览，点选元素即可在下方属性面板里改，
-            拖拽或上下箭头调整顺序。中栏内容区只作布局参考，不可编辑
+            右栏个性侧边栏：按前台栏宽比例预览，点选模块即可在下方属性面板里改，
+            拖拽或上下箭头调整顺序。中栏内容区只作布局参考，不可编辑；导航菜单请到「菜单设置」管理。
           </p>
         </div>
       </div>
 
       <div class="toolbar-side">
-        <span class="pill is-quiet">菜单 {{ menus.length }} 项</span>
+        <span v-if="!sidebarOnly" class="pill is-quiet">菜单 {{ menus.length }} 项</span>
         <span class="pill is-quiet">侧栏 {{ sidebar.modules.length }} 个模块</span>
         <span class="pill" :class="sidebar.enabled ? 'is-on' : 'is-off'">
           <i class="bi bi-dot" /> 右侧栏{{ sidebar.enabled ? '已启用' : '已关闭' }}
@@ -42,9 +42,9 @@
 
       <div v-if="loading" class="tip-line"><span class="spinner" /> 正在读取站点配置…</div>
 
-      <div v-else class="canvas">
-        <!-- ---------- 左栏：站点信息 + 自定义菜单 ---------- -->
-        <div class="col col-left">
+      <div v-else class="canvas" :class="{ 'is-sidebar-only': sidebarOnly }">
+        <!-- ---------- 左栏：站点信息 + 自定义菜单（sidebarOnly 时隐藏） ---------- -->
+        <div v-if="!sidebarOnly" class="col col-left">
           <div class="site-head">
             <div class="site-title">{{ siteTitle }}</div>
             <div class="site-desc">{{ siteDesc }}</div>
@@ -426,11 +426,10 @@ import FormSelect from '@shared/components/form/FormSelect.vue'
 import FormTextarea from '@shared/components/form/FormTextarea.vue'
 import FormInput from '@shared/components/form/FormInput.vue'
 /**
- * 网站布局（系统配置 → 网站表单设置）
+ * 个性侧边栏（系统配置 → 个性侧边栏）
  *
- * 把原来「网站设置」里的两块表单（自定义菜单 / 个性侧边栏）抽出来，改成
- * **所见即所得** 的画布：左栏菜单、中栏内容示意、右栏侧边模块，栏宽比例与前台一致，
- * 点选元素弹出属性弹窗编辑（不占页面高度），拖拽或上下箭头调整顺序。
+ * 原「网站表单设置」的右栏。菜单部分已迁到「菜单设置」（SiteMenuForm.vue），
+ * 本组件通过 sidebarOnly 隐藏左栏，只保留侧边模块的可视化编辑。
  *
  * 数据仍然是 config 表的 Mellow_functions 一条记录：
  * - custom_menus：[{ id, name, icon, url, target: 'internal' | 'external' }]
@@ -454,6 +453,11 @@ import {
   sidebarModuleTitle,
   sidebarTypeMeta
 } from '@shared/utils/sidebar'
+
+// sidebarOnly：作为「个性侧边栏」独立页使用时隐藏菜单栏（菜单已由 SiteMenuForm 管理）
+const props = defineProps({
+  sidebarOnly: { type: Boolean, default: false }
+})
 
 const siteStore = useSiteStore()
 
@@ -915,6 +919,9 @@ onMounted(load)
   grid-template-columns: 200px minmax(0, 1fr) 232px;
   gap: 14px;
   align-items: start;
+}
+.canvas.is-sidebar-only {
+  grid-template-columns: minmax(0, 1fr) 232px;
 }
 .col {
   display: flex;
