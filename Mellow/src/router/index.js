@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { authPages } from '@shared/auth/routes.js'
 import { progressStart, progressDone } from '@shared/utils/progress'
 import { applyRouteTitle } from '@shared/utils/pageTitle'
 import { closeLightbox } from '@shared/utils/lightbox'
@@ -212,9 +213,8 @@ const routes = [
     path: '/auth',
     component: () => import('@shared/layouts/AuthLayout.vue'),
     children: [
-      { path: 'login', name: 'login', component: () => import('@shared/views/auth/Login.vue') },
-      { path: 'register', name: 'register', component: () => import('@/views/auth/Register.vue') },
-      { path: 'forgot', name: 'forgot', component: () => import('@/views/auth/Forgot.vue') },
+      // 登录 / 注册 / 找回密码：认证页已收进 @shared/auth，主题可直接复用
+      ...authPages,
       // 第三方登录回调页（QQ / GitHub / Gitee 授权后跳回，见 views/auth/OAuth.vue）
       // 必须与其他 auth 子页同一个回调地址，因此不带 query（平台信息记在 sessionStorage）
       { path: 'oauth', name: 'auth-oauth', component: () => import('@/views/auth/OAuth.vue') }

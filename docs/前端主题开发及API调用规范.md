@@ -43,6 +43,66 @@ themes/aurora/
   因为 `/install` 只存在于 Mellow 产物里
 - 「主题配色」（`SYSTEM_THEME`）与主题包无关：设计 token 换肤对任何主题都生效
 
+### 认证钩子（@shared/auth）
+
+登录 / 注册 / 找回密码的逻辑与界面都在 `shared/auth/`，主题按需取用，
+不必重写接口调用、验证码倒计时、token 持久化与登录后回跳。
+
+主题工程需与 Mellow 同构：`@shared` 指向仓库根目录的 `shared/`（见 `Mellow/vite.config.js`）。
+
+**方式 A：零界面，弹层内置（推荐）**
+
+```vue
+<!-- App.vue：整个应用挂一次 -->
+<AuthDialog />
+```
+
+```js
+import { useAuth } from '@shared/auth'
+
+const { openAuth } = useAuth()
+openAuth('login', { redirect: route.fullPath }) // 登录
+openAuth('register')                            // 注册
+openAuth('forgot')                              // 找回密码
+```
+
+`/auth/*` 路由不存在时，`shared/api/request.js` 的 401 / 退出登录也会自动打开这个弹层，
+主题不需要再注册登录路由。
+
+**方式 B：保留独立页面**
+
+```js
+import { authPages } from '@shared/auth'
+import AuthLayout from '@shared/layouts/AuthLayout.vue'
+
+{ path: '/auth', component: AuthLayout, children: [...authPages] }
+```
+
+路由名为 `login` / `register` / `forgot`，路径可用 `AUTH_PATHS` 取。
+用了这种方式，`theme.json` 记得声明 `"auth_pages": true`；只用弹层则保持默认 `false`。
+
+**方式 C：只复用逻辑，自己写界面**
+
+```js
+import { useLogin, useRegister, useResetPassword } from '@shared/auth'
+
+const { account, password, loading, loginByPassword } = useLogin()
+const { form, sendCode, submit } = useRegister()
+const { step, form, sendCode, nextStep, submit } = useResetPassword()
+```
+
+`useLogin` 支持 `password` / `code` 两种方式（`loginMode` + `loginByPassword` / `loginByCode`），
+`useRegister` 返回 `notice`（后台开启人工审核时的提示），`useResetPassword` 的 `step` 表示「验证身份 / 设置新密码」。
+
+**方式 D：单独使用现成表单**
+
+`LoginPanel` / `RegisterPanel` / `ForgotPanel` 可直接放进自己的弹窗或页面；
+传 `inline` 后成功后只发 `success` 事件，不会自动跳转。三者都会在「登录 ↔ 注册 ↔ 找回密码」之间发 `switch` 事件。
+
+界面使用 `shared/assets/styles.css` 里的设计 token（`--bg-card`、`--text`、`--primary`、`--radius-lg` 等），
+主题沿用 Mellow 的 token 即可直接得到配套的浅色 / 深色样式。
+
+
 分类、标签、文章等路径规范
 /archives/:id    文章详情
 /:key            独立页面

@@ -17,7 +17,7 @@
     </div>
 
     <!-- 第一步：发送验证码 -->
-    <form v-if="step === 1" class="auth-form" @submit.prevent="onSendCode">
+    <form v-if="step === 1" class="auth-form" @submit.prevent="nextStep">
       <div class="form-item">
         <label class="form-label">邮箱 / 手机号 *</label>
         <FormInput v-model="form.social" required placeholder="已注册的邮箱或手机号" />
@@ -31,7 +31,7 @@
             type="button"
             class="btn"
             :disabled="sending || countdown > 0"
-            @click="onSendCode(false)"
+            @click="sendCode"
           >
             {{ countdown > 0 ? `${countdown}s 后重试` : '发送验证码' }}
           </button>
@@ -44,7 +44,7 @@
     </form>
 
     <!-- 第二步：重置密码 -->
-    <form v-else class="auth-form" @submit.prevent="onSubmit">
+    <form v-else class="auth-form" @submit.prevent="submit">
       <div class="form-item">
         <label class="form-label">新密码 *</label>
         <FormInput
@@ -72,85 +72,26 @@
     <AuthAgreement />
 
     <div class="auth-bottom">
-      想起来了？<router-link to="/auth/login">立即登录</router-link>
+      想起来了？<button type="button" class="link link-btn" @click="emit('switch', 'login')">立即登录</button>
     </div>
   </div>
 </template>
 
 <script setup>
 import FormInput from '@shared/components/form/FormInput.vue'
-import { ref, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { resetPasswordSendCode, resetPassword } from '@shared/api/comm'
-import { toast } from '@shared/utils/toast'
 import AuthAgreement from '@shared/components/AuthAgreement.vue'
+import { useResetPassword } from '../useResetPassword.js'
 
-const router = useRouter()
-
-const step = ref(1)
-const sending = ref(false)
-const loading = ref(false)
-const countdown = ref(0)
-let timer = null
-
-const form = ref({
-  social: '',
-  code: '',
-  password: '',
-  password2: ''
+const props = defineProps({
+  // inline = 作为弹层内嵌：重置成功后只发 success 事件，由外层切回登录表单
+  inline: { type: Boolean, default: false }
 })
 
-async function onSendCode(e) {
-  e?.preventDefault?.()
-  if (!form.value.social) {
-    toast.warning('请输入邮箱或手机号')
-    return
-  }
+const emit = defineEmits(['switch', 'success'])
 
-  // 如果是直接提交 step1
-  if (typeof e === 'object' && e?.type === 'submit') {
-    if (!form.value.code) {
-      toast.warning('请输入验证码')
-      return
-    }
-    step.value = 2
-    return
-  }
-
-  sending.value = true
-  try {
-    await resetPasswordSendCode(form.value.social)
-    toast.success('验证码已发送，请注意查收')
-    countdown.value = 60
-    timer = setInterval(() => {
-      countdown.value -= 1
-      if (countdown.value <= 0) clearInterval(timer)
-    }, 1000)
-  } catch {} finally {
-    sending.value = false
-  }
-}
-
-async function onSubmit() {
-  if (!form.value.password || form.value.password.length < 6) {
-    toast.warning('密码至少 6 位')
-    return
-  }
-  if (form.value.password !== form.value.password2) {
-    toast.warning('两次密码不一致')
-    return
-  }
-  loading.value = true
-  try {
-    await resetPassword(form.value.social, form.value.code, form.value.password)
-    toast.success('密码重置成功，请重新登录')
-    router.replace('/auth/login')
-  } catch {} finally {
-    loading.value = false
-  }
-}
-
-onUnmounted(() => clearInterval(timer))
+const { step, form, sending, loading, countdown, sendCode, nextStep, submit } = useResetPassword({
+  onSuccess: props.inline ? () => emit('success') : null
+})
 </script>
 
 <style scoped>
@@ -216,6 +157,16 @@ onUnmounted(() => clearInterval(timer))
 }
 .code-row .input {
   flex: 1;
+}
+.link-btn {
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.link-btn:hover {
+  color: var(--primary);
 }
 .auth-bottom {
   text-align: center;

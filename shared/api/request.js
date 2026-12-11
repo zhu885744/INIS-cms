@@ -8,6 +8,7 @@ import { showAuthDialog, clearLocalAuthData } from '@shared/utils/authDialog'
 import { logoutState } from '@shared/utils/authFlow'
 import { requestSliderCaptcha } from '@shared/utils/captchaGate'
 import { API_BASE_URL, API_ROOT_URL } from '@shared/utils/runtimeConfig'
+import { openAuth } from '@shared/auth/useAuth'
 
 // 与 stores/user.js、Login.vue、Register.vue 保持一致的 token cookie 名
 export const TOKEN_NAME = 'INIS_LOGIN_TOKEN'
@@ -140,6 +141,19 @@ const enterInstallGate = () => {
   }
 }
 
+// gotoLogin - 跳转登录页；主题没注册 login 路由时改用公共认证弹层
+//
+// 主题可以只挂 <AuthDialog /> 而不注册 /auth/*：这时 router.hasRoute('login') 为 false，
+// 401 / 退出登录后的跳转必须走 openAuth，否则 vue-router 会因找不到命名路由报错。
+function gotoLogin(redirectPath) {
+  const router = getAppRouter()
+  if (router?.hasRoute && router.hasRoute('login')) {
+    Promise.resolve(router.push({ name: 'login', query: { redirect: redirectPath } })).catch(() => {})
+    return
+  }
+  openAuth('login', { redirect: redirectPath })
+}
+
 // 是否正在登出中，防止重复触发
 let isLoggingOut = false
 
@@ -156,7 +170,7 @@ const handleLogout = () => {
     const router = getAppRouter()
     const current = router?.currentRoute.value
     if (current?.meta?.auth) {
-      router.push({ name: 'login', query: { redirect: current.fullPath } })
+      gotoLogin(current.fullPath)
     }
   }
   setTimeout(() => { isLoggingOut = false }, 2000)
@@ -171,7 +185,7 @@ const confirmClearAndRelogin = () => {
   const router = getAppRouter()
   const current = router?.currentRoute.value
   if (router) {
-    router.push({ name: 'login', query: { redirect: current?.fullPath || '/' } })
+    gotoLogin(current?.fullPath || '/')
   } else {
     window.location.assign('/')
   }

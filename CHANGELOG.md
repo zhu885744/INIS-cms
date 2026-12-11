@@ -7,6 +7,7 @@
 - 新增主题包管理：后台「系统配置 → 主题管理」可上传 zip 安装、预览、启用与卸载，站点整套切换前端产物（`themes/<key>/theme.json` + `dist`）
 - 新增 `/theme-preview/:key`：主题列表展示清单里的预览图，缺图时前端显示占位
 - 新增主题清单 `auth_pages` 声明：主题未自带登录 / 注册页时，`/auth/*` 入口自动回退内置主题，站点不会因换主题而无法登录
+- 新增 `@shared/auth` 公共认证钩子：`useAuth` / `AuthDialog` / `useLogin` / `useRegister` / `useResetPassword`，主题可零界面内置登录、注册、找回密码
 
 ### 优化
 
@@ -17,6 +18,7 @@
 - 构建脚本同步产出 `theme/dist` 与 `adminui/dist`，`go run` 时按需构建两者
 - 根目录 `npm install` 一次装齐三个前端工程依赖，`npm run dev` / `dev:admin` / `build:admin` 由 workspace 脚本转发
 - 后台内的前台页面入口（返回前台、个人资料、签到、动态、小黑屋等）改为整页跳转，不再被后台路由兜底
+- 登录 / 注册 / 找回密码页迁入 `shared/`，页面只做薄壳；401 或退出登录时未注册 `login` 路由则自动打开认证弹层
 - 主题文件按「启用主题 → 内置 Mellow」逐层回退，未安装或产物缺失（缺 `index.html`）时自动落回内置主题
 - 本地 `go run` 启动时按需构建前端并同步 `theme/dist`，不再需要手动打包拷贝
 - 启动时在控制台打印面板访问地址 `http://127.0.0.1:<端口>` 与 `http://localhost:<端口>`

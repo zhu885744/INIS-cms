@@ -7,10 +7,10 @@
     <div v-if="notice" class="notice">
       <i class="bi bi-hourglass-split notice-icon" />
       <p class="notice-text">{{ notice.message }}</p>
-      <router-link to="/auth/login" class="btn btn-primary btn-block btn-lg notice-action">去登录</router-link>
+      <button type="button" class="btn btn-primary btn-block btn-lg notice-action" @click="emit('switch', 'login')">去登录</button>
     </div>
 
-    <form v-else class="auth-form" @submit.prevent="handleRegister">
+    <form v-else class="auth-form" @submit.prevent="onSubmit">
       <div class="form-item">
         <label class="form-label">邮箱 / 手机号 *</label>
         <FormInput
@@ -66,105 +66,41 @@
     <SocialLogin mode="register" />
 
     <div class="auth-bottom">
-      已有账号？<router-link to="/auth/login">立即登录</router-link>
+      已有账号？<button type="button" class="link link-btn" @click="emit('switch', 'login')">立即登录</button>
     </div>
   </div>
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import FormInput from '@shared/components/form/FormInput.vue'
-import { ref, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { register, registerSendCode } from '@shared/api/comm'
-import { useUserStore } from '@shared/stores/user'
-import { toast } from '@shared/utils/toast'
-import { finishPendingBind } from '@shared/utils/oauth'
 import AuthAgreement from '@shared/components/AuthAgreement.vue'
 import SocialLogin from '@shared/components/SocialLogin.vue'
+import { toast } from '@shared/utils/toast'
+import { useRegister } from '../useRegister.js'
 
-const router = useRouter()
-const userStore = useUserStore()
-
-const form = ref({
-  social: '',
-  code: '',
-  password: '',
-  password2: ''
+const props = defineProps({
+  // inline = 作为弹层内嵌：成功后只发 success 事件，由外层关闭弹层，不自动跳转
+  inline: { type: Boolean, default: false }
 })
 
-const loading = ref(false)
-const sending = ref(false)
-const countdown = ref(0)
-let timer = null
+const emit = defineEmits(['switch', 'success'])
 
+const { form, loading, sending, countdown, notice, sendCode, submit } = useRegister({
+  onSuccess: props.inline ? (data) => emit('success', data) : null
+})
+
+// 协议勾选属于界面状态，不放进 composable
 const agreed = ref(false)
 const agreeRef = ref(null)
 
-// 注册结果需要后续确认时的提示（后台开启「人工审核」才会出现）
-const notice = ref(null)
-
-async function sendCode() {
-  if (!form.value.social) {
-    toast.warning('请输入邮箱或手机号')
-    return
-  }
-  sending.value = true
-  try {
-    await registerSendCode(form.value.social)
-    toast.success('验证码已发送，请注意查收')
-    countdown.value = 60
-    timer = setInterval(() => {
-      countdown.value -= 1
-      if (countdown.value <= 0) clearInterval(timer)
-    }, 1000)
-  } catch {} finally {
-    sending.value = false
-  }
-}
-
-async function handleRegister() {
-  if (!form.value.password || form.value.password.length < 6) {
-    toast.warning('密码至少 6 位')
-    return
-  }
-  if (form.value.password !== form.value.password2) {
-    toast.warning('两次密码不一致')
-    return
-  }
+function onSubmit() {
   if (agreeRef.value && !agreeRef.value.validate()) {
     toast.warning('请先阅读并同意用户协议和隐私政策')
     return
   }
-  loading.value = true
-  try {
-    const res = await register(form.value.social, form.value.code, form.value.password)
-    if (res.code === 200) {
-      const data = res.data || {}
-
-      // 后台开启「人工审核」：账号进入待审核，管理员通过后才能登录
-      if (data.need_audit) {
-        notice.value = {
-          message: res.msg || '注册成功，请等待管理员审核通过后再登录！'
-        }
-        return
-      }
-
-      const validTime = Number(data.valid_time) > 0 ? Number(data.valid_time) : 15 * 24 * 60 * 60
-      if (data.token) {
-        userStore.persistToken(data.token, validTime)
-      }
-      userStore.setUser(data.user, validTime)
-      // 注册前若发起过第三方登录但未绑定，这里自动补上绑定（票据来自 /auth/oauth 回调页）
-      await finishPendingBind()
-      toast.success('注册成功，已自动登录')
-      router.replace('/')
-    }
-  } catch {} finally {
-    loading.value = false
-  }
+  submit()
 }
-
-onUnmounted(() => clearInterval(timer))
 </script>
 
 <style scoped>
@@ -186,6 +122,16 @@ onUnmounted(() => clearInterval(timer))
 }
 .code-row .input {
   flex: 1;
+}
+.link-btn {
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.link-btn:hover {
+  color: var(--primary);
 }
 .auth-bottom {
   text-align: center;
@@ -213,5 +159,4 @@ onUnmounted(() => clearInterval(timer))
 .notice-action {
   margin-top: 10px;
 }
-
 </style>
