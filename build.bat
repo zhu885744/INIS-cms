@@ -158,7 +158,7 @@ if /i "!EMBED_INPUT!"=="y" (
 ) else (
     echo [信息] 已跳过前端打包（编译出的二进制需自行把主题文件部署到 public 目录）。
 )
-call node "%~dp0scripts\prepare-frontend.mjs" --skip-build
+if not "!EMBED_TAGS!"=="" call node "%~dp0scripts\prepare-frontend.mjs" --skip-build
 echo.
 
 :: ======================== 编译逻辑 ========================
