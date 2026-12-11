@@ -78,12 +78,12 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { ref, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { resetPasswordSendCode, resetPassword } from '@/api/comm'
-import { toast } from '@/utils/toast'
-import AuthAgreement from '@/components/AuthAgreement.vue'
+import { resetPasswordSendCode, resetPassword } from '@shared/api/comm'
+import { toast } from '@shared/utils/toast'
+import AuthAgreement from '@shared/components/AuthAgreement.vue'
 
 const router = useRouter()
 

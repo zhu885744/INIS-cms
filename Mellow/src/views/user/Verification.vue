@@ -129,7 +129,7 @@
 </template>
 
 <script setup>
-import FormSelect from '@/components/form/FormSelect.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 /**
  * 我的认证（/user/verification）
  *
@@ -148,11 +148,11 @@ import FormSelect from '@/components/form/FormSelect.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
 import VerifiedBadge from '@/components/VerifiedBadge.vue'
-import CertFieldsForm from '@/components/CertFieldsForm.vue'
-import { applyCertification, getMyCertification } from '@/api/user-certification'
-import { CERT_CONDITIONS, getEnabledCertTypes } from '@/api/cert-type'
-import { formatDate } from '@/utils/time'
-import { toast } from '@/utils/toast'
+import CertFieldsForm from '@shared/components/CertFieldsForm.vue'
+import { applyCertification, getMyCertification } from '@shared/api/user-certification'
+import { CERT_CONDITIONS, getEnabledCertTypes } from '@shared/api/cert-type'
+import { formatDate } from '@shared/utils/time'
+import { toast } from '@shared/utils/toast'
 
 const loading = ref(false)
 const submitting = ref(false)

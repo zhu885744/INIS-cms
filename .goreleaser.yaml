@@ -7,7 +7,7 @@
 #   git tag v1.0.8 && git push origin v1.0.8
 #
 # 产物：inis_<version>_<os>_<arch>.tar.gz / .zip
-#       单文件部署 —— 主题（Mellow 前端产物）已打进二进制，部署只要「二进制 + config 目录」。
+#       单文件部署 —— 站点主题与管理后台已打进二进制，部署只要「二进制 + config 目录」。
 version: 2
 
 project_name: inis

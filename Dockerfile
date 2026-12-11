@@ -1,4 +1,4 @@
-# 运行镜像：单个已内嵌 Mellow 前端的二进制（GoReleaser dockers_v2 构建时使用）
+# 运行镜像：单个已内嵌站点主题与管理后台的二进制（GoReleaser dockers_v2 构建时使用）
 #
 # ⚠ 构建上下文布局：dockers_v2 是多平台一次构建，会把二进制按平台分目录放好：
 #     <os>/<arch>/inis      例如 linux/amd64/inis、linux/arm64/inis

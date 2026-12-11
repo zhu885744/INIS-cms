@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { useChatStore } from '@/stores/chat'
-import { toast } from '@/utils/toast'
+import { toast } from '@shared/utils/toast'
 import {
   desktopNoticePermission,
   desktopNoticeSupported,

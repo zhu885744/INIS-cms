@@ -88,12 +88,12 @@
  * 内容本身只传 kind + id，卡片由服务端生成，前端不拼文案。
  */
 import { computed, ref, watch } from 'vue'
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { listChatFriends, shareChatCard } from '@/api/chat'
-import { listRooms, shareRoomCard } from '@/api/room'
-import { useUserStore } from '@/stores/user'
-import { getFullUrl } from '@/utils/emoji'
-import { toast } from '@/utils/toast'
+import { listRooms, shareRoomCard } from '@shared/api/room'
+import { useUserStore } from '@shared/stores/user'
+import { getFullUrl } from '@shared/utils/emoji'
+import { toast } from '@shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

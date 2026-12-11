@@ -139,10 +139,10 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useUserStore } from '@/stores/user'
-import { useNotificationStore } from '@/stores/notification'
+import { useUserStore } from '@shared/stores/user'
+import { useNotificationStore } from '@shared/stores/notification'
 import { useChatStore } from '@/stores/chat'
-import { isAdmin as helperIsAdmin } from '@/utils/helper'
+import { isAdmin as helperIsAdmin } from '@shared/utils/helper'
 import BanAppealDialog from '@/components/BanAppealDialog.vue'
 import MobileTabBar from '@/components/MobileTabBar.vue'
 

@@ -38,7 +38,7 @@
  *   /privacy   → type=privacy（隐私协议）
  */
 import { computed, onMounted } from 'vue'
-import { useSiteStore } from '@/stores/site'
+import { useSiteStore } from '@shared/stores/site'
 
 const props = defineProps({
   // user：用户协议；privacy：隐私协议

@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 /**
  * 话题广场 /topics
  *
@@ -54,8 +54,8 @@ import { ref, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import SectionTitle from '@/components/SectionTitle.vue'
 import TopicBoard from '@/components/TopicBoard.vue'
-import { listTopics, listMyTopics } from '@/api/topics'
-import { useUserStore } from '@/stores/user'
+import { listTopics, listMyTopics } from '@shared/api/topics'
+import { useUserStore } from '@shared/stores/user'
 
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)

@@ -213,8 +213,8 @@
 </template>
 
 <script setup>
-import FormSelect from '@/components/form/FormSelect.vue'
-import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 /**
  * 安装向导（/install）
  *

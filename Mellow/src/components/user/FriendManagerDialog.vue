@@ -93,7 +93,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 /**
  * 好友管理器（联系人面板「好友管理器」入口打开）
  *
@@ -102,11 +102,11 @@ import FormInput from '@/components/form/FormInput.vue'
  *      对方对我的关注不受影响；取消后 Ta 不再出现在互关列表里。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
 import { listChatFriends } from '@/api/chat'
-import { call } from '@/api/request'
-import { getFullUrl } from '@/utils/emoji'
-import { toast } from '@/utils/toast'
+import { call } from '@shared/api/request'
+import { getFullUrl } from '@shared/utils/emoji'
+import { toast } from '@shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false }

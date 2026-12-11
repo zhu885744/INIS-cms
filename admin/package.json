@@ -1,0 +1,27 @@
+{
+  "name": "inis-admin",
+  "private": true,
+  "version": "1.1.5",
+  "type": "module",
+  "description": "INIS 管理后台（独立工程，与主题无关）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.21.0",
+    "bootstrap-icons": "^1.13.1",
+    "crypto-js": "^4.2.0",
+    "dayjs": "^1.11.10",
+    "highlight.js": "^11.9.0",
+    "markdown-it": "^14.0.0",
+    "pinia": "^2.1.7",
+    "vue": "^3.5.47",
+    "vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.8",
+    "vite": "^8.3.0"
+  }
+}

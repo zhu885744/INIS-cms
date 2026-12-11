@@ -72,15 +72,15 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { ref, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { register, registerSendCode } from '@/api/comm'
-import { useUserStore } from '@/stores/user'
-import { toast } from '@/utils/toast'
-import { finishPendingBind } from '@/utils/oauth'
-import AuthAgreement from '@/components/AuthAgreement.vue'
-import SocialLogin from '@/components/SocialLogin.vue'
+import { register, registerSendCode } from '@shared/api/comm'
+import { useUserStore } from '@shared/stores/user'
+import { toast } from '@shared/utils/toast'
+import { finishPendingBind } from '@shared/utils/oauth'
+import AuthAgreement from '@shared/components/AuthAgreement.vue'
+import SocialLogin from '@shared/components/SocialLogin.vue'
 
 const router = useRouter()
 const userStore = useUserStore()

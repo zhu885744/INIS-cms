@@ -20,7 +20,7 @@ const (
 	// installGateCode / installGateName 安装引导的响应标记
 	//
 	// 412 在本项目里被复用了两种含义：登录失效（见 app/api/controller/comm.go）与安装引导未完成。
-	// 前端据此区分（Mellow/src/api/request.js），否则未安装的站点会把「未装完」当成登录异常反复弹窗。
+	// 前端据此区分（shared/api/request.js），否则未安装的站点会把「未装完」当成登录异常反复弹窗。
 	installGateCode = 412
 	installGateName = "install"
 )

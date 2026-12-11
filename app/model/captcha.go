@@ -27,7 +27,7 @@ import (
 //
 // 它挡的是「脚本」，不是「人工」：真人拖一次的成本极低。
 //
-// 前端约定（见 Mellow/src/components/SliderCaptcha.vue）：
+// 前端约定（见 shared/components/SliderCaptcha.vue）：
 //   - target / width 是 0~100 的百分比与轨道宽度，前端按此在轨道上画缺口；
 //   - 用户拖动到位后，前端提交 { captcha_token: token, captcha_value: 落点百分比 }。
 

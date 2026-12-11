@@ -1,4 +1,4 @@
-import { call } from './request'
+import { call } from '@shared/api/request.js'
 
 // ===== 积分打赏 =====
 //

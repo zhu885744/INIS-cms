@@ -52,12 +52,12 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { nextTick, onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
-import { createRoomInvite, listRoomInvites } from '@/api/room'
-import { copyText } from '@/utils/helper'
-import { toast } from '@/utils/toast'
+import { createRoomInvite, listRoomInvites } from '@shared/api/room'
+import { copyText } from '@shared/utils/helper'
+import { toast } from '@shared/utils/toast'
 
 /**
  * 邀请弹窗：链接 / 二维码

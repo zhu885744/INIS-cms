@@ -115,13 +115,13 @@
 </template>
 
 <script setup>
-import FormRadio from '@/components/form/FormRadio.vue'
+import FormRadio from '@shared/components/form/FormRadio.vue'
 import { computed, reactive, ref, onMounted, watch } from 'vue'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@shared/stores/user'
 import { useChatStore } from '@/stores/chat'
 import { useDesktopNotice } from '@/composables/useDesktopNotice'
-import { updateUser } from '@/api/users'
-import { toast } from '@/utils/toast'
+import { updateUser } from '@shared/api/users'
+import { toast } from '@shared/utils/toast'
 
 const userStore = useUserStore()
 // 消息提醒开关直接读写 chat store（localStorage 持久化），不需要保存按钮

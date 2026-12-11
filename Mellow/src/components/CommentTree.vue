@@ -194,32 +194,32 @@
 import { ref, watch, onMounted, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import CommentItem from './CommentItem.vue'
-import Pagination from './Pagination.vue'
-import EmptyState from './EmptyState.vue'
-import EmojiEditor from './EmojiEditor.vue'
-import AttachmentLibrary from './AttachmentLibrary.vue'
+import Pagination from '@shared/components/Pagination.vue'
+import EmptyState from '@shared/components/EmptyState.vue'
+import EmojiEditor from '@shared/components/EmojiEditor.vue'
+import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
 import {
   getCommentTree,
   createComment,
   removeComment,
   uploadCommentImages
-} from '@/api/comment'
-import { likesCount, likeStates, isLiked, like, unlike } from '@/api/tags'
-import { useUserStore } from '@/stores/user'
-import { toast } from '@/utils/toast'
+} from '@shared/api/comment'
+import { likesCount, likeStates, isLiked, like, unlike } from '@shared/api/tags'
+import { useUserStore } from '@shared/stores/user'
+import { toast } from '@shared/utils/toast'
 import {
   pickCommentAuthor,
   pickUserLevel,
   pickUserTitle,
   pickUserTitlePayload,
   getTitleColorClass
-} from '@/utils/helper'
-import TitleBadge from './TitleBadge.vue'
+} from '@shared/utils/helper'
+import TitleBadge from '@shared/components/TitleBadge.vue'
 import ReportDialog from './ReportDialog.vue'
 import RewardDialog from './RewardDialog.vue'
-import ScopeRadio from './ScopeRadio.vue'
-import { createReport } from '@/api/report'
-import { serializeLiveItem } from '@/utils/livePhoto'
+import ScopeRadio from '@shared/components/ScopeRadio.vue'
+import { createReport } from '@shared/api/report'
+import { serializeLiveItem } from '@shared/utils/livePhoto'
 
 const props = defineProps({
   bindId: { type: [String, Number], required: true },

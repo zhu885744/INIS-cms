@@ -92,12 +92,12 @@
  */
 import { ref, onMounted } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import EmptyState from '@shared/components/EmptyState.vue'
 import { myBlocks, unblockUser } from '@/api/user-blocks'
-import { cancelReport, myReports } from '@/api/report'
-import { fromNow } from '@/utils/time'
-import { openLightbox } from '@/utils/lightbox'
-import { toast } from '@/utils/toast'
+import { cancelReport, myReports } from '@shared/api/report'
+import { fromNow } from '@shared/utils/time'
+import { openLightbox } from '@shared/utils/lightbox'
+import { toast } from '@shared/utils/toast'
 
 const defaultAvatar =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'

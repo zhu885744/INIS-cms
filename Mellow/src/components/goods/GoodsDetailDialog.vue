@@ -120,9 +120,9 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getGoodsOne } from '@/api/goods'
+import { getGoodsOne } from '@shared/api/goods'
 import { formatCountdown, remainSeconds } from '@/utils/countdown'
-import { formatDuration, formatTime } from '@/utils/time'
+import { formatDuration, formatTime } from '@shared/utils/time'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

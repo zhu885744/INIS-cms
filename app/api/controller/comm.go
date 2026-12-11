@@ -1587,7 +1587,7 @@ func setToken(ctx *gin.Context, token any) {
 	//
 	// 安全属性：
 	//   - HttpOnly：脚本读不到会话 cookie（前端已改用 localStorage 里的副本发 Authorization，
-	//     不再由 JS 写 cookie，见 Mellow/src/stores/user.js）；
+	//     不再由 JS 写 cookie，见 shared/stores/user.js）；
 	//   - SameSite=Lax：跨站 POST/PUT/DELETE 不携带会话，配合非后台接口的同源校验兜住 CSRF；
 	//   - Secure：HTTPS 下才加，避免明文链路里传递会话。
 	http.SetCookie(ctx.Writer, &http.Cookie{

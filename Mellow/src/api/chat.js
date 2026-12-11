@@ -1,4 +1,4 @@
-import { call } from './request'
+import { call } from '@shared/api/request.js'
 
 /**
  * 用户私聊（私信）

@@ -165,13 +165,13 @@
 
 <script setup>
 import { reactive, ref, computed, onMounted } from 'vue'
-import { getMyArticles, countMyArticles } from '@/api/article'
-import { listMoments } from '@/api/moments'
-import { getMyTrend } from '@/api/comm'
-import { call } from '@/api/request'
-import { useUserStore } from '@/stores/user'
+import { getMyArticles, countMyArticles } from '@shared/api/article'
+import { listMoments } from '@shared/api/moments'
+import { getMyTrend } from '@shared/api/comm'
+import { call } from '@shared/api/request'
+import { useUserStore } from '@shared/stores/user'
 import { storeToRefs } from 'pinia'
-import { fromNow } from '@/utils/time'
+import { fromNow } from '@shared/utils/time'
 
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)

@@ -8,8 +8,8 @@
 | 中间件 | `api/middleware.Auth()` + `socket/middleware.App` |
 | 鉴权 | 握手时按登录校验中间件取 token（请求头 `Authorization` 或 Cookie `INIS_LOGIN_TOKEN`，即服务端会话 id）；浏览器无法给握手设置请求头、跨域也带不上 Cookie，所以连接后应发送 `{"type":"auth","token":"…"}` 升级身份（`app/socket/controller/index.go#handleAuth`，内部走 `facade.AuthenticateToken`，与 HTTP 同一套会话校验），升级成功后会重新广播在线状态 |
 | 心跳 | 服务端定期发 WS `ping`（浏览器自动回 `pong`）；客户端可发 `{"type":"ping"}` 收到 `{"type":"pong"}` |
-| 前端封装 | `Mellow/src/utils/socket.js`（`createSocketClient`，断线自动重连，退避 1s→20s） |
-| 后台页面 | 「管理 → 数据统计」`/admin/stats`（`Mellow/src/views/admin/Stats.vue`） |
+| 前端封装 | `shared/utils/socket.js`（`createSocketClient`，断线自动重连，退避 1s→20s） |
+| 后台页面 | 「管理 → 数据统计」`/admin/stats`（`admin/src/views/Stats.vue`） |
 
 ### 总开关（一键关闭）
 
@@ -24,7 +24,7 @@ enabled = true    # false = 关闭实时连接
 | :--- | :--- |
 | 关闭后的响应 | `/socket` 不再升级，直接返回 `503 {"code":503,"msg":"站点已关闭实时连接","data":{"socket":false}}`（`Cache-Control: no-store`） |
 | 老配置文件 | 没有 `enabled` 项时按 `true` 处理，升级后无需改配置即可继续使用 |
-| 前端如何判断 | `Mellow/src/utils/socket.js` 的 `probeSocket()` 先用一次普通 HTTP 请求探测；拿到 503 就停用实时功能并显示提示，**不会**陷入无限重连 |
+| 前端如何判断 | `shared/utils/socket.js` 的 `probeSocket()` 先用一次普通 HTTP 请求探测；拿到 503 就停用实时功能并显示提示，**不会**陷入无限重连 |
 | 受影响 | 私信 / 群聊的实时推送、群聊在线人数、后台「数据统计」的实时曲线（页面显示「实时连接已关闭」） |
 | 不受影响 | 私信 / 群聊本身（历史、发送、已读都走 HTTP，刷新即可看到新消息）、其它后台功能 |
 
@@ -201,7 +201,7 @@ Go 的 `json.Marshal` 会把字符串内的换行转义成 `\n` 两个字符，�
 在线列表来自 `status`（在线状态）里的 `online_users`，每项为 `{ id, name, ip, last_active }`
 （`ip` 由服务端脱敏，`name` 为昵称，未登录显示「访客」）。
 
-踢下线的最小实现（后台「数据统计 → 在线用户」按钮，见 `Mellow/src/views/admin/Stats.vue`）：
+踢下线的最小实现（后台「数据统计 → 在线用户」按钮，见 `admin/src/views/Stats.vue`）：
 
 ```json
 // 客户端 → 服务端
@@ -385,7 +385,7 @@ http-proxy 会把 target 的路径拼在请求前（`/socket` → `/socket/socke
 
 ### 前端配置 socket 地址
 
-解析顺序（`Mellow/src/utils/socket.js#socketUrl`，配置文件 `Mellow/src/utils/runtimeConfig.js`）：
+解析顺序（`shared/utils/socket.js#socketUrl`，配置文件 `shared/utils/runtimeConfig.js`）：
 
 | 优先级 | 位置 | 是否需要重新打包 |
 | :--- | :--- | :--- |

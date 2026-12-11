@@ -434,17 +434,17 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
-import FormInput from '@/components/form/FormInput.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useUserStore } from '@/stores/user'
-import { changeAccount, changePassword, destroy, destroySendCode, getAccountRule, updateEmail, updatePhone } from '@/api/users'
-import { getMyOauth, oauthUnbind } from '@/api/oauth'
-import { enabledPlatforms, platformIcon, startOauth } from '@/utils/oauth'
+import { useUserStore } from '@shared/stores/user'
+import { changeAccount, changePassword, destroy, destroySendCode, getAccountRule, updateEmail, updatePhone } from '@shared/api/users'
+import { getMyOauth, oauthUnbind } from '@shared/api/oauth'
+import { enabledPlatforms, platformIcon, startOauth } from '@shared/utils/oauth'
 import { useIdentityVerify } from '@/utils/identity-verify'
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import { toast } from '@/utils/toast'
+import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import { toast } from '@shared/utils/toast'
 
 const userStore = useUserStore()
 const router = useRouter()

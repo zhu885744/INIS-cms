@@ -6,11 +6,12 @@
 /runtime
 /frontend
 /dist
-# 前端（Mellow）依赖与产物：构建 / 发布时生成，不进仓库
-# （Mellow/.gitignore 已删除，规则统一收在这里，避免两处规则漂移）
+# 前端工作区（Mellow / admin / shared）：依赖装在根目录，产物不进仓库
+/node_modules
 /Mellow/node_modules
+/admin/node_modules
 /Mellow/dist
-/Mellow/admin-dist
+/admin/dist
 /Mellow/.vite
 /Mellow/*.log
 /Mellow/.DS_Store
@@ -18,6 +19,8 @@
 # （VITE_ 前缀会被打进产物，即使不提交也等于公开；.env 本身是共享默认值）
 /Mellow/.env.local
 /Mellow/.env.*.local
+/admin/.env.local
+/admin/.env.*.local
 # 内嵌主题产物（构建时由 Mellow/dist 拷入，见 build.bat / build.sh）
 /theme/dist
 # 外部主题包（后台「主题管理」上传后解压到这里，属于运行期数据）

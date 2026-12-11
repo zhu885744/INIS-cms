@@ -2,8 +2,9 @@
 
 ## 一、前端主题开发规范
 
-后台管理端（`/admin`）已从主题中拆出、独立构建（`Mellow/admin.html` + `Mellow/src/admin`），
-主题只负责前台页面与 `/install` 安装向导；开发主题时不要引用 `views/admin` 或后台路由。
+后台管理端（`/admin`）是独立前端工程（`admin/`），与站点主题 `Mellow/`、共用核心 `shared/` 平级，
+主题只负责前台页面与 `/install` 安装向导；开发主题时不要引用 `admin/` 或后台路由，
+主题产物里也不包含后台页面。
 
 ### 主题包（themes/）
 

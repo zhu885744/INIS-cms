@@ -21,9 +21,9 @@
  * 避免在手机号卡片里出现「改用邮箱验证码」；prefer 的通道未绑定时自动回退另一种联系方式。
  */
 import { ref, computed } from 'vue'
-import { useUserStore } from '@/stores/user'
-import { sendIdentityCode } from '@/api/users'
-import { toast } from '@/utils/toast'
+import { useUserStore } from '@shared/stores/user'
+import { sendIdentityCode } from '@shared/api/users'
+import { toast } from '@shared/utils/toast'
 
 export function useIdentityVerify(options = {}) {
   const userStore = useUserStore()

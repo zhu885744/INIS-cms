@@ -840,9 +840,9 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
-import FormInput from '@/components/form/FormInput.vue'
-import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 import UserCardDialog from '@/components/user/UserCardDialog.vue'
 import ChatShareCard from '@/components/chat/ChatShareCard.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -875,15 +875,15 @@ import {
   setRoomMemberRole,
   unmuteRoomUser,
   updateRoom
-} from '@/api/room'
-import { uploadAttachments } from '@/api/attachment'
+} from '@shared/api/room'
+import { uploadAttachments } from '@shared/api/attachment'
 import { useChatStore } from '@/stores/chat'
-import { useUserStore } from '@/stores/user'
-import { toast } from '@/utils/toast'
-import { fromNow, formatTime } from '@/utils/time'
-import { openLightbox } from '@/utils/lightbox'
-import { getFullUrl, renderEmojiWithBreaks } from '@/utils/emoji'
-import EmojiPicker from '@/components/EmojiPicker.vue'
+import { useUserStore } from '@shared/stores/user'
+import { toast } from '@shared/utils/toast'
+import { fromNow, formatTime } from '@shared/utils/time'
+import { openLightbox } from '@shared/utils/lightbox'
+import { getFullUrl, renderEmojiWithBreaks } from '@shared/utils/emoji'
+import EmojiPicker from '@shared/components/EmojiPicker.vue'
 import ChatEmojiInput from '@/components/ChatEmojiInput.vue'
 
 /**

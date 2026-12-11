@@ -39,7 +39,7 @@
  */
 
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { escapeHtml, safeEmojiUrl } from '@/utils/emoji'
+import { escapeHtml, safeEmojiUrl } from '@shared/utils/emoji'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },

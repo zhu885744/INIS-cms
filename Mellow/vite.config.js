@@ -28,7 +28,9 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         // 使用 import.meta.dirname（Node 20.11+），替代 Vite 8 原生配置加载器不支持的 __dirname
-        '@': path.resolve(import.meta.dirname, './src')
+        '@': path.resolve(import.meta.dirname, './src'),
+        // 与后台共用的核心前端（api / stores / utils / 通用组件），不在主题产物内
+        '@shared': path.resolve(import.meta.dirname, '../shared')
       }
     },
     server: {

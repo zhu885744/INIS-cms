@@ -420,21 +420,21 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
-import FormInput from '@/components/form/FormInput.vue'
-import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 import DiscoverDialog from '@/components/room/DiscoverDialog.vue'
 import FriendManagerDialog from '@/components/user/FriendManagerDialog.vue'
 import AddFriendDialog from '@/components/user/AddFriendDialog.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listChatConversations, listChatFriends } from '@/api/chat'
-import { createRoom, listRooms } from '@/api/room'
+import { createRoom, listRooms } from '@shared/api/room'
 import { useChatStore } from '@/stores/chat'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@shared/stores/user'
 import { useDesktopNotice } from '@/composables/useDesktopNotice'
-import { toast } from '@/utils/toast'
-import { getFullUrl } from '@/utils/emoji'
+import { toast } from '@shared/utils/toast'
+import { getFullUrl } from '@shared/utils/emoji'
 
 /**
  * 消息外壳：私信 + 群聊共用一份列表（/chat）

@@ -33,24 +33,25 @@
 ```  
 
 ## 开发
-拉取源码
-```bash
-git clone https://github.com/zhuxu-dev/mellow-theme.git
-```  
+
+内置站点主题。源码位于 INIS 仓库的 `Mellow/`，与独立后台 `admin/`、共用核心 `shared/`
+同属仓库根目录的 npm workspace，需在仓库根目录执行命令。
 
 ## 启动
 
 ```bash
-npm install
-npm run dev
+npm install          # 根目录一次装齐三个 workspace
+npm run dev          # 站点主题，http://localhost:5173
+npm run dev:admin    # 管理后台，http://localhost:5174
 ```
 
 默认开发端口 `5173`，通过 `vite.config.js` 中的 `proxy` 转发 `/api` 到后端如`http://localhost:8000`。
+站点与后台共用的 api / stores / utils / 通用组件在 `../shared`，通过 `@shared` 别名引用。
 
 ## 构建
 
 ```bash
-npm run build
+npm run build -w Mellow
 ```
 
-生成静态文件至 `dist/`，可作为静态资源部署至任何 CDN / Nginx。
+生成静态文件至 `Mellow/dist`，构建脚本再同步到 `theme/dist` 供后端内嵌。

@@ -124,27 +124,27 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { hydrateCards } from '@/composables/useCardHydration'
+import { hydrateCards } from '@shared/composables/useCardHydration'
 import { useRoute, useRouter } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import EmojiText from '@/components/EmojiText.vue'
+import EmptyState from '@shared/components/EmptyState.vue'
+import EmojiText from '@shared/components/EmojiText.vue'
 import DeclarationBadge from '@/components/DeclarationBadge.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import ContentLock from '@/components/ContentLock.vue'
-import { call } from '@/api/request'
-import { getUser } from '@/api/users'
+import { call } from '@shared/api/request'
+import { getUser } from '@shared/api/users'
 import {
   like, unlike, isLiked, likesCount,
   collect, uncollect, isCollected, collectsCount
-} from '@/api/tags'
-import { useUserStore } from '@/stores/user'
-import { formatDate } from '@/utils/time'
+} from '@shared/api/tags'
+import { useUserStore } from '@shared/stores/user'
+import { formatDate } from '@shared/utils/time'
 import { authorPath } from '@/utils/author'
-import { renderMarkdown } from '@/utils/markdown'
-import { toast } from '@/utils/toast'
-import { openLightbox } from '@/utils/lightbox'
+import { renderMarkdown } from '@shared/utils/markdown'
+import { toast } from '@shared/utils/toast'
+import { openLightbox } from '@shared/utils/lightbox'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 
 const props = defineProps({

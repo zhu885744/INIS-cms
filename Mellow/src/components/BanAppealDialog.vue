@@ -94,13 +94,13 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
 import { ref, computed } from 'vue'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@shared/stores/user'
 import { storeToRefs } from 'pinia'
-import { submitAppeal } from '@/api/users'
-import { formatDate } from '@/utils/time'
-import { toast } from '@/utils/toast'
+import { submitAppeal } from '@shared/api/users'
+import { formatDate } from '@shared/utils/time'
+import { toast } from '@shared/utils/toast'
 
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)

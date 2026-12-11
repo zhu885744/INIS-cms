@@ -19,7 +19,7 @@ import (
  *     盒子扫描兜底。
  *
  * 拆出来的封面与视频分别存成两条附件，前端按「图片::视频」使用
- * （见 Mellow/src/utils/livePhoto.js）。
+ * （见 shared/utils/livePhoto.js）。
  */
 
 const (

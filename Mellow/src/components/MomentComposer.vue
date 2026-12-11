@@ -141,8 +141,8 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
-import FormSelect from '@/components/form/FormSelect.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 /**
  * 动态发布器（**唯一实现**）
  *
@@ -157,14 +157,14 @@ import FormSelect from '@/components/form/FormSelect.vue'
  */
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import EmojiEditor from './EmojiEditor.vue'
-import AttachmentLibrary from './AttachmentLibrary.vue'
-import ScopeRadio from './ScopeRadio.vue'
-import LivePhotoVideoPicker from './LivePhotoVideoPicker.vue'
-import { useUserStore } from '@/stores/user'
-import { createMoment, uploadMomentImages } from '@/api/moments'
-import { serializeLiveList } from '@/utils/livePhoto'
-import { toast } from '@/utils/toast'
+import EmojiEditor from '@shared/components/EmojiEditor.vue'
+import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
+import ScopeRadio from '@shared/components/ScopeRadio.vue'
+import LivePhotoVideoPicker from '@shared/components/LivePhotoVideoPicker.vue'
+import { useUserStore } from '@shared/stores/user'
+import { createMoment, uploadMomentImages } from '@shared/api/moments'
+import { serializeLiveList } from '@shared/utils/livePhoto'
+import { toast } from '@shared/utils/toast'
 
 const MAX_IMAGES = 9
 const MAX_SIZE = 50 * 1024 * 1024

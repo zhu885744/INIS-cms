@@ -112,11 +112,11 @@
 </template>
 
 <script setup>
-import FormSelect from '@/components/form/FormSelect.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { call } from '@/api/request'
-import { listDocsProjects, searchDocs } from '@/api/docs'
+import { call } from '@shared/api/request'
+import { listDocsProjects, searchDocs } from '@shared/api/docs'
 import NavNode from './NavNode.vue'
 
 const route = useRoute()

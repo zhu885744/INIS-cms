@@ -1,9 +1,11 @@
 #!/bin/bash
 # inis 单文件打包脚本（Linux / macOS）
 #
-# 作用：构建 Mellow 前端产物 → 拷到 theme/dist → 用 -tags embed 编译，
-# 得到一个「自带主题」的可执行文件：部署时只要「二进制 + config 目录」，
-# 不必再把主题文件分发到 public 目录，也不用额外配 nginx 反代静态资源。
+# 作用：构建站点主题（Mellow）与后台（admin）两个前端产物，分别同步到
+# theme/dist 与 adminui/dist，再用 -tags embed 编译，
+# 得到一个「自带主题 + 后台」的可执行文件：部署时只要「二进制 + config 目录」。
+#
+# 前端是根目录 npm workspace（Mellow / admin / shared），依赖装在根 node_modules。
 #
 # 用法：
 #   bash build.sh                      # 按当前系统/架构编译，并内嵌前端
@@ -12,11 +14,6 @@
 #   bash build.sh linux amd64 skip     # 跳过前端构建（不内嵌主题，行为与老版本一致）
 #
 # 产物：./dist/inis_<os>_<arch>[.exe]
-#
-# 说明：
-#   - 未安装 Node.js / 前端构建失败时，脚本会**继续编译但不内嵌主题**，
-#     此时仍需自行把主题文件部署到 public 目录（与老版本部署方式一致）；
-#   - 想要 UPX 压缩可自行在最后一步后执行：upx -6 --best --lzma dist/inis_linux_amd64
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -29,7 +26,8 @@ OUT_DIR="./dist"
 OUT_NAME="inis_${GOOS_TARGET}_${GOARCH_TARGET}"
 [ "$GOOS_TARGET" = "windows" ] && OUT_NAME="${OUT_NAME}.exe"
 
-FRONT_DIR="Mellow"
+SITE_DIR="Mellow"
+ADMIN_DIR="admin"
 EMBED_DIR="theme/dist"
 ADMIN_EMBED_DIR="adminui/dist"
 TAGS=""
@@ -37,28 +35,32 @@ TAGS=""
 if [ "$SKIP_FRONT" = "skip" ]; then
   echo "[跳过] 按要求不重新构建前端"
 elif command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
-  echo "[构建] 前端（$FRONT_DIR：站点 + 后台）..."
-  [ -d "$FRONT_DIR/node_modules" ] || (cd "$FRONT_DIR" && npm install --no-fund --no-audit)
-  (cd "$FRONT_DIR" && npm run build && npm run build:admin)
+  if [ ! -d "node_modules" ]; then
+    echo "[下载] 前端依赖（workspace：Mellow / admin / shared）..."
+    npm install --no-fund --no-audit
+  fi
+  echo "[构建] 站点主题（$SITE_DIR）..."
+  npm run build -w Mellow
+  echo "[构建] 管理后台（$ADMIN_DIR）..."
+  npm run build -w admin
 else
   echo "[警告] 未安装 Node.js，跳过前端构建（本次不内嵌主题与后台）"
 fi
 
-if [ -f "$FRONT_DIR/dist/index.html" ] && [ -f "$FRONT_DIR/admin-dist/admin.html" ]; then
+if [ -f "$SITE_DIR/dist/index.html" ] && [ -f "$ADMIN_DIR/dist/index.html" ]; then
   echo "[打包] 拷贝前端产物到 $EMBED_DIR 与 $ADMIN_EMBED_DIR ..."
   rm -rf "$EMBED_DIR"
   mkdir -p "$EMBED_DIR"
-  cp -R "$FRONT_DIR/dist/." "$EMBED_DIR/"
+  cp -R "$SITE_DIR/dist/." "$EMBED_DIR/"
 
   rm -rf "$ADMIN_EMBED_DIR"
   mkdir -p "$ADMIN_EMBED_DIR"
-  cp -R "$FRONT_DIR/admin-dist/." "$ADMIN_EMBED_DIR/"
-  mv "$ADMIN_EMBED_DIR/admin.html" "$ADMIN_EMBED_DIR/index.html"
+  cp -R "$ADMIN_DIR/dist/." "$ADMIN_EMBED_DIR/"
 
   TAGS="-tags embed"
   echo "[成功] 站点与后台产物已就绪，编译时打进二进制"
 else
-  echo "[警告] 没找到 $FRONT_DIR/dist/index.html 或 $FRONT_DIR/admin-dist/admin.html，本次编译不内嵌主题与后台"
+  echo "[警告] 没找到 $SITE_DIR/dist/index.html 或 $ADMIN_DIR/dist/index.html，本次编译不内嵌主题与后台"
   echo "       部署时仍需把主题文件放进 public 目录，后台会走 adminui/dist 磁盘兜底"
 fi
 

@@ -6,10 +6,10 @@
 //
 // 构建方式与 theme 一致：
 //
-//	go build ./...          不带后台产物：dist 为 nil，本地开发时读磁盘 admin/dist
-//	go build -tags embed    把 admin/dist 打进二进制（构建脚本先同步产物）
+//	go build ./...          不带后台产物：dist 为 nil，本地开发时读磁盘 adminui/dist
+//	go build -tags embed    把 adminui/dist 打进二进制（构建脚本先构建 admin/ 并同步）
 //
-// 产物结构：admin/dist/index.html（由 Mellow/admin.html 打包后改名）与 dist/static/*。
+// 产物结构：adminui/dist/index.html 与 dist/static/*，由独立工程 admin/ 构建（`npm run build -w admin`）。
 package adminui
 
 import (
@@ -31,10 +31,10 @@ var dist fs.FS
 
 // File - 后台产物里的一个文件
 type File struct {
-	Name string
-	Body []byte
-	Type string
-	ETag string
+	Name  string
+	Body  []byte
+	Type  string
+	ETag  string
 	Cache string
 }
 

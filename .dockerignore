@@ -5,8 +5,10 @@ dist
 public
 docs
 theme/dist
-Mellow/node_modules
+adminui/dist
+node_modules
 Mellow/dist
+admin/dist
 inis-app
 *.md
 !README.md

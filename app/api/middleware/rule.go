@@ -157,7 +157,7 @@ func Rule() gin.HandlerFunc {
 		// auth: "guest" 用于把「没登录」和「登录态异常」区分开：
 		// 两者都是 401，但前端只应对后者弹「登录状态异常，需要自行清除 cookie」，
 		// 否则刚装完还没登录、或旧 token 指向的用户已不存在时，会凭空弹一个吓人的框。
-		// 见 Mellow/src/api/request.js 的 isGuestAuth。
+		// 见 shared/api/request.js 的 isGuestAuth。
 		if user.Id == 0 {
 			ctx.JSON(200, gin.H{"code": 401, "msg": facade.Lang(ctx, "请先登录！"), "data": nil, "auth": "guest"})
 			ctx.Abort()

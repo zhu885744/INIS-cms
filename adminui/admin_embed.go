@@ -4,8 +4,8 @@
 //
 // 构建方式（build.bat / build.sh / GoReleaser 已封装）：
 //
-//	npm run build:admin --prefix Mellow      # 产出 Mellow/admin-dist
-//	# 把 Mellow/admin-dist/* 拷到 adminui/dist/，并把 admin.html 改名为 index.html
+//	npm run build -w admin                # 独立后台工程 admin/ 产出 admin/dist
+//	# 把 admin/dist/* 拷到 adminui/dist/
 //	go build -tags embed -o inis main.go
 //
 // 目录不存在时直接编译报错，避免打了 embed 标签却忘了准备后台产物。

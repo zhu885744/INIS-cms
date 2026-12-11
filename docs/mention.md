@@ -30,7 +30,7 @@
 
 - **文章 / 独立页**走 markdown-it，链接是原生语法，直接渲染成 `<a>`（`html: false` 下 HTML 会被转义，
   所以不能存 HTML 标签）；链接外保留 `@`，显示效果就是 `@张三`；
-- **评论 / 动态**走 `Mellow/src/utils/emoji.js` 的 `renderEmojiWithBreaks`，其中 `renderMention()`
+- **评论 / 动态**走 `shared/utils/emoji.js` 的 `renderEmojiWithBreaks`，其中 `renderMention()`
   把同一格式转成 `<a class="mention">`，四处表现一致；
 - 昵称与 id 一起落库，**昵称后来改了也不会让链接失效**（显示的是当时的昵称）。
 

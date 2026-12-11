@@ -17,7 +17,7 @@ import (
 
 // 主题配色（设计 token）
 //
-// 背景：Mellow 的配色全部走 CSS 变量（见 Mellow/src/assets/styles.css 的 :root 与
+// 背景：Mellow 的配色全部走 CSS 变量（见 shared/assets/styles.css 的 :root 与
 // :root[data-theme='dark']），后台只要覆盖这些变量就能换肤，不必改前端代码。
 //
 // 分层：
@@ -850,7 +850,7 @@ func buildThemeCSS(settings ThemeSettings) (string, string) {
 	var builder strings.Builder
 
 	builder.WriteString("/* 主题配色：由后台「主题配色」生成，请勿手工编辑 */\n")
-	builder.WriteString("/* 变量含义见 Mellow/src/assets/styles.css 的 :root 区块 */\n\n")
+	builder.WriteString("/* 变量含义见 shared/assets/styles.css 的 :root 区块 */\n\n")
 
 	// 为什么用 :root:root 而不是 :root：
 	// 主题产物里的 styles.css 也定义了 :root，两者特异性相同，谁后加载谁生效；

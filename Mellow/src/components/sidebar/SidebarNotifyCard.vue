@@ -37,10 +37,10 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import { useNotificationStore } from '@/stores/notification'
-import { readNotification } from '@/api/tags'
+import { useNotificationStore } from '@shared/stores/notification'
+import { readNotification } from '@shared/api/tags'
 import { notificationLink } from '@/utils/notification'
-import { fromNow } from '@/utils/time'
+import { fromNow } from '@shared/utils/time'
 import SidebarCard from './SidebarCard.vue'
 
 /** 侧边栏「未读通知」模块：卡片外壳 + 最新一条消息预览 */

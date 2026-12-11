@@ -121,13 +121,14 @@ go mod tidy > nul 2>&1
 echo [成功] 依赖下载完成
 echo.
 
-:: ======================== 前端打包（可选：内嵌主题） ========================
-:: 把 Mellow 的前端产物打进二进制（go build -tags embed），部署就只剩
-:: 「一个可执行文件 + config 目录」，不用再单独分发主题文件到 public 目录。
+:: ======================== 前端打包（可选：内嵌主题与后台） ========================
+:: 把站点主题（Mellow）与后台（admin）的产物打进二进制（go build -tags embed），
+:: 部署就只剩「一个可执行文件 + config 目录」，不用再单独分发主题文件到 public 目录。
+:: 前端是根目录 npm workspace（Mellow / admin / shared），依赖装在根 node_modules。
 :: 跳过时行为与以前完全一致（主题文件仍需自行部署到 public）。
 set "EMBED_TAGS="
 set "EMBED_INPUT="
-echo [询问] 是否把前端（Mellow）构建产物打包进二进制？打包后部署更省事（单文件）。
+echo [询问] 是否把前端（站点 + 后台）构建产物打包进二进制？打包后部署更省事（单文件）。
 set /p "EMBED_INPUT=请输入（y/n，默认：y）："
 if "!EMBED_INPUT!"=="" set "EMBED_INPUT=y"
 echo.
@@ -135,24 +136,29 @@ echo.
 if /i "!EMBED_INPUT!"=="y" (
     node -v > nul 2>&1
     if errorlevel 1 (
-        echo [警告] 未安装 Node.js，跳过前端打包（本次编译不内嵌主题）。
+        echo [警告] 未安装 Node.js，跳过前端打包（本次编译不内嵌主题与后台）。
     ) else (
-        if not exist "%~dp0Mellow\node_modules" (
-            echo [下载] 前端依赖（首次较慢，请耐心等待）...
-            call npm --prefix "%~dp0Mellow" install --no-fund --no-audit
+        if not exist "%~dp0node_modules" (
+            echo [下载] 前端依赖（workspace：Mellow / admin / shared，首次较慢，请耐心等待）...
+            call npm --prefix "%~dp0" install --no-fund --no-audit
         )
-        echo [构建] 前端产物...
-        call npm --prefix "%~dp0Mellow" run build
-        call npm --prefix "%~dp0Mellow" run build:admin
+        echo [构建] 站点主题（Mellow）...
+        call npm --prefix "%~dp0" run build -w Mellow
+        echo [构建] 管理后台（admin）...
+        call npm --prefix "%~dp0" run build -w admin
 
         if not exist "%~dp0Mellow\dist\index.html" (
-            echo [警告] 前端未产出 dist\index.html，跳过内嵌（请检查上面的构建输出）。
+            echo [警告] 站点未产出 Mellow\dist\index.html，跳过内嵌（请检查上面的构建输出）。
+        ) else if not exist "%~dp0admin\dist\index.html" (
+            echo [警告] 后台未产出 admin\dist\index.html，跳过内嵌（请检查上面的构建输出）。
         ) else (
-            echo [打包] 拷贝产物到 theme\dist ...
+            echo [打包] 拷贝产物到 theme\dist 与 adminui\dist ...
             if exist "%~dp0theme\dist" rmdir /s /q "%~dp0theme\dist"
             xcopy /e /i /q /y "%~dp0Mellow\dist" "%~dp0theme\dist" > nul
+            if exist "%~dp0adminui\dist" rmdir /s /q "%~dp0adminui\dist"
+            xcopy /e /i /q /y "%~dp0admin\dist" "%~dp0adminui\dist" > nul
             set "EMBED_TAGS=-tags embed"
-            echo [成功] 前端产物已就绪，编译时会打进二进制。
+            echo [成功] 站点与后台产物已就绪，编译时会打进二进制。
         )
     )
 ) else (

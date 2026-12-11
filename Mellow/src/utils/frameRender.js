@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
-import { getDecorationOne } from '@/api/decoration'
-import { frameGeometryFromPayload, pickUserFrameGeometry, pickUserFrameAnimated } from './helper'
+import { getDecorationOne } from '@shared/api/decoration'
+import { frameGeometryFromPayload, pickUserFrameGeometry, pickUserFrameAnimated } from '@shared/utils/helper.js'
 
 /**
  * 头像框渲染参数解析

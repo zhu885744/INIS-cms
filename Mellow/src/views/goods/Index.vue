@@ -373,11 +373,11 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/components/form/FormTextarea.vue'
-import FormInput from '@/components/form/FormInput.vue'
+import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@shared/stores/user'
 import {
   getGoods,
   buyGoods,
@@ -387,16 +387,16 @@ import {
   getMyGoodsStats,
   cancelOrder,
   receiveOrder
-} from '@/api/goods'
-import { toast } from '@/utils/toast'
+} from '@shared/api/goods'
+import { toast } from '@shared/utils/toast'
 import { formatCountdown, remainSeconds } from '@/utils/countdown'
-import { formatDuration } from '@/utils/time'
+import { formatDuration } from '@shared/utils/time'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmptyState from '@shared/components/EmptyState.vue'
+import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
 import DecorationShop from '@/components/DecorationShop.vue'
 import GoodsDetailDialog from '@/components/goods/GoodsDetailDialog.vue'
-import { getDecorationConfig } from '@/api/decoration'
+import { getDecorationConfig } from '@shared/api/decoration'
 
 const route = useRoute()
 const userStore = useUserStore()

@@ -23,7 +23,7 @@ import (
 //     改绑邮箱手机号 / 注销账户 —— 打开后每次提交都要先过滑块。
 //
 // 与前端的分工：任一路径判定为「需要滑块」时返回 code=428 + { need_captcha, captcha }，
-// 前端拦截器（Mellow/src/api/request.js）统一弹出滑块并在通过后**自动重放原请求**，
+// 前端拦截器（shared/api/request.js）统一弹出滑块并在通过后**自动重放原请求**，
 // 因此各业务接口本身不需要做任何判断。
 
 // sendCodeRoutes - 会「发送短信 / 邮件验证码」的接口（METHOD + PATH）

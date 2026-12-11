@@ -61,10 +61,10 @@
  * 自己处理关注 / 取关：关注状态变化后 emit('changed')，让父级刷新「我关注的」之类联动区块。
  */
 import { ref } from 'vue'
-import EmptyState from '@/components/EmptyState.vue'
-import { followTopic, unfollowTopic } from '@/api/topics'
-import { useUserStore } from '@/stores/user'
-import { toast } from '@/utils/toast'
+import EmptyState from '@shared/components/EmptyState.vue'
+import { followTopic, unfollowTopic } from '@shared/api/topics'
+import { useUserStore } from '@shared/stores/user'
+import { toast } from '@shared/utils/toast'
 import { storeToRefs } from 'pinia'
 
 const props = defineProps({

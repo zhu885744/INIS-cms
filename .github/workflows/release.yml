@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: '22.23.4'
           cache: npm
-          cache-dependency-path: Mellow/package-lock.json
+          cache-dependency-path: package-lock.json
 
       # 多架构 Docker 镜像：QEMU 让 Dockerfile 里的 apk 能在 arm64 下执行，
       # buildx 负责跨平台构建，login 用于把镜像推到 GHCR

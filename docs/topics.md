@@ -39,7 +39,7 @@
 ```
 
 - **正文存链接**：文章 / 独立页走 markdown-it（`html: false`，不能存 HTML 标签），
-  评论 / 动态走 `Mellow/src/utils/emoji.js` 的 `renderHashtag()`，四处表现一致；
+  评论 / 动态走 `shared/utils/emoji.js` 的 `renderHashtag()`，四处表现一致；
   `#[名称](/topic/12)` 里同时存了话题名与 id，**话题后来改名也不会让链接失效**。
 - **标签字段存 id**：`|12|13|` 与文章原有的 `tags` 列口径完全一致，
   话题聚合页用 `LIKE '%|12|%'` 精确检索（避免 `|1|` 误匹配 `|11|`）。

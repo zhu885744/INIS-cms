@@ -76,10 +76,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import Pagination from '@/components/Pagination.vue'
-import { getBlackroom } from '@/api/users'
-import { formatDate } from '@/utils/time'
+import EmptyState from '@shared/components/EmptyState.vue'
+import Pagination from '@shared/components/Pagination.vue'
+import { getBlackroom } from '@shared/api/users'
+import { formatDate } from '@shared/utils/time'
 
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%23e8e6dd"/></svg>'
 

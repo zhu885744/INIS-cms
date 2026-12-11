@@ -9,9 +9,11 @@
 
 ### 优化
 
-- 后台从主题中拆出为独立构建（`Mellow/admin.html` + `src/admin`），固定托管 `/admin`，不再随主题变化
-- 默认主题只保留前台页面与安装向导，站点构建不再包含后台代码
+- 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/`、共用核心 `shared/` 分目录维护，三者为根目录 npm workspace
+- 后台不再由主题工程构建：`npm run build -w admin` 产出 `admin/dist` 并同步到 `adminui/dist`，站点构建不再包含任何后台页面
+- 共用 api / stores / utils / 通用组件收进 `shared/`，两个工程分别用 `@shared` 引用；`@` 只指向各自工程 `src`
 - 构建脚本同步产出 `theme/dist` 与 `adminui/dist`，`go run` 时按需构建两者
+- 根目录 `npm install` 一次装齐三个前端工程依赖，`npm run dev` / `dev:admin` / `build:admin` 由 workspace 脚本转发
 - 后台内的前台页面入口（返回前台、个人资料、签到、动态、小黑屋等）改为整页跳转，不再被后台路由兜底
 - 主题文件按「启用主题 → 内置 Mellow」逐层回退，未安装或产物缺失（缺 `index.html`）时自动落回内置主题
 - 本地 `go run` 启动时按需构建前端并同步 `theme/dist`，不再需要手动打包拷贝

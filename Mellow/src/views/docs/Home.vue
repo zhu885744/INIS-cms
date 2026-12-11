@@ -41,7 +41,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { call } from '@/api/request'
+import { call } from '@shared/api/request'
 
 const props = defineProps({
   version: { type: String, default: 'latest' }

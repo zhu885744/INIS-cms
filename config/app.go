@@ -99,9 +99,9 @@ func init() {
 		facade.Log.Info(map[string]any{"source": "theme/dist（内嵌）"}, "已启用内嵌主题，前端产物从二进制内读取")
 	}
 
-	// 后台产物独立于主题：打包在二进制里就固定从内嵌文件读，否则本地读 admin/dist
+	// 后台产物独立于主题：打包在二进制里就固定从内嵌文件读，否则本地读 adminui/dist
 	if adminui.Ready() {
-		facade.Log.Info(map[string]any{"source": "admin/dist（内嵌）"}, "已启用内嵌后台产物")
+		facade.Log.Info(map[string]any{"source": "adminui/dist（内嵌）"}, "已启用内嵌后台产物")
 	}
 }
 

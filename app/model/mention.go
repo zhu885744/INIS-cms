@@ -18,7 +18,7 @@ import (
  *
  *  1. 把 @昵称 规范化为 markdown 链接 @[昵称](/author/uid)：
  *     文章 / 独立页由 markdown-it 原生渲染成链接，评论 / 动态由
- *     Mellow/src/utils/emoji.js 的 renderEmojiWithBreaks 按同一格式转成 <a>，
+ *     shared/utils/emoji.js 的 renderEmojiWithBreaks 按同一格式转成 <a>，
  *     四处表现一致（显示 @昵称、点击跳作者主页）；
  *  2. 返回被 @ 到的用户列表，由控制器发站内通知（type=mention）。
  *

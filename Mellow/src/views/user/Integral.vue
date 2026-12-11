@@ -202,14 +202,14 @@
  *   4. 概览把「今日收支」提到主数字下面，累计收支降为次级信息，一眼看到重点。
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { getIntegral, getIntegralLogs, getIntegralRules, getIntegralTasks, redeemIntegralCard } from '@/api/goods'
-import { getMyIntegralCards } from '@/api/integral'
-import { useUserStore } from '@/stores/user'
-import { toast } from '@/utils/toast'
-import { cache } from '@/utils/cache'
-import { formatTime, fromNow } from '@/utils/time'
-import FormInput from '@/components/form/FormInput.vue'
-import FormSelect from '@/components/form/FormSelect.vue'
+import { getIntegral, getIntegralLogs, getIntegralRules, getIntegralTasks, redeemIntegralCard } from '@shared/api/goods'
+import { getMyIntegralCards } from '@shared/api/integral'
+import { useUserStore } from '@shared/stores/user'
+import { toast } from '@shared/utils/toast'
+import { cache } from '@shared/utils/cache'
+import { formatTime, fromNow } from '@shared/utils/time'
+import FormInput from '@shared/components/form/FormInput.vue'
+import FormSelect from '@shared/components/form/FormSelect.vue'
 
 const userStore = useUserStore()
 const isLogged = computed(() => userStore.isLogged)

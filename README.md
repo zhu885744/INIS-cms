@@ -77,7 +77,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 | 邮件 | gomail | v2.0.0 | SMTP + 发送队列 |
 | 其他 | validator / imaging / gopsutil / go-utils | v10.30.3 / v1.6.2 / v3.21.11 / v1.3.6 | 参数校验、图片处理、系统信息、通用工具 |
 
-### 前台主题 + 管理后台（Mellow）
+### 前端（Mellow 站点 + admin 后台 + shared 共用层）
 
 | 分类 | 技术 | 版本 | 说明 |
 |------|------|------|------|
@@ -113,7 +113,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 ### 环境要求
 
 - [Go](https://golang.org/dl/) ≥ 1.27.4
-- [Node.js](https://nodejs.org/) ≥ 20.19（或 22.12+）与 npm（仅构建 Mellow 时需要）
+- [Node.js](https://nodejs.org/) ≥ 20.19（或 22.12+）与 npm（仅构建前端时需要）
 - MySQL 5.7+ / 8.x
 - 移动端需要 HBuilderX（uni-app x 项目）
 
@@ -123,6 +123,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 git clone git@github.com:zhu885744/INIS-cms.git
 cd INIS-cms
 go mod tidy
+npm install      # 前端 workspace（Mellow / admin / shared），依赖统一装在根 node_modules
 ```
 
 ### 2. 运行后端
@@ -131,28 +132,36 @@ go mod tidy
 go run main.go
 ```
 
-> `go run` 不带 `-tags embed`，不会把前端打进二进制，但会直接读取磁盘上的 `theme/dist`。
-> 首次运行会自动在 `Mellow` 里执行 `npm run build` 并把产物同步到 `theme/dist`（需要先 `npm install`）；
-> 之后只有 `Mellow/src` 或构建配置有改动才会重新构建。只想调前端时也可以 `cd Mellow && npm run dev`。
+> `go run` 不带 `-tags embed`，不会把前端打进二进制，但会直接读取磁盘上的 `theme/dist` 与 `adminui/dist`。
+> 首次运行会自动构建站点与后台并同步产物（需要先在根目录 `npm install`）；
+> 之后只有 `Mellow/src`、`admin/src`、`shared/` 或构建配置有改动才会重新构建。
 
 访问 <http://localhost:8642>：未安装时首页会自动 302 到图形化安装向导（`/install`）。
 
 > 安装流程：检查环境 → 填写数据库 → 初始化数据 → 完成安装（把 `config/app.toml` 的 `installed` 置为 true）
 > 管理员账号：在「初始化数据」步骤自行填写账号与密码（账号 4-32 位字母或数字，密码 8-32 位且含字母和数字），请务必记住
 
-### 3. 开发前台主题
+### 3. 开发前端
+
+前端是仓库根目录的 npm workspace，三个目录分工明确：
+
+| 目录 | 内容 | 开发命令 | 产物 |
+|------|------|----------|------|
+| `Mellow/` | 站点主题（默认主题） | `npm run dev` | `Mellow/dist` → `theme/dist` |
+| `admin/` | 管理后台（独立工程） | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
+| `shared/` | 两边共用的 api / stores / utils / 通用组件 | —（不单独构建） | — |
 
 ```bash
-cd Mellow
-npm install
-npm run dev      # Vite 开发服务器，接口代理见 vite.config.js
+npm install          # 根目录一次装齐三个 workspace 的依赖
+npm run dev          # 站点主题，http://localhost:5173
+npm run dev:admin    # 管理后台，http://localhost:5174
 ```
 
-生产构建有两个产物：站点（默认主题）`Mellow/dist` 与后台 `Mellow/admin-dist`。
-构建脚本会把它们分别同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
+生产构建分别执行 `npm run build -w Mellow` 与 `npm run build -w admin`，
+构建脚本会把产物同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
 
-> 站点与后台是两个 Vite 入口：`src/main.js` / `index.html` 是主题，`src/admin/main.js` / `admin.html` 是后台。
-> 后台固定托管在 `/admin`，不随主题变化；`Mellow` 不再包含后台页面（`views/admin` 只被后台入口引用）。
+> 后台固定托管在 `/admin`，接入的是自己的构建产物，**不随主题切换变化**；
+> `Mellow` 只包含站点页面与安装向导，后台页面在 `admin/src`，共用的请求层与 UI 组件在 `shared/`。
 
 #### 安装 / 切换主题
 
@@ -189,7 +198,7 @@ themes/aurora/
 1. 双击 `build.bat`
 2. 选择平台（单平台或「所有平台」）
 3. 询问「是否把前端构建产物打包进二进制」时选 `y`：
-   脚本会自动 `npm install`（首次）→ `npm run build` + `npm run build:admin` → 同步到 `theme/dist` 与 `adminui/dist` → 带 `-tags embed` 编译
+   脚本会 `npm install`（首次）→ `npm run build -w Mellow` + `npm run build -w admin` → 同步到 `theme/dist` 与 `adminui/dist` → 带 `-tags embed` 编译
 4. 产物输出到 `dist/`；若装了 UPX 会询问压缩等级
 
 **Linux / macOS（`build.sh`）**
@@ -259,7 +268,7 @@ docker run -d --name inis -p 8642:8642 \
 内嵌构建出的可执行文件**自带主题与安装向导**，部署只需要：
 
 ```
-inis_linux_amd64     # 二进制（内含 Mellow 前端产物 + 安装向导 + 语言包）
+inis_linux_amd64     # 二进制（内含站点主题 + 管理后台 + 安装向导 + 语言包）
 ```
 
 首次启动会自动创建 `config/`、`config/i18n/`、`runtime/`，并释放内置语言包；
@@ -270,7 +279,8 @@ inis_linux_amd64     # 二进制（内含 Mellow 前端产物 + 安装向导 + �
 > 换机器部署时把 `themes/` 一起拷过去（或在新机器上重新上传）。
 >
 > 后台（`/admin`）的接口固定走**同源** `/api`：`Mellow/.env` 里的 `VITE_API_URI` 只作用于站点，
-> 后台不会再照抄它（否则部署在别的域名时 `check-token` / `admin-check` 会被 CORS 拦掉，进后台直接弹回首页）。
+> `admin/.env` 的值只在本地 dev 代理时使用；后台产物默认同源，否则部署在别的域名时
+> `check-token` / `admin-check` 会被 CORS 拦掉，进后台直接弹回首页。
 
 ### 手动编译
 
@@ -283,9 +293,12 @@ go build -ldflags -H=windowsgui -o inis.exe main.go
 go build -o inis main.go
 chmod +x inis
 
-# 内嵌主题（单文件部署）
-cd Mellow && npm run build && cd ..
-rm -rf theme/dist && mkdir -p theme/dist && cp -R Mellow/dist/. theme/dist/
+# 内嵌站点与后台（单文件部署）
+npm run build -w Mellow && npm run build -w admin
+rm -rf theme/dist adminui/dist
+mkdir -p theme/dist adminui/dist
+cp -R Mellow/dist/. theme/dist/
+cp -R admin/dist/. adminui/dist/
 go build -tags embed -o inis main.go
 ```
 
@@ -358,7 +371,8 @@ INIS-cms/
 ├── build.bat / build.sh        # 本地编译脚本（可内嵌前端）
 ├── .goreleaser.yaml            # 多平台发布配置
 ├── .github/workflows/release.yml  # 推 tag 自动发布（含 govulncheck 阻断）
-├── scripts/prepare-frontend.mjs   # 构建 Mellow 并同步到 theme/dist（Goreleaser before hook）
+├── package.json                # npm workspace 根（Mellow / admin / shared 依赖统一安装）
+├── scripts/prepare-frontend.mjs   # 构建站点与后台并同步到 theme/dist、adminui/dist（GoReleaser before hook）
 │
 ├── app/                        # 后端核心代码
 │   ├── api/                    # 接口层
@@ -379,11 +393,27 @@ INIS-cms/
 │   ├── i18n-assets.go          # 语言包内嵌（go:embed）
 │   └── i18n/                   # zh-cn / en-us / ko-kr / ru-ru
 │
-├── Mellow/                     # 前台主题 + 管理后台（Vue 3 + Vite）
-│   ├── src/views/              # 页面：home / article / topic / moments / docs / chat / user / admin…
-│   ├── src/components/         # 组件：卡片、编辑器、表单控件（components/form）、弹窗…
-│   ├── src/api/                # 接口封装
-│   └── vite.config.js          # 开发代理与构建配置
+├── Mellow/                     # 站点主题（默认主题，Vue 3 + Vite）
+│   ├── src/views/              # 页面：home / article / topic / moments / docs / chat / user…
+│   ├── src/components/         # 主题专属组件：卡片、布局、侧栏…
+│   └── vite.config.js          # 站点开发代理与构建配置
+│
+├── admin/                      # 管理后台（独立前端工程，Vue 3 + Vite）
+│   ├── src/views/              # 后台页面：文章、用户、权限、主题管理…
+│   ├── src/components/         # 后台专属组件：图表、设置表单、审核弹窗…
+│   ├── src/router.js           # /admin 路由与后台会话守卫
+│   └── vite.config.js          # base=/admin/，产物 admin/dist
+│
+├── shared/                     # 站点与后台共用的核心前端（不单独构建）
+│   ├── api/                    # 接口封装（request 拦截器、各模块 API）
+│   ├── stores/                 # Pinia store（user / site / theme / notification）
+│   ├── utils/                  # 请求配置、登录、加解密、时间、提示等
+│   └── components/             # 通用 UI（表单控件、弹窗、分页、编辑器）
+│
+├── adminui/                    # 后台产物宿主包（Go）
+│   ├── admin.go                # /admin 托管与 SPA 回退
+│   ├── admin_embed.go          # //go:embed all:dist（仅 -tags embed）
+│   └── dist/                   # admin 构建产物（构建时同步）
 │
 ├── inis-app/                   # 移动端（uni-app x）
 │   ├── pages/                  # 页面（.uvue）

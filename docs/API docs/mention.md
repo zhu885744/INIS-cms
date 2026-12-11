@@ -60,7 +60,7 @@
 ```
 
 > ⚠️ 该接口返回**裸数组**（顶层就是 `[...]`），与项目里其它接口的 `{ data, ... }` 风格不同，
-> 前端解构时不要套 `res.data.data`（见 `Mellow/src/api/mention.js`）。
+> 前端解构时不要套 `res.data.data`（见 `shared/api/mention.js`）。
 
 **错误响应**:
 

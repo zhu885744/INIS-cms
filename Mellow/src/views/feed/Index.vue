@@ -90,12 +90,12 @@ import { useRoute, useRouter } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import MomentItem from '@/components/MomentItem.vue'
 import TopicBoard from '@/components/TopicBoard.vue'
-import Pagination from '@/components/Pagination.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@shared/components/Pagination.vue'
+import EmptyState from '@shared/components/EmptyState.vue'
 import { getFeed } from '@/api/feed'
-import { listTopics } from '@/api/topics'
-import { likeStates } from '@/api/tags'
-import { countCommentsBatch } from '@/api/comment'
+import { listTopics } from '@shared/api/topics'
+import { likeStates } from '@shared/api/tags'
+import { countCommentsBatch } from '@shared/api/comment'
 
 const TABS = [
   { key: 'follow', name: '关注', icon: 'bi bi-people', hint: '只看我关注的人发布的动态' },

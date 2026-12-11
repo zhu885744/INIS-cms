@@ -1,6 +1,6 @@
 # 使用 GoReleaser 构建与发布 INIS
 
-本文说明如何用 GoReleaser 交叉编译 INIS、把 Mellow 前端产物内嵌进二进制、打 Docker 镜像，并发布到 GitHub Release 与 GHCR。
+本文说明如何用 GoReleaser 交叉编译 INIS、把站点主题与后台前端产物内嵌进二进制、打 Docker 镜像，并发布到 GitHub Release 与 GHCR。
 
 > 相关文件：`.goreleaser.yaml`、`Dockerfile`、`scripts/prepare-frontend.mjs`、`scripts/extract-release-notes.mjs`、`.github/workflows/release.yml`
 >
@@ -19,7 +19,7 @@ cd INIS-cms
 go mod download
 
 # 3. 前端依赖（GoReleaser 构建前会自动 npm ci，提前装好可以省掉每次的检查）
-npm --prefix Mellow ci
+npm ci
 
 # 4. 确认工具链版本（要求见下一节）
 go version
@@ -54,7 +54,7 @@ goreleaser release --snapshot --clean
 | `ghcr.io/zhu885744/inis:<version>` | Docker 镜像（amd64 + arm64 合并 manifest） |
 | `ghcr.io/zhu885744/inis:latest` | 稳定版额外打的 tag |
 
-每个压缩包里是**单个可执行文件**（自带 Mellow 前端、安装向导、语言包）+ `LICENSE` / `README.md` / `CHANGELOG.md`。部署时只需要「二进制 + config 目录」。
+每个压缩包里是**单个可执行文件**（自带站点主题、管理后台、安装向导、语言包）+ `LICENSE` / `README.md` / `CHANGELOG.md`。部署时只需要「二进制 + config 目录」。
 
 ---
 
@@ -63,7 +63,7 @@ goreleaser release --snapshot --clean
 | 依赖 | 版本要求 | 用途 |
 |---|---|---|
 | Go | 1.27.4+ | 编译后端；版本由 `-ldflags -X` 注入 |
-| Node.js | 20.19+ 或 22.12+ | 构建 Mellow 前端（GoReleaser 的 before hook 会调用） |
+| Node.js | 20.19+ 或 22.12+ | 构建站点与后台前端（GoReleaser 的 before hook 会调用） |
 | GoReleaser | v2（需支持 `dockers_v2`，建议用最新版） | 打包、归档、发版 |
 | upx | 任意较新版本 | 压缩 Linux / Windows 二进制（未安装会直接报错中止） |
 | Docker + buildx | 仅在构建镜像时需要 | 本地可跳过（snapshot 默认不构建镜像） |

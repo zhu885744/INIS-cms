@@ -121,7 +121,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/components/form/FormInput.vue'
+import FormInput from '@shared/components/form/FormInput.vue'
 /**
  * 发现群聊（消息页搜索框旁的罗盘按钮打开）
  *
@@ -135,9 +135,9 @@ import FormInput from '@/components/form/FormInput.vue'
  */
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { joinRoom, listRooms } from '@/api/room'
-import { getFullUrl } from '@/utils/emoji'
-import { toast } from '@/utils/toast'
+import { joinRoom, listRooms } from '@shared/api/room'
+import { getFullUrl } from '@shared/utils/emoji'
+import { toast } from '@shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false }

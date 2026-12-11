@@ -61,10 +61,10 @@
  * 「发私信」只做跳转，能不能发由私信页按关注关系判断，不在这里另做一套规则。
  */
 import { computed, ref, watch } from 'vue'
-import { getUser } from '@/api/users'
-import { getFullUrl } from '@/utils/emoji'
+import { getUser } from '@shared/api/users'
+import { getFullUrl } from '@shared/utils/emoji'
 import { authorPath } from '@/utils/author'
-import { useUserStore } from '@/stores/user'
+import { useUserStore } from '@shared/stores/user'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
