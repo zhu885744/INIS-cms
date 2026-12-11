@@ -1,12 +1,13 @@
 <template>
   <div class="theme-packs">
     <!-- 概览 -->
-    <section class="card card-pad">
-      <header class="panel-head">
-        <div>
-          <h2 class="block-title">主题管理</h2>
-          <p class="block-desc">
-            一个主题就是一套前端静态产物（themes/&lt;key&gt;）。启用后站点页面整套切换，
+    <section class="card card-pad overview">
+      <header class="overview-head">
+        <div class="overview-title">
+          <span class="eyebrow"><i class="bi bi-palette2" aria-hidden="true" /> 外观</span>
+          <h2>主题管理</h2>
+          <p>
+            一个主题就是一套前端静态产物（<code>themes/&lt;key&gt;</code>）。启用后站点页面整套切换，
             后台固定使用自身界面、不受主题影响；未完成安装时始终使用内置主题（安装向导只在内置产物里）
           </p>
         </div>
@@ -15,13 +16,13 @@
             <i class="bi bi-arrow-clockwise" /> 重新加载
           </button>
           <button
-            class="btn btn-sm"
+            class="btn btn-primary btn-sm"
             :disabled="loading || busy || !installed"
             :title="installed ? '上传 zip 主题包' : '站点尚未完成安装'"
             @click="pickFile"
           >
             <span v-if="uploading" class="spinner" />
-            <i v-else class="bi bi-upload" />
+            <i v-else class="bi bi-cloud-arrow-up" />
             {{ uploading ? '安装中…' : '上传主题包' }}
           </button>
         </div>
@@ -32,14 +33,39 @@
         <span>{{ loadError }}</span>
       </p>
 
-      <div class="theme-meta">
-        <span class="theme-chip">当前主题：{{ activeName }}</span>
-        <span class="theme-chip">主题目录：themes/</span>
-        <span class="theme-chip">包大小上限：{{ maxSizeLabel }}</span>
-        <span class="theme-chip" :class="{ 'is-dirty': !installed }">
-          {{ installed ? '切换后前台刷新生效' : '安装完成前固定使用内置主题' }}
-        </span>
+      <div class="stat-row">
+        <div class="stat-tile is-brand">
+          <span class="stat-icon"><i class="bi bi-check2-circle" aria-hidden="true" /></span>
+          <div class="stat-text">
+            <span class="stat-label">当前主题</span>
+            <strong>{{ activeName }}</strong>
+            <small><code>themes/{{ active }}</code></small>
+          </div>
+        </div>
+
+        <div class="stat-tile">
+          <span class="stat-icon"><i class="bi bi-window-stack" aria-hidden="true" /></span>
+          <div class="stat-text">
+            <span class="stat-label">已安装主题</span>
+            <strong>{{ packs.length }} 个</strong>
+            <small>内置 {{ builtinCount }} 个 · 外部 {{ packs.length - builtinCount }} 个</small>
+          </div>
+        </div>
+
+        <div class="stat-tile">
+          <span class="stat-icon"><i class="bi bi-box-seam" aria-hidden="true" /></span>
+          <div class="stat-text">
+            <span class="stat-label">包大小上限</span>
+            <strong>{{ maxSizeLabel }}</strong>
+            <small>zip 上传后自动解压到 themes/</small>
+          </div>
+        </div>
       </div>
+
+      <p v-if="!installed" class="notice-strip">
+        <i class="bi bi-info-circle" aria-hidden="true" />
+        站点还没有完成安装，当前固定使用内置主题；完成安装后才能上传、启用外部主题包。
+      </p>
     </section>
 
     <!-- 主题列表 -->
@@ -49,11 +75,28 @@
           <h3 class="section-title">已安装主题</h3>
           <p class="section-desc">内置主题不可卸载；正在使用的主题需要先切换到其他主题才能卸载</p>
         </div>
+        <span v-if="packs.length" class="count-pill">{{ packs.length }} 个可用</span>
       </header>
 
-      <div v-if="loading && !packs.length" class="is-loading"><span class="spinner" /> 加载中...</div>
+      <div v-if="loading && !packs.length" class="pack-grid">
+        <div v-for="index in 2" :key="index" class="pack-card skeleton-card" aria-hidden="true">
+          <div class="skeleton-preview" />
+          <div class="pack-body">
+            <span class="skeleton-line is-title" />
+            <span class="skeleton-line" />
+            <span class="skeleton-line is-short" />
+          </div>
+        </div>
+      </div>
 
-      <div v-else-if="!packs.length" class="pack-empty">还没有可用主题，请上传主题包或把主题放到 themes/ 目录</div>
+      <div v-else-if="!packs.length" class="pack-empty">
+        <span class="empty-icon"><i class="bi bi-window-stack" aria-hidden="true" /></span>
+        <strong>还没有可用主题</strong>
+        <p>上传一个 zip 主题包，或把主题目录放到 <code>themes/</code> 下后点「重新加载」</p>
+        <button class="btn btn-sm" :disabled="!installed || busy" @click="pickFile">
+          <i class="bi bi-cloud-arrow-up" /> 上传主题包
+        </button>
+      </div>
 
       <div v-else class="pack-grid">
         <article
@@ -72,21 +115,23 @@
             />
             <span v-else class="pack-preview-empty">
               <i class="bi bi-window" aria-hidden="true" />
-              无预览图
+              暂无预览图
             </span>
+            <span v-if="pack.active" class="pack-flag is-active">
+              <i class="bi bi-broadcast" aria-hidden="true" /> 使用中
+            </span>
+            <span v-else-if="pack.builtin" class="pack-flag">内置</span>
           </div>
 
           <div class="pack-body">
             <div class="pack-title-row">
               <h4 class="pack-name">{{ pack.name }}</h4>
-              <span v-if="pack.active" class="pack-badge is-active"><i class="bi bi-check-circle" /> 使用中</span>
-              <span v-else-if="pack.builtin" class="pack-badge">内置</span>
             </div>
 
             <p class="pack-meta">
-              <code>{{ pack.key }}</code>
-              <span>v{{ pack.version || '—' }}</span>
-              <span v-if="pack.author">by {{ pack.author }}</span>
+              <span class="meta-item"><i class="bi bi-hash" aria-hidden="true" /><code>{{ pack.key }}</code></span>
+              <span class="meta-item"><i class="bi bi-tag" aria-hidden="true" />{{ versionLabel(pack) }}</span>
+              <span v-if="pack.author" class="meta-item"><i class="bi bi-person" aria-hidden="true" />{{ pack.author }}</span>
             </p>
 
             <p class="pack-desc">{{ pack.description || '暂无说明' }}</p>
@@ -98,7 +143,7 @@
                 @click="onActivate(pack)"
               >
                 <span v-if="activating === pack.key" class="spinner" />
-                <i v-else class="bi bi-play-fill" />
+                <i v-else :class="pack.active ? 'bi bi-check2-circle' : 'bi bi-play-fill'" />
                 {{ pack.active ? '已启用' : '启用' }}
               </button>
               <button
@@ -123,15 +168,40 @@
         </div>
       </header>
 
-      <pre class="pack-tree">themes/aurora/
+      <div class="guide-grid">
+        <ol class="guide-list">
+          <li>
+            <span class="step-no">1</span>
+            <div>
+              <strong>准备目录</strong>
+              <small>主题根目录放 <code>theme.json</code> 清单与 <code>dist/</code> 前端产物，清单里的 <code>preview</code> 指向预览图。</small>
+            </div>
+          </li>
+          <li>
+            <span class="step-no">2</span>
+            <div>
+              <strong>上传安装</strong>
+              <small>把整个目录压成 zip（不超过 {{ maxSizeLabel }}），在右上角上传；同名主题会询问是否覆盖。</small>
+            </div>
+          </li>
+          <li>
+            <span class="step-no">3</span>
+            <div>
+              <strong>启用切换</strong>
+              <small>点「启用」写入 <code>SYSTEM_THEME_PACK</code>，前台刷新即整站换肤；回滚只需切回内置主题。</small>
+            </div>
+          </li>
+        </ol>
+
+        <pre class="pack-tree">themes/aurora/
 ├── theme.json     # 清单：key / name / version / description / author / preview / entry
 └── dist/          # 前端产物目录（默认 dist，可用 entry 改名）
     ├── index.html
     └── static/...
 </pre>
+      </div>
 
       <p class="form-hint">
-        清单里 <code>preview</code> 指向预览图（相对主题根目录，缺省时自动找 preview.png）。
         主题包只能解压到 <code>themes/&lt;key&gt;/</code>，不允许绝对路径、<code>..</code>、符号链接；
         单个包不超过 {{ maxSizeLabel }}。启用后如需回滚，切回「Mellow（内置）」即可。
       </p>
@@ -198,10 +268,19 @@ const confirm = reactive({
 
 const maxSizeLabel = computed(() => `${Math.round(maxSize.value / (1 << 20))}MB`)
 
+const builtinCount = computed(() => packs.value.filter((pack) => pack.builtin).length)
+
 const activeName = computed(() => {
   const item = packs.value.find((pack) => pack.key === active.value)
   return item?.name || active.value || '—'
 })
+
+// 内置主题的 version 是「内置」，外部主题统一显示成 vX.Y.Z
+function versionLabel(pack) {
+  const version = String(pack.version || '').trim()
+  if (!version) return '—'
+  return version === '内置' ? '内置' : `v${version}`
+}
 
 // 预览图按主题 key 取，带上版本号做缓存区分（覆盖安装后同名图片会被浏览器缓存住）
 function previewUrl(pack) {
@@ -352,26 +431,149 @@ onMounted(load)
   gap: 16px;
 }
 
-/* .theme-meta / .theme-chip / .stat-error 在 Theme.vue 里是 scoped 样式，
-   这里用同一套外观再声明一份，避免两页拼在一起显示成一串 */
-.theme-meta {
+/* ---------- 概览 ---------- */
+.overview-head {
   display: flex;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
-  margin-top: 14px;
 }
-.theme-chip {
-  padding: 4px 10px;
-  border: 1px solid var(--border-soft);
+
+.overview-title {
+  max-width: 780px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--accent-ring);
   border-radius: 999px;
+  background: var(--accent-wash);
+  color: var(--primary);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.overview-title h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.overview-title p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.overview-title p code,
+.form-hint code,
+.guide-list code {
+  padding: 1px 5px;
+  border-radius: 4px;
   background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 12px;
 }
-.theme-chip.is-dirty {
-  border-color: var(--primary-soft);
-  color: var(--primary);
+
+.head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-muted);
+}
+
+.stat-tile.is-brand {
+  border-color: var(--accent-ring);
+  background: linear-gradient(135deg, var(--accent-wash), var(--bg-card));
+}
+
+.stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--primary);
+  font-size: 17px;
+}
+
+.stat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-label {
+  color: var(--text-light);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.stat-text strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-text small {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-text small code {
+  background: transparent;
+  padding: 0;
+}
+
+.notice-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-sm);
+  background: var(--gold-wash);
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
 .stat-error {
   display: flex;
   align-items: center;
@@ -381,63 +583,127 @@ onMounted(load)
   font-size: 12px;
 }
 
-.pack-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+/* ---------- 列表 ---------- */
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.pack-empty {
-  padding: 24px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-sm);
+.section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.section-desc {
+  margin: 6px 0 0;
   color: var(--text-muted);
-  font-size: 13px;
-  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.count-pill {
+  padding: 3px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .pack-card {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   overflow: hidden;
-  transition: border-color 0.18s, box-shadow 0.18s;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
+
+.pack-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
 .pack-card.is-active {
   border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary-soft);
+  box-shadow: 0 0 0 1px var(--accent-ring), var(--shadow-sm);
 }
 
 .pack-preview {
-  aspect-ratio: 16 / 9;
-  background: var(--bg-muted);
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background:
+    repeating-linear-gradient(45deg, var(--bg-muted), var(--bg-muted) 8px, var(--bg-soft) 8px, var(--bg-soft) 16px);
   border-bottom: 1px solid var(--border-soft);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
+
 .pack-preview img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
+
 .pack-preview-empty {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   gap: 6px;
   color: var(--text-light);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.pack-preview-empty i {
+  font-size: 26px;
+  opacity: 0.7;
+}
+
+.pack-flag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-overlay);
+  color: var(--text-soft);
+  font-size: 11px;
+  backdrop-filter: blur(4px);
+}
+
+.pack-flag.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-contrast);
 }
 
 .pack-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
+  padding: 14px 16px 16px;
+  flex: 1;
 }
 
 .pack-title-row {
@@ -445,76 +711,253 @@ onMounted(load)
   align-items: center;
   gap: 8px;
 }
+
 .pack-name {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text);
-}
-.pack-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.pack-badge.is-active {
-  border-color: var(--primary-soft);
-  background: var(--accent-soft);
-  color: var(--primary);
 }
 
 .pack-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 12px;
   margin: 0;
-  font-size: 12px;
   color: var(--text-muted);
+  font-size: 12px;
 }
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta-item i {
+  font-size: 11px;
+  color: var(--text-light);
+}
+
 .pack-meta code {
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 4px;
   background: var(--bg-muted);
   color: var(--text-soft);
 }
 
 .pack-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
   color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.65;
+  min-height: 2.6em;
 }
 
 .pack-actions {
   display: flex;
   gap: 8px;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 6px;
 }
+
+.pack-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
 .btn.is-danger {
   color: var(--danger);
   border-color: var(--border);
 }
+
 .btn.is-danger:hover:not(:disabled) {
-  background: rgba(217, 84, 77, 0.1);
+  background: var(--accent-wash);
   border-color: var(--danger);
+}
+
+/* ---------- 空态 / 骨架 ---------- */
+.pack-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 36px 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-muted);
+  text-align: center;
+}
+
+.empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-light);
+  font-size: 24px;
+}
+
+.pack-empty strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.pack-empty p {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pack-empty code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-card);
+}
+
+.skeleton-card {
+  pointer-events: none;
+}
+
+.skeleton-preview,
+.skeleton-line {
+  background: linear-gradient(90deg, var(--bg-muted), var(--bg-soft), var(--bg-muted));
+  background-size: 200% 100%;
+  animation: skeleton-shine 1.4s ease-in-out infinite;
+}
+
+.skeleton-preview {
+  aspect-ratio: 16 / 10;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.skeleton-line.is-title {
+  width: 46%;
+  height: 16px;
+}
+
+.skeleton-line.is-short {
+  width: 64%;
+}
+
+@keyframes skeleton-shine {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ---------- 结构说明 ---------- */
+.guide-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-list li {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-muted);
+}
+
+.step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--primary-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.guide-list strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.guide-list small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 
 .pack-tree {
   margin: 0;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--bg-muted);
   color: var(--text-soft);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
-  line-height: 1.7;
+  line-height: 1.8;
   overflow-x: auto;
+}
+
+.form-hint {
+  margin: 14px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+@media (max-width: 880px) {
+  .guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .overview-head {
+    flex-direction: column;
+  }
+
+  .head-actions {
+    width: 100%;
+  }
+
+  .head-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .pack-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

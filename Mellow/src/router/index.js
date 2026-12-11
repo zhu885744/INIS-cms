@@ -236,6 +236,13 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
+  // 后台由独立应用托管（/admin）：站内任何指向 /admin 的跳转都整页交给浏览器。
+  // 走前台路由会命中 catch-all 显示「页面不存在」，还要手动刷新才能进后台。
+  if (to.path === '/admin' || to.path.startsWith('/admin/')) {
+    window.location.assign(to.fullPath)
+    return
+  }
+
   progressStart()
 
   // 需要登录：本地没有登录态就直接去登录页（后端仍会再校验 token）

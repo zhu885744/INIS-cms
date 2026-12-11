@@ -12,6 +12,9 @@
 /admin/node_modules
 /Mellow/dist
 /admin/dist
+# workspace 根 lock 为准；单独在子目录 npm install 时生成的 lock 不进仓库
+/Mellow/package-lock.json
+/admin/package-lock.json
 /Mellow/.vite
 /Mellow/*.log
 /Mellow/.DS_Store

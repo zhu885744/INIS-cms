@@ -152,16 +152,18 @@
                   <i class="bi bi-grid-1x2" />
                   <span>创作中心</span>
                 </router-link>
-                <router-link
+                <!-- 后台是独立托管的应用（/admin），必须整页跳转：
+                     用 router-link 会走前台路由，命中 catch-all 显示「页面不存在」 -->
+                <a
                   v-if="canEnterAdmin(userStore.user)"
-                  to="/admin"
+                  href="/admin"
                   class="user-menu-item"
                   role="menuitem"
                   @click="closeUserMenu"
                 >
                   <i class="bi bi-gear-wide-connected" />
                   <span>管理后台</span>
-                </router-link>
+                </a>
 
                 <div class="user-menu-divider" />
                 <button
