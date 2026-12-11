@@ -9,6 +9,7 @@ import (
 	"inis/app/model"
 	"inis/theme"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -170,6 +171,20 @@ func InitApp() {
 		registerPprof()
 	}
 
+	// 未安装：生成并打印一次性安装令牌
+	//
+	// 安装向导本身必须在远程可用，所以 /dev/install/* 不能简单按「仅本机」封死；
+	// 改用令牌把关：远程请求必须携带启动日志里的 install_token（见 dev/route 的 installGuard）。
+	if !facade.Installed() {
+		if token := facade.InstallToken(); token != "" {
+			fmt.Printf("\n[inis] ============================================\n")
+			fmt.Printf("[inis] 站点尚未安装：远程安装需要安装令牌\n")
+			fmt.Printf("[inis]   install_token = %s\n", token)
+			fmt.Printf("[inis] 打开 /install，在安装页填写该令牌即可继续。\n")
+			fmt.Printf("[inis] ============================================\n\n")
+		}
+	}
+
 	Gin.Use(middleware.GinLogger(), middleware.GinRecovery(true))
 }
 
@@ -217,14 +232,15 @@ func Run(callback ...func()) {
 		fn()
 	}
 
-	port := ":" + cast.ToString(AppToml.Get("app.port", 8080))
+	port := cast.ToString(AppToml.Get("app.port", 8080))
+	addr := ":" + port
 
 	// 默认的 http.Server 没有任何超时：慢速连接（Slowloris）能用极低带宽占满
 	// goroutine 与连接数，头部不读完就一直挂着。这里补齐所有时间维度。
 	// WebSocket 升级后 net/http 会清掉连接的 deadline（hijack 后由 gorilla 自己管），
 	// 因此这些超时不会误杀长连接。
 	Server = &http.Server{
-		Addr:              port,
+		Addr:              addr,
 		Handler:           Gin,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       120 * time.Second,
@@ -234,10 +250,26 @@ func Run(callback ...func()) {
 	}
 
 	go func() {
-		if err := Server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		// 先显式 Listen 再 Serve：端口被占用时直接报错，
+		// 也保证「面板地址」只在服务真正起来之后才打印。
+		listener, err := net.Listen("tcp", addr)
+		if err != nil {
+			fmt.Println("服务启动失败", err)
+			return
+		}
+
+		printAccessAddress(port)
+
+		if err := Server.Serve(listener); err != nil && err != http.ErrServerClosed {
 			fmt.Println("服务启动失败", err)
 		}
 	}()
+}
+
+// printAccessAddress - 打印面板的访问地址
+func printAccessAddress(port string) {
+	fmt.Printf("\n面板地址: http://127.0.0.1:%s\n", port)
+	fmt.Printf("          http://localhost:%s\n\n", port)
 }
 
 // notRoute 路由不存在
@@ -669,6 +701,14 @@ func handleStaticFile(ctx *gin.Context, path, ext string, isExist func(string) b
 	ctx.Header("Content-Type", utils.Mime.Type(ext)+"; charset=utf-8")
 	// 静态资源指纹化后可以更长；这里给 1 小时，配合 Last-Modified 协商
 	ctx.Header("Cache-Control", "public, max-age=3600")
+	ctx.Header("X-Content-Type-Options", "nosniff")
+
+	// 用户上传的 SVG 是同源文档：即使清洗正则漏掉某个变种，也用 CSP sandbox
+	// 让其中的脚本一律不执行（直接打开链接不会变成存储型 XSS）。
+	// <img src> 加载 SVG 本来就不执行脚本，因此不影响正常展示。
+	if strings.EqualFold(ext, "svg") {
+		ctx.Header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+	}
 
 	http.ServeFile(ctx.Writer, ctx.Request, file)
 }

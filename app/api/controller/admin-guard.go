@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"strings"
 	"time"
 
 	"inis/app/facade"
@@ -91,6 +92,87 @@ func adminLoginReset(ip string, uid int) {
 		adminFailKey("ip", ip),
 		adminFailKey("uid", cast.ToString(uid)),
 	} {
+		if key != "" {
+			facade.Cache.Del(key)
+		}
+	}
+}
+
+// ============================== 前台密码登录的失败锁定 ==============================
+//
+// 前台登录此前没有任何失败限制：只有全局 QPS（默认 120/s/IP），足以做密码喷洒与撞库。
+// 这里按「IP + 账号」双维度限速，阈值比后台宽松（前台正常输错更常见），
+// 但足以把在线爆破压到不可行的量级。
+//
+// 与后台锁定的 key 前缀分开（login_fail:），互不影响，也不会因为后台锁定把前台用户挡在门外。
+
+const (
+	// loginFailLimit 窗口内允许的失败次数
+	loginFailLimit = 10
+	// loginFailWindow 计数窗口
+	loginFailWindow = 15 * time.Minute
+)
+
+// loginFailKey 前台失败计数 key
+func loginFailKey(kind string, value string) string {
+	if value == "" || value == "0" {
+		return ""
+	}
+	return "login_fail:" + kind + ":" + value
+}
+
+// loginFailKeys 本次登录涉及的计数 key（IP + 账号）
+func loginFailKeys(ip string, account string) []string {
+	return []string{
+		loginFailKey("ip", ip),
+		loginFailKey("account", strings.ToLower(strings.TrimSpace(account))),
+	}
+}
+
+// loginLocked 是否已因失败次数过多被锁定
+func loginLocked(ip string, account string) bool {
+
+	if facade.Cache == nil {
+		return false
+	}
+
+	for _, key := range loginFailKeys(ip, account) {
+		if key == "" {
+			continue
+		}
+		if cast.ToInt(facade.Cache.Get(key)) >= loginFailLimit {
+			return true
+		}
+	}
+
+	return false
+}
+
+// loginFail 记一次失败（首次写入时设置过期时间）
+func loginFail(ip string, account string) {
+
+	if facade.Cache == nil {
+		return
+	}
+
+	for _, key := range loginFailKeys(ip, account) {
+		if key == "" {
+			continue
+		}
+		if count, ok := facade.Cache.Incr(key); ok && count == 1 {
+			facade.Cache.Expire(key, loginFailWindow)
+		}
+	}
+}
+
+// loginReset 登录成功后清空计数
+func loginReset(ip string, account string) {
+
+	if facade.Cache == nil {
+		return
+	}
+
+	for _, key := range loginFailKeys(ip, account) {
 		if key != "" {
 			facade.Cache.Del(key)
 		}

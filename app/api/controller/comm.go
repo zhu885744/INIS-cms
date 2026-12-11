@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"inis/app/facade"
 	"inis/app/model"
@@ -277,6 +278,19 @@ func (this *Comm) login(ctx *gin.Context) {
 		params["password"] = text["password"]
 	}
 
+	account := cast.ToString(params["account"])
+
+	// 失败锁定：IP + 账号双维度（15 分钟 / 10 次）
+	// 放在查库之前，锁定期间不再消耗数据库与密码校验的开销。
+	if loginLocked(ctx.ClientIP(), account) {
+		facade.Log.Warn(map[string]any{
+			"account": account,
+			"ip":      ctx.ClientIP(),
+		}, "前台登录被拒绝：失败次数过多，已临时锁定")
+		this.json(ctx, nil, facade.Lang(ctx, "密码错误次数过多，请 15 分钟后再试！"), 429)
+		return
+	}
+
 	// 查询用户是否存在
 	item, _ := facade.DB.Model(&table).Or([]any{
 		[]any{"email", "=", params["account"]},
@@ -297,7 +311,10 @@ func (this *Comm) login(ctx *gin.Context) {
 	}
 
 	if utils.Is.Empty(item) {
-		this.json(ctx, nil, facade.Lang(ctx, "账户不存在！"), 400)
+		// 文案与「密码错误」保持一致：不能通过响应区分「账号不存在」与「密码不对」，
+		// 否则登录接口就是现成的账号枚举器。
+		loginFail(ctx.ClientIP(), account)
+		this.json(ctx, nil, facade.Lang(ctx, "账号或密码错误！"), 400)
 		return
 	}
 
@@ -314,9 +331,13 @@ func (this *Comm) login(ctx *gin.Context) {
 
 	// 密码校验
 	if utils.Password.Verify(table.Password, params["password"]) == false {
-		this.json(ctx, nil, facade.Lang(ctx, "密码错误！"), 400)
+		loginFail(ctx.ClientIP(), account)
+		this.json(ctx, nil, facade.Lang(ctx, "账号或密码错误！"), 400)
 		return
 	}
+
+	// 登录成功：清空失败计数
+	loginReset(ctx.ClientIP(), account)
 
 	// 签发服务端会话（Redis）：token 只是随机会话 id，可随时撤销
 	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent())
@@ -572,8 +593,10 @@ func (this *Comm) signCode(ctx *gin.Context) {
 		return
 	}
 
-	if cast.ToString(params["code"]) != cast.ToString(cacheCode) {
-		go facade.Cache.Set(codeErrKey, cast.ToInt(facade.Cache.Get(codeErrKey))+1, 5*time.Minute)
+	if subtle.ConstantTimeCompare([]byte(cast.ToString(params["code"])), []byte(cast.ToString(cacheCode))) != 1 {
+		if count, incremented := facade.Cache.Incr(codeErrKey); incremented && count == 1 {
+			facade.Cache.Expire(codeErrKey, 5*time.Minute)
+		}
 		this.json(ctx, nil, facade.Lang(ctx, "验证码错误！"), 400)
 		return
 	}
@@ -776,10 +799,12 @@ func (this *Comm) register(ctx *gin.Context) {
 		return
 	}
 
-	// 获取缓存里面的验证码
-	cacheCode := facade.Cache.Get(cacheName)
-
-	if cast.ToString(params["code"]) != cacheCode {
+	// 校验验证码（恒定时间比较 + 失败次数上限）
+	if ok, expired := verifyCachedCode(cacheName, cast.ToString(params["code"])); !ok {
+		if expired {
+			this.json(ctx, nil, facade.Lang(ctx, "验证码已过期，请重新获取！"), 400)
+			return
+		}
 		this.json(ctx, nil, facade.Lang(ctx, "验证码错误！"), 400)
 		return
 	}
@@ -999,19 +1024,10 @@ func (this *Comm) password(ctx *gin.Context, socialType string) {
 		return
 	}
 
-	// 通过 social 查询用户
+	// 通过 social 查询用户（查不到时不再单独报「未注册」，避免账号枚举）
 	var user map[string]any
 	table := model.Users{}
 	user, _ = facade.DB.Model(&table).Where(socialType, social).Find()
-
-	if utils.Is.Empty(user) {
-		if mode == "email" {
-			this.json(ctx, nil, facade.Lang(ctx, "该邮箱未注册！"), 400)
-		} else {
-			this.json(ctx, nil, facade.Lang(ctx, "该手机号未注册！"), 400)
-		}
-		return
-	}
 
 	// 缓存名称 - 使用 mode 而非具体驱动名，确保发送和验证时 key 一致
 	cacheName := fmt.Sprintf("[reset-password][%v=%v]", mode, social)
@@ -1019,56 +1035,51 @@ func (this *Comm) password(ctx *gin.Context, socialType string) {
 	// 验证码为空 - 发送验证码
 	if utils.Is.Empty(params["code"]) {
 
-		// 本地频控检查（仅短信模式）
-		if mode == "sms" {
-			frequencyCacheName := fmt.Sprintf("frequency-%v-%v", drive, social)
-			dailyLimitCacheName := fmt.Sprintf("daily-limit-%v-%v", drive, social)
+		// 账号不存在也返回同样的结果（只是不发验证码）：
+		// 找回密码接口不能变成「某邮箱 / 手机号是否注册」的查询器。
+		if utils.Is.Empty(user) {
+			this.json(ctx, nil, facade.Lang(ctx, "如果该账号已注册，验证码会发送至您的邮箱 / 手机号，请注意查收！"), 201)
+			return
+		}
 
-			// 检查发送间隔（60秒）
-			lastSendTime := facade.Cache.Get(frequencyCacheName)
-			if !utils.Is.Empty(lastSendTime) {
-				if time.Now().Unix()-cast.ToInt64(lastSendTime) < 60 {
-					this.json(ctx, nil, facade.Lang(ctx, "发送过于频繁，请60秒后再试！"), 400)
-					return
-				}
-			}
+		// 发送频控（短信 / 邮件统一）：60 秒一次、每天 10 次。
+		// 原实现只对短信限频，邮件分支可以被反复调用当作邮件轰炸与 SMTP 配额消耗工具。
+		frequencyCacheName := fmt.Sprintf("frequency-%v-%v", drive, social)
+		dailyLimitCacheName := fmt.Sprintf("daily-limit-%v-%v", drive, social)
 
-			// 检查每日发送限制（10次）
-			dailyCount := cast.ToInt(facade.Cache.Get(dailyLimitCacheName))
-			if dailyCount >= 10 {
-				this.json(ctx, nil, facade.Lang(ctx, "今日发送验证码次数已达上限，请明日再试！"), 400)
+		// 检查发送间隔（60秒）
+		lastSendTime := facade.Cache.Get(frequencyCacheName)
+		if !utils.Is.Empty(lastSendTime) {
+			if time.Now().Unix()-cast.ToInt64(lastSendTime) < 60 {
+				this.json(ctx, nil, facade.Lang(ctx, "发送过于频繁，请60秒后再试！"), 400)
 				return
 			}
+		}
 
-			sms := facade.NewSMS(drive).VerifyCode(social)
-			if sms.Error != nil {
-				// 处理阿里云频控错误
-				if strings.Contains(sms.Error.Error(), "check frequency failed") || strings.Contains(sms.Error.Error(), "FREQUENCY_FAIL") {
-					this.json(ctx, nil, facade.Lang(ctx, "发送过于频繁，请稍后再试！"), 400)
-					return
-				}
-				this.json(ctx, nil, sms.Error.Error(), 400)
-				return
-			}
-			// 缓存验证码 - 5分钟
-			facade.Cache.Set(cacheName, sms.VerifyCode, 5*time.Minute)
-			// 缓存发送时间 - 60秒
-			go facade.Cache.Set(frequencyCacheName, time.Now().Unix(), time.Second*60)
-			// 缓存每日发送次数 - 24小时
-			go facade.Cache.Set(dailyLimitCacheName, dailyCount+1, time.Hour*24)
-
-			msg := fmt.Sprintf("验证码发送至您的%v：%s，请注意查收！", utils.Ternary(mode == "email", "邮箱", "手机"), social)
-			this.json(ctx, nil, facade.Lang(ctx, msg), 201)
+		// 检查每日发送限制（10次）
+		dailyCount := cast.ToInt(facade.Cache.Get(dailyLimitCacheName))
+		if dailyCount >= 10 {
+			this.json(ctx, nil, facade.Lang(ctx, "今日发送验证码次数已达上限，请明日再试！"), 400)
 			return
 		}
 
 		sms := facade.NewSMS(drive).VerifyCode(social)
 		if sms.Error != nil {
+			// 处理阿里云频控错误
+			if mode == "sms" && (strings.Contains(sms.Error.Error(), "check frequency failed") || strings.Contains(sms.Error.Error(), "FREQUENCY_FAIL")) {
+				this.json(ctx, nil, facade.Lang(ctx, "发送过于频繁，请稍后再试！"), 400)
+				return
+			}
 			this.json(ctx, nil, sms.Error.Error(), 400)
 			return
 		}
+
 		// 缓存验证码 - 5分钟
 		facade.Cache.Set(cacheName, sms.VerifyCode, 5*time.Minute)
+		// 缓存发送时间 - 60秒
+		go facade.Cache.Set(frequencyCacheName, time.Now().Unix(), time.Second*60)
+		// 缓存每日发送次数 - 24小时
+		go facade.Cache.Set(dailyLimitCacheName, dailyCount+1, time.Hour*24)
 
 		msg := fmt.Sprintf("验证码发送至您的%v：%s，请注意查收！", utils.Ternary(mode == "email", "邮箱", "手机"), social)
 		this.json(ctx, nil, facade.Lang(ctx, msg), 201)
@@ -1082,10 +1093,12 @@ func (this *Comm) password(ctx *gin.Context, socialType string) {
 		return
 	}
 
-	// 获取缓存里面的验证码
-	cacheCode := facade.Cache.Get(cacheName)
-
-	if cast.ToString(params["code"]) != cast.ToString(cacheCode) {
+	// 校验验证码（恒定时间比较 + 失败次数上限）
+	if ok, expired := verifyCachedCode(cacheName, cast.ToString(params["code"])); !ok {
+		if expired {
+			this.json(ctx, nil, facade.Lang(ctx, "验证码已过期，请重新获取！"), 400)
+			return
+		}
 		this.json(ctx, nil, facade.Lang(ctx, "验证码错误！"), 400)
 		return
 	}
@@ -1110,6 +1123,55 @@ func (this *Comm) password(ctx *gin.Context, socialType string) {
 	go facade.SessionDestroyUser(cast.ToInt(user["id"]))
 
 	this.json(ctx, nil, facade.Lang(ctx, "密码重置成功！"), 200)
+}
+
+// ============================== 验证码校验 ==============================
+
+// verifyCodeMaxAttempt 同一验证码允许填错的次数上限（达到后作废，必须重新发送）
+const verifyCodeMaxAttempt = 5
+
+// verifyCachedCode - 校验缓存中的验证码
+//
+// 相比之下直接 `!=` 比较有两个问题：
+//   - 不是恒定时间（理论上可被计时侧信道利用，虽然 6 位数字空间实际影响有限）；
+//   - 没有失败次数上限，在线枚举 6 位码只要几百万次请求，配合高 QPS 是可行的。
+//
+// 返回值：
+//   - ok=true：验证通过（调用方需自行删除缓存，做到一次性使用）；
+//   - ok=false, expired=true：验证码不存在 / 已过期 / 错误次数超限；
+//   - ok=false, expired=false：验证码存在但填错了（已累计一次失败）。
+func verifyCachedCode(cacheName string, input string) (ok bool, expired bool) {
+
+	failKey := cacheName + ":fail"
+
+	if cast.ToInt(facade.Cache.Get(failKey)) >= verifyCodeMaxAttempt {
+		return false, true
+	}
+
+	cached := cast.ToString(facade.Cache.Get(cacheName))
+	if cached == "" {
+		return false, true
+	}
+
+	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(input)), []byte(cached)) == 1 {
+		// 通过后清零失败计数：否则「错 4 次再成功」的旧计数会残留，
+		// 下一次验证码只要再错一次就触发上限
+		facade.Cache.Del(failKey)
+		return true, false
+	}
+
+	if count, incremented := facade.Cache.Incr(failKey); incremented {
+		if count == 1 {
+			facade.Cache.Expire(failKey, 5*time.Minute)
+		}
+		if count >= verifyCodeMaxAttempt {
+			// 达到上限：作废验证码，必须重新发送
+			facade.Cache.Del(cacheName)
+			facade.Cache.Del(failKey)
+		}
+	}
+
+	return false, false
 }
 
 // ============================== 登录流程的复用入口 ==============================
@@ -1500,6 +1562,18 @@ func clearAdminToken(ctx *gin.Context) {
 	})
 }
 
+// requestIsSecure - 本次请求是否走 HTTPS（直连 TLS 或反代透传）
+//
+// 反代终止 TLS 时 Go 看不到 TLS，靠头判断；宝塔的 nginx 只设 X-Scheme，
+// 所以两个头都要认（与 setAdminToken 口径一致）。
+func requestIsSecure(ctx *gin.Context) bool {
+	scheme := ctx.GetHeader("X-Forwarded-Proto")
+	if scheme == "" {
+		scheme = ctx.GetHeader("X-Scheme")
+	}
+	return ctx.Request.TLS != nil || strings.EqualFold(scheme, "https")
+}
+
 // 设置登录token到客户的cookie中
 func setToken(ctx *gin.Context, token any) {
 
@@ -1510,7 +1584,21 @@ func setToken(ctx *gin.Context, token any) {
 	// 关键：必须与 abortWithError 中的清除方式保持一致——浏览器按 name+domain+path
 	// 三元组匹配 cookie，若写入带 Domain=host 而清除时不带，二者是不同条目，
 	// 将导致 401 时 cookie 永远无法被清除（旧 token 持续污染后续请求）。
-	ctx.SetCookie(tokenName, cast.ToString(token), expire, "/", "", false, false)
+	//
+	// 安全属性：
+	//   - HttpOnly：脚本读不到会话 cookie（前端已改用 localStorage 里的副本发 Authorization，
+	//     不再由 JS 写 cookie，见 Mellow/src/stores/user.js）；
+	//   - SameSite=Lax：跨站 POST/PUT/DELETE 不携带会话，配合非后台接口的同源校验兜住 CSRF；
+	//   - Secure：HTTPS 下才加，避免明文链路里传递会话。
+	http.SetCookie(ctx.Writer, &http.Cookie{
+		Name:     tokenName,
+		Value:    cast.ToString(token),
+		Path:     "/",
+		MaxAge:   expire,
+		HttpOnly: true,
+		Secure:   requestIsSecure(ctx),
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 // 获取注册配置

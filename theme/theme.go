@@ -6,7 +6,8 @@
 //
 // 两种构建方式（见 build.bat / build.sh）：
 //
-//	go build ./...          不带前端：dist 为 nil，Lookup 一律返回 nil，行为与以前完全一致；
+//	go build ./...          不带前端：dist 为 nil；若磁盘上有 theme/dist，则按磁盘文件提供
+//	                        （本地 go run 调试用），都没有时行为与以前完全一致。
 //	go build -tags embed    带前端：构建脚本先把 Mellow 的前端产物拷到 theme/dist，
 //	                        再由 theme_embed.go 的 //go:embed all:dist 打包进二进制。
 //
@@ -22,7 +23,9 @@ import (
 	"inis/app/facade"
 	"io/fs"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -94,47 +97,76 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 	return true
 }
 
-// Lookup - 按 URL 路径查内嵌主题文件；没命中返回 nil（调用方继续走原有的磁盘逻辑）
+// Lookup - 按 URL 路径查主题文件；没命中返回 nil（调用方继续走原有的磁盘逻辑）
 //
 // 支持三种写法：
 //   - ""、"/"          → index.html（首页）
 //   - "/static/a.js"   → static/a.js（构建产物的静态资源）
 //   - "/user/profile"  → user/profile/index.html（history 模式主题的子目录；没有则返回 nil）
+//
+// 未带 -tags embed 构建时（本地 go run），dist 为 nil，此时直接读磁盘上的
+// theme/dist —— 前端构建产物已经在那里，本地调试不必额外打包进二进制。
 func Lookup(urlPath string) *File {
-	if dist == nil {
+	name, ok := themePath(urlPath)
+	if !ok {
 		return nil
 	}
 
-	name := strings.TrimSpace(urlPath)
-	// 去掉查询串 / 锚点（NoRoute 拿到的通常是纯路径，这里兼容直接调用）
-	if index := strings.IndexAny(name, "?#"); index >= 0 {
-		name = name[:index]
+	source := dist
+	if source == nil {
+		source = diskDist()
+		if source == nil {
+			return nil
+		}
 	}
 
-	// path.Clean 会消掉 ../，再显式挡一层：避免读到 dist 之外
-	name = strings.TrimPrefix(path.Clean("/"+name), "/")
-	if name == "" || name == "." {
-		name = "index.html"
-	}
-	if strings.Contains(name, "..") {
-		return nil
-	}
-
-	if file := load(name); file != nil {
+	if file := load(source, name); file != nil {
 		return file
 	}
 
 	// 目录形式：/user/profile → user/profile/index.html
-	if file := load(strings.TrimSuffix(name, "/") + "/index.html"); file != nil {
+	if file := load(source, strings.TrimSuffix(name, "/")+"/index.html"); file != nil {
 		return file
 	}
 
 	return nil
 }
 
-// load - 从内嵌文件系统读一个文件并补上响应元信息
-func load(name string) *File {
-	body, err := fs.ReadFile(dist, name)
+// themePath - 把 URL 路径规整成主题内的相对文件名
+//
+// path.Clean 会消掉 ../，再显式挡一层：避免读到主题目录之外。
+func themePath(urlPath string) (string, bool) {
+	name := strings.TrimSpace(urlPath)
+	// 去掉查询串 / 锚点（NoRoute 拿到的通常是纯路径，这里兼容直接调用）
+	if index := strings.IndexAny(name, "?#"); index >= 0 {
+		name = name[:index]
+	}
+
+	name = strings.TrimPrefix(path.Clean("/"+name), "/")
+	if name == "" || name == "." {
+		name = "index.html"
+	}
+	if strings.Contains(name, "..") {
+		return "", false
+	}
+
+	return name, true
+}
+
+// diskDist - 本地开发时的主题产物目录（theme/dist）
+//
+// 只在该目录确实有 index.html 时才启用，避免空目录把请求全部吃掉；
+// 没构建过前端时返回 nil，行为与以前完全一致（继续走 public 目录）。
+func diskDist() fs.FS {
+	if _, err := os.Stat(filepath.Join("theme", "dist", "index.html")); err != nil {
+		return nil
+	}
+	return os.DirFS(filepath.Join("theme", "dist"))
+}
+
+// load - 从指定文件系统读一个文件并补上响应元信息
+func load(source fs.FS, name string) *File {
+	body, err := fs.ReadFile(source, name)
 	if err != nil {
 		return nil
 	}

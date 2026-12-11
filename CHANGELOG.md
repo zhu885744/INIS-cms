@@ -1,5 +1,31 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.1.5「未发布」
+
+### 优化
+
+- 本地 `go run` 启动时按需构建前端并同步 `theme/dist`，不再需要手动打包拷贝
+- 启动时在控制台打印面板访问地址 `http://127.0.0.1:<端口>` 与 `http://localhost:<端口>`
+- 新增全局安全响应头：`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、基础 CSP，HTTPS 下自动加 HSTS
+- 前台登录会话 cookie 改为 `HttpOnly + SameSite=Lax`，HTTPS 下加 `Secure`；前端不再用 JS 写同名 cookie
+- 代理接口写方法（POST/PUT/PATCH/DELETE）改为需要权限点，GET 保留登录可用并加每用户每分钟 60 次限流
+- 找回密码的短信 / 邮件发送统一 60 秒、每日 10 次频控
+
+### 修复
+
+- 修复本地 `go run main.go` 不显示前端：未内嵌构建时改为直接读取 `theme/dist` 产物
+- 修复安装向导可被远程抢装：`/dev/install/*` 增加一次性安装令牌，安装完成后自动作废
+- 修复新装站点默认管理员口令固定为 `admin123456`：改为安装时由用户自行填写管理员账号与密码，并校验长度与字母数字组合
+- 修复安装参数未转义写入 `database.toml`：增加 TOML 转义与地址 / 端口 / 编码校验
+- 修复 SVG 上传的存储型 XSS：默认不再允许 svg，SVG 静态响应加 CSP sandbox 与 nosniff
+- 修复普通登录无失败锁定、账号可枚举：IP + 账号双维度 15 分钟 10 次锁定，登录与找回密码文案统一
+- 修复 SSRF 可被 DNS rebinding 绕过：出站客户端改为连接时校验真实 IP
+- 修复验证码校验非常量时间且无次数上限：统一恒定时间比较，5 次错误作废
+- 修复 `users/update` 可免旧密码改密：本人改密必须提供 `old_password`
+- 修复 `Token` 中间件配置为空时回退硬编码口令：未配置直接拒绝
+- 修复安装状态可被匿名探测：`/dev/install/check` 与根路径随安装令牌一并收敛
+- 修复代理接口透传 `Content-Length` 与敏感头：改为内容格式类头白名单，长度由客户端重算
+
 ## INIS-cms v1.1.4
 
 ### 新增

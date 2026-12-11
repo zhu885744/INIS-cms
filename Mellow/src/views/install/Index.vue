@@ -17,7 +17,7 @@
           {{
             installed
               ? '如需重新安装，请把 config/app.toml 的 installed 改为 false 后重启服务。'
-              : '默认管理员账号 admin / admin123456，请登录后立即修改密码。'
+              : '安装完成。请使用你在「初始化数据」步骤里创建的管理员账号登录，密码即当时填写的那个。'
           }}
         </p>
         <div class="install-done-actions">
@@ -56,6 +56,15 @@
                 <b class="install-env-value">{{ item.value }}</b>
               </li>
             </ul>
+
+            <div class="form-item">
+              <span class="form-label">安装令牌</span>
+              <FormInput
+                v-model="installToken"
+                type="password"
+                placeholder="服务端启动日志里打印的 install_token"
+                autocomplete="off" />
+            </div>
 
             <div class="install-actions">
               <button
@@ -123,23 +132,56 @@
             </form>
           </section>
 
-          <!-- 3. 初始化数据 -->
+          <!-- 3. 初始化数据 + 创建管理员 -->
           <section v-else-if="current === 3" class="install-step">
-            <p class="install-desc">接下来会创建全部数据表，并生成一个默认管理员账号。</p>
-            <ul class="install-tips">
-              <li><i class="bi bi-person-badge" /> 默认账号 <b>admin</b> / 密码 <b>admin123456</b>（登录后请立即修改）</li>
-              <li><i class="bi bi-database-add" /> 已存在的表不会重复创建，可放心执行</li>
-              <li><i class="bi bi-clock-history" /> 首次初始化可能需要十几秒，请勿关闭页面</li>
-            </ul>
-            <button
-              class="btn btn-primary btn-block"
-              :class="{ 'is-load': loading }"
-              type="button"
-              :disabled="loading"
-              @click="initDB"
-            >
-              初始化数据库
-            </button>
+            <p class="install-desc">
+              接下来会创建全部数据表，并按你填写的账号密码创建超级管理员。账号密码请务必记住，系统不会再次显示。
+            </p>
+
+            <form class="install-form" @submit.prevent="initDB">
+              <label class="form-item">
+                <span class="form-label">管理员账号</span>
+                <FormInput
+                  v-model="admin.account"
+                  type="text"
+                  required
+                  autocomplete="off"
+                  placeholder="4-32 位字母或数字" />
+              </label>
+              <label class="form-item">
+                <span class="form-label">管理员密码</span>
+                <FormInput
+                  v-model="admin.password"
+                  type="password"
+                  required
+                  autocomplete="new-password"
+                  placeholder="8-32 位，含字母和数字" />
+              </label>
+              <label class="form-item is-full">
+                <span class="form-label">确认密码</span>
+                <FormInput
+                  v-model="admin.confirm"
+                  type="password"
+                  required
+                  autocomplete="new-password"
+                  placeholder="再输入一次管理员密码" />
+              </label>
+
+              <ul class="install-tips is-full">
+                <li><i class="bi bi-person-badge" /> 这个账号拥有全部后台权限，请勿与他人共用</li>
+                <li><i class="bi bi-database-add" /> 已存在的表不会重复创建，可放心执行</li>
+                <li><i class="bi bi-clock-history" /> 首次初始化可能需要十几秒，请勿关闭页面</li>
+              </ul>
+
+              <button
+                class="btn btn-primary btn-block"
+                :class="{ 'is-load': loading }"
+                type="submit"
+                :disabled="loading"
+              >
+                创建管理员并初始化数据库
+              </button>
+            </form>
           </section>
 
           <!-- 4. 完成安装 -->
@@ -205,6 +247,10 @@ const loading = ref(false)
 // installed：后端告诉我们「已经装过了」；locked：本次刚刚完成安装
 const installed = ref(false)
 const locked = ref(false)
+// installToken：安装令牌（服务端启动日志里打印，安装页必填）
+const installToken = ref('')
+// admin：安装时由用户自行创建的管理员账号与密码（不随机生成、不回显）
+const admin = reactive({ account: '', password: '', confirm: '' })
 
 const form = reactive({
   hostname: 'localhost',
@@ -244,7 +290,7 @@ const envList = computed(() => [
 /** 读取运行环境信息（后端 /dev/install 的 INDEX，返回 system 字段） */
 async function loadEnv() {
   try {
-    const res = await installInfo()
+    const res = await installInfo(installToken.value)
     const system = res?.data?.system || {}
     env.goos = system.GOOS || ''
     env.goarch = system.GOARCH || ''
@@ -271,10 +317,19 @@ function showMessage(text, type = 'info') {
 async function check(manual = false) {
   if (loading.value) return
 
+  // 顺带刷新环境信息：填好安装令牌后点「重新检测」，环境面板也能一起更新
+  loadEnv()
+
   loading.value = true
   try {
-    const res = await installCheck()
+    const res = await installCheck(installToken.value)
     checked.value = true
+
+    // 远程安装未填 / 填错令牌：后端返回 code=403 + 提示，不是「环境检查失败」
+    if (res?.code === 403) {
+      showMessage(res?.msg || '远程安装需要安装令牌', 'danger')
+      return
+    }
 
     if (res?.data) {
       installed.value = true
@@ -299,7 +354,7 @@ async function connectDB() {
   loading.value = true
   showMessage('')
   try {
-    const res = await installConnectDB({ ...form })
+    const res = await installConnectDB({ ...form }, installToken.value)
     if (res?.code === 200) {
       current.value = 3
       showMessage('数据库连接成功，配置已保存', 'success')
@@ -313,17 +368,38 @@ async function connectDB() {
   }
 }
 
-/** 初始化数据表 + 默认管理员 */
+/** 初始化数据表 + 创建安装页指定的超级管理员 */
 async function initDB() {
   if (loading.value) return
+
+  const account = admin.account.trim()
+  if (!/^[A-Za-z0-9]{4,32}$/.test(account)) {
+    showMessage('管理员账号需为 4-32 位字母或数字', 'danger')
+    return
+  }
+  if (admin.password.length < 8 || admin.password.length > 32) {
+    showMessage('管理员密码长度需为 8-32 位', 'danger')
+    return
+  }
+  if (!/[A-Za-z]/.test(admin.password) || !/[0-9]/.test(admin.password)) {
+    showMessage('管理员密码需同时包含字母和数字', 'danger')
+    return
+  }
+  if (admin.password !== admin.confirm) {
+    showMessage('两次输入的密码不一致', 'danger')
+    return
+  }
 
   loading.value = true
   showMessage('正在初始化，请稍候…', 'info')
   try {
-    const res = await installInitDB()
+    const res = await installInitDB(
+      { admin_account: account, admin_password: admin.password },
+      installToken.value
+    )
     if (res?.code === 200) {
       current.value = 4
-      showMessage('数据库初始化成功，默认管理员账号已创建', 'success')
+      showMessage('数据库初始化成功，管理员账号已创建', 'success')
       return
     }
     showMessage(res?.msg || '数据库初始化失败', 'danger')
@@ -341,7 +417,7 @@ async function lock() {
   loading.value = true
   showMessage('')
   try {
-    const res = await installLock()
+    const res = await installLock(installToken.value)
     if (res?.code === 200) {
       locked.value = true
       showMessage('安装完成', 'success')
@@ -504,7 +580,8 @@ onMounted(() => {
   font-size: 12px;
   color: var(--text-muted);
 }
-.install-form .btn-block {
+.install-form .btn-block,
+.install-form .is-full {
   grid-column: 1 / -1;
 }
 

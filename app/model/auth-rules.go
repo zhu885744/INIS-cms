@@ -150,6 +150,8 @@ func EnsureAuthRules() {
 	RenameChatRoomTerms()
 	// /chat 游客可见：只读接口的规则类型要跟着代码改成 common，老库里也要纠正
 	SyncPublicRoomRules()
+	// proxy 写方法：从「登录即放行」收紧为需要权限点
+	SyncProxyRules()
 	// auth-pages 收紧为后台专用：老库里存的是 common，也要纠正
 	SyncAuthPagesRules()
 }
@@ -329,6 +331,54 @@ func SyncPublicRoomRules() {
 	}
 
 	// 中间件按 method + path 缓存规则（标签 rule），不清缓存会继续按旧的 login 判定
+	facade.Cache.DelTags([]any{"rule"})
+}
+
+// SyncProxyRules - 把代理接口的写方法规则从 login 收紧为 default（幂等）
+//
+// 背景：proxy 的 POST / PUT / PATCH / DELETE 最初都标成 type=login，任何登录用户
+// 都能让服务器以任意方法向任意公网地址发请求（通用出站代理）。改为 type=default 后
+// 需要权限点；但规则 hash 只由 method + route 决定，改 createAuthRules 不会更新老库，
+// 因此这里按 method + route 定向回写一次。
+func SyncProxyRules() {
+
+	// 维护任务：任何异常都不应影响服务启动
+	defer func() {
+		if err := recover(); err != nil {
+			if facade.Log != nil {
+				facade.Log.Error(map[string]any{"error": err}, "收紧代理接口规则类型时发生panic")
+			}
+		}
+	}()
+
+	if facade.DB == nil || !facade.Installed() {
+		return
+	}
+
+	db := facade.DB.Drive()
+	if db == nil {
+		return
+	}
+
+	updated := 0
+	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+		tx := db.Model(&AuthRules{}).Unscoped().
+			Where("route = ? AND method = ? AND type = ?", "/api/proxy", method, "login").
+			Update("type", "default")
+		if tx.Error != nil {
+			continue
+		}
+		updated += int(tx.RowsAffected)
+	}
+
+	if updated <= 0 {
+		return
+	}
+
+	if facade.Log != nil {
+		facade.Log.Info(map[string]any{"rows": updated}, "已把代理接口写方法的权限规则收紧为 default")
+	}
+
 	facade.Cache.DelTags([]any{"rule"})
 }
 
@@ -564,11 +614,17 @@ func createAuthRules() (result []AuthRules) {
 
 	batch := map[string]map[string][]string{
 		"proxy": {
+			// 代理接口：GET 用于外链预览（登录即可），写方法改为需要权限点。
+			//
+			// 原来五种方法一律 type=login，等于任何注册用户都能把服务器当通用出站代理
+			//（任意方法 + 任意请求体 + 任意公网地址，把响应原样取回）。
+			// GET 保留登录可用是产品需要（编辑器抓链接预览），并额外加了按用户的分钟级限流
+			//（见 app/api/controller/proxy.go 的 allowRequest）。
 			"GET":    {"path=&name=代理 GET 请求&type=login"},
-			"PUT":    {"path=&name=代理 PUT 请求&type=login"},
-			"POST":   {"path=&name=代理 POST 请求&type=login"},
-			"PATCH":  {"path=&name=代理 PATCH 请求&type=login"},
-			"DELETE": {"path=&name=代理 DELETE 请求&type=login"},
+			"PUT":    {"path=&name=代理 PUT 请求&type=default"},
+			"POST":   {"path=&name=代理 POST 请求&type=default"},
+			"PATCH":  {"path=&name=代理 PATCH 请求&type=default"},
+			"DELETE": {"path=&name=代理 DELETE 请求&type=default"},
 		},
 		"log": {
 			// 日志解析（后台运维）：

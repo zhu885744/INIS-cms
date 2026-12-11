@@ -15,12 +15,17 @@ import (
 	socket "inis/app/socket/route"
 	"inis/app/timer"
 	app "inis/config"
+	"inis/theme"
 
 	"github.com/fsnotify/fsnotify"
 )
 
 // main - 主入口函数
 func main() {
+	// 本地源码运行（go run / go build 不带 embed）时，先确保 theme/dist 里有前端产物：
+	// 缺失或源码更新过就自动 npm run build 并同步，避免打开页面只有「资源不存在」。
+	theme.EnsureLocalBuild()
+
 	watch()
 	run()
 
@@ -46,7 +51,7 @@ func main() {
 
 // run - 运行服务
 func run() {
-	app.Gin.Use(middleware.Cors(), middleware.Install())
+	app.Gin.Use(middleware.Cors(), middleware.SecurityHeaders(), middleware.Install())
 	app.Use(api.Route, dev.Route, index.Route, socket.Route)
 	app.Run(func() {
 		timer.Run()

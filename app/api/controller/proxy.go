@@ -81,6 +81,11 @@ func (this *Proxy) IDEL(ctx *gin.Context) {
 // INDEX - GET请求本体
 func (this *Proxy) INDEX(ctx *gin.Context) {
 
+	if !this.allowRequest(ctx) {
+		this.json(ctx, nil, facade.Lang(ctx, "请求过于频繁，请稍后再试！"), 429)
+		return
+	}
+
 	params := this.params(ctx)
 	filter := []string{"i-url", "i-type"}
 
@@ -136,7 +141,6 @@ func (this *Proxy) INDEX(ctx *gin.Context) {
 // 等于让任何有该接口权限的账号把别人的登录态导出到自己的服务器。
 var proxyAllowedHeaders = []string{
 	"Content-Type",
-	"Content-Length",
 	"Accept",
 	"Accept-Language",
 	"Accept-Encoding",
@@ -154,21 +158,45 @@ func (this *Proxy) forwardHeaders(ctx *gin.Context) map[string]any {
 	return result
 }
 
-// proxyHTTPClient - 代理出站客户端：逐跳校验重定向目标
+// proxyHTTPClient - 代理出站客户端
 //
-// IsSafeOutboundURL 只能校验首跳 URL。目标站返回 302 指向 127.0.0.1:8642
-// 或 169.254.169.254 时，默认 client 会直接跟过去 —— 这是一条完整的 SSRF 绕过链路。
-// 这里接管重定向，每一跳都重新校验，并限制最大跳数。
+// 逐跳校验重定向目标 + 连接时按真实解析到的 IP 校验（防 DNS rebinding），
+// 统一由 facade.Comm.SafeHTTPClient 提供实现，见其注释。
 func proxyHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: 30 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return fmt.Errorf("重定向次数过多！")
-			}
-			return facade.Comm.IsSafeOutboundURL(req.URL.String())
-		},
+	return facade.Comm.SafeHTTPClient(30*time.Second, 5)
+}
+
+// proxyPerMinuteLimit 单用户每分钟的代理请求上限
+//
+// 代理接口对任何登录用户开放，不加限流就能被用来做「免费匿名代理」：
+// 拿站点 IP 去打第三方（绕过对方 IP 白名单）、批量抓站、消耗服务器带宽。
+const proxyPerMinuteLimit = 60
+
+// allowRequest - 代理限流（按用户 + 分钟桶计数）
+//
+// 缓存不可用时直接放行：限流是保护性功能，不能因为缓存故障把接口打死。
+func (this *Proxy) allowRequest(ctx *gin.Context) bool {
+
+	if facade.Cache == nil {
+		return true
 	}
+
+	uid := this.meta.user(ctx).Id
+	if uid <= 0 {
+		return true
+	}
+
+	key := fmt.Sprintf("proxy:limit:%d:%d", uid, time.Now().Unix()/60)
+
+	count, ok := facade.Cache.Incr(key)
+	if !ok {
+		return true
+	}
+	if count == 1 {
+		facade.Cache.Expire(key, time.Minute)
+	}
+
+	return count <= proxyPerMinuteLimit
 }
 
 // query - 获取 query 位置的参数

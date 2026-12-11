@@ -482,19 +482,8 @@ func (this *Links) checkURLStatus(urlStr string) (bool, int) {
 		return false, 0
 	}
 
-	client := &http.Client{
-		Timeout: 5 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 3 {
-				return http.ErrUseLastResponse
-			}
-			// SSRF 防护：禁止重定向到内网地址
-			if err := facade.Comm.IsSafeOutboundURL(req.URL.String()); err != nil {
-				return http.ErrUseLastResponse
-			}
-			return nil
-		},
-	}
+	// 出站客户端：连接时按真实解析到的 IP 校验（防 DNS rebinding），逐跳校验重定向
+	client := facade.Comm.SafeHTTPClient(5*time.Second, 3)
 
 	return this.tryCheckURL(urlStr, client, 1)
 }

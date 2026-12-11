@@ -131,10 +131,14 @@ go mod tidy
 go run main.go
 ```
 
+> `go run` 不带 `-tags embed`，不会把前端打进二进制，但会直接读取磁盘上的 `theme/dist`。
+> 首次运行会自动在 `Mellow` 里执行 `npm run build` 并把产物同步到 `theme/dist`（需要先 `npm install`）；
+> 之后只有 `Mellow/src` 或构建配置有改动才会重新构建。只想调前端时也可以 `cd Mellow && npm run dev`。
+
 访问 <http://localhost:8642>：未安装时首页会自动 302 到图形化安装向导（`/install`）。
 
 > 安装流程：检查环境 → 填写数据库 → 初始化数据 → 完成安装（把 `config/app.toml` 的 `installed` 置为 true）
-> 默认管理员账号：`admin` / `admin123456`（首次登录后请立即修改）
+> 管理员账号：在「初始化数据」步骤自行填写账号与密码（账号 4-32 位字母或数字，密码 8-32 位且含字母和数字），请务必记住
 
 ### 3. 开发前台主题
 

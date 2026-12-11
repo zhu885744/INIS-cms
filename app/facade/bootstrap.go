@@ -255,7 +255,10 @@ func storageTomlContent() string {
 		// 不含 tif / tiff：imaging 处理 TIFF 有已知越界漏洞且上游无修复版本，
 		// 默认不允许上传（已有站点若要放开，请在 storage.toml 自行添加，
 		// 动态缩略图入口仍会按扩展名回原图，不会走到解码逻辑）
-		"${attachment.allow_extensions}": "jpg,jpeg,jfif,png,apng,gif,webp,bmp,svg,ico,avif,heic,heif,mp4,m4v,mov,webm,mkv,avi,flv,wmv,3gp,mpg,mpeg,ogv,zip,rar,7z,tar,gz,tgz,bz2,tbz2,xz,txz,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,md",
+		// 默认不再允许 svg：SVG 是同源可执行文档，正则清洗无法穷尽绕过方式，
+		// 上传即等于开放存储型 XSS。确有需要请在 config/storage.toml 里显式加回，
+		// 且静态响应已带 CSP sandbox（见 config/app.go 的 handleStaticFile）。
+		"${attachment.allow_extensions}": "jpg,jpeg,jfif,png,apng,gif,webp,bmp,ico,avif,heic,heif,mp4,m4v,mov,webm,mkv,avi,flv,wmv,3gp,mpg,mpeg,ogv,zip,rar,7z,tar,gz,tgz,bz2,tbz2,xz,txz,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,md",
 		"${attachment.max_file_size}":    51200,
 		"${attachment.concurrent_limit}": 5,
 	})

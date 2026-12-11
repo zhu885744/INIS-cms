@@ -1,8 +1,10 @@
 package facade
 
 import (
+	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -550,4 +552,77 @@ func (c *CommStruct) IsSafeOutboundURL(rawURL string) error {
 	}
 
 	return nil
+}
+
+// SafeHTTPClient - 出站 HTTP 客户端（防 SSRF + DNS rebinding）
+//
+// IsSafeOutboundURL 只能在「发请求前」校验一次 URL，而真正建连时 Go 会重新做一次
+// DNS 解析：攻击者控制的域名可以「校验时返回公网 IP、连接时返回 127.0.0.1」
+//（DNS rebinding），把校验完整绕过。
+//
+// 这里接管 DialContext：解析出的 IP 逐个校验，并且**直连校验通过的那个 IP**
+//（Host 头仍是原域名），解析结果与连接目标是同一批地址，中间没有第二次解析的窗口。
+// 同时禁用 Proxy：环境变量里的 HTTP_PROXY 会把域名交给代理解析，等于再开一个绕过口。
+//
+// timeout <= 0 时用 15 秒；maxRedirects <= 0 时不限制跳数（不建议）。
+func (c *CommStruct) SafeHTTPClient(timeout time.Duration, maxRedirects int) *http.Client {
+
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+
+	transport := &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+
+			items, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil {
+				return nil, errors.New("目标主机无法解析！")
+			}
+
+			var lastErr error
+			for _, item := range items {
+				if c.IsPrivateIP(item.IP.String()) {
+					lastErr = errors.New("禁止访问内网地址！")
+					continue
+				}
+				conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(item.IP.String(), port))
+				if dialErr == nil {
+					return conn, nil
+				}
+				lastErr = dialErr
+			}
+
+			if lastErr == nil {
+				lastErr = errors.New("目标主机无法解析！")
+			}
+			return nil, lastErr
+		},
+		TLSHandshakeTimeout: 10 * time.Second,
+		MaxIdleConns:        16,
+		IdleConnTimeout:     60 * time.Second,
+	}
+
+	client := &http.Client{
+		Timeout:   timeout,
+		Transport: transport,
+	}
+
+	if maxRedirects > 0 {
+		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxRedirects {
+				return errors.New("重定向次数过多！")
+			}
+			return c.IsSafeOutboundURL(req.URL.String())
+		}
+	}
+
+	return client
 }

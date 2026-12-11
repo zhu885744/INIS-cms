@@ -10,11 +10,6 @@ import (
 	"inis/app/facade"
 )
 
-// Token常量
-const (
-	defaultTokenValue = "0147."
-)
-
 // Token - 简单token验证中间件
 func Token() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
@@ -29,10 +24,15 @@ func Token() gin.HandlerFunc {
 			return
 		}
 
-		// 从配置读取 token（可配置），使用恒定时间比较防止时序攻击
+		// 从配置读取 token（可配置），使用恒定时间比较防止时序攻击。
+		//
+		// 未配置时一律拒绝：原实现会回退到硬编码的 "0147."，一旦该中间件被挂到
+		// 某个路由上而配置没填，知道这个常量的人就能直接通过 —— 等于公开后门。
 		token := cast.ToString(facade.AppToml.Get("app.token", ""))
 		if token == "" {
-			token = defaultTokenValue
+			ctx.JSON(200, gin.H{"data": nil, "code": 403, "msg": "服务端未配置访问令牌"})
+			ctx.Abort()
+			return
 		}
 
 		if subtle.ConstantTimeCompare([]byte(auth), []byte(token)) != 1 {

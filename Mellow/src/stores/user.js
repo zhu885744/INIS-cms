@@ -3,8 +3,6 @@ import { ref, computed } from 'vue'
 import { checkToken, logout as apiLogout } from '@/api/comm'
 import { cache } from '@/utils/cache'
 import { toast } from '@/utils/toast'
-import { getCookie, setCookie, clearCookie } from '@/utils/cookie'
-import { TOKEN_NAME } from '@/api/request'
 import { useSiteStore } from '@/stores/site'
 import { useNotificationStore } from '@/stores/notification'
 import { logoutState } from '@/utils/authFlow'
@@ -15,12 +13,14 @@ const TOKEN_VALID = 'blog_token_valid'
 const USER_CACHE = 'user-info'
 const TOKEN_LS = 'mellow_token' // token 的 localStorage 兜底（与 request.js readToken 对应）
 
-// 统一持久化 token：cookie（INIS_LOGIN_TOKEN，供同域兜底）+ localStorage（跨域/代理环境兜底）
+// 统一持久化 token：只存 localStorage
+//
+// 会话 cookie 改由服务端写入（HttpOnly + SameSite=Lax + HTTPS 下 Secure），
+// 前端**不能**再用 JS 写同名 cookie：那会把服务端的 HttpOnly cookie 覆盖成
+// 脚本可读的普通 cookie，等于白加了防护。同源请求浏览器会自动带 cookie，
+// 跨域 / 反代场景由拦截器用这里的 localStorage 副本发 Authorization。
 function persistToken(token, valid) {
   if (!token) return
-  try {
-    setCookie(TOKEN_NAME, token, valid)
-  } catch {}
   try {
     localStorage.setItem(TOKEN_LS, token)
   } catch {}
@@ -28,11 +28,17 @@ function persistToken(token, valid) {
 
 function clearToken() {
   try {
-    clearCookie(TOKEN_NAME)
-  } catch {}
-  try {
     localStorage.removeItem(TOKEN_LS)
   } catch {}
+}
+
+// readLocalToken - 读取本地 token（读不到返回空串）
+function readLocalToken() {
+  try {
+    return localStorage.getItem(TOKEN_LS) || ''
+  } catch {
+    return ''
+  }
 }
 
 // 并发保护
@@ -162,7 +168,7 @@ export const useUserStore = defineStore('user', () => {
 
   // 应用启动时校验（仅当存在 token 或缓存用户时才发请求）
   async function ensureLogin() {
-    const hasToken = !!getCookie(TOKEN_NAME)
+    const hasToken = !!readLocalToken()
     const hasCachedUser = user.value || cache.get(USER_CACHE)
 
     if (!hasToken && !hasCachedUser) {

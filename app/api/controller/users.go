@@ -593,6 +593,22 @@ func (this *Users) update(ctx *gin.Context) {
 
 	// 动态给结构体赋值
 	for key, val := range params {
+		// 修改本人密码：必须验证原密码
+		//
+		// 只凭登录态就能改密，等于「会话被 XSS / 共享设备拿到」时可以直接把账号锁死
+		//（改密后所有会话失效，真正的主人反而登不进来）。管理员改他人密码不受此限。
+		if key == "password" && !utils.Is.Empty(val) && !root {
+			oldPassword := cast.ToString(params["old_password"])
+			if utils.Is.Empty(oldPassword) {
+				this.json(ctx, nil, facade.Lang(ctx, "修改密码需要提供原密码！"), 400)
+				return
+			}
+			current, _ := facade.DB.Model(&model.Users{}).Where("id", this.user(ctx).Id).Find()
+			if utils.Password.Verify(cast.ToString(current["password"]), oldPassword) == false {
+				this.json(ctx, nil, facade.Lang(ctx, "原密码错误！"), 400)
+				return
+			}
+		}
 		// 加密密码
 		if key == "password" {
 			// 密码为空时不更新此项
