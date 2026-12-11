@@ -175,6 +175,7 @@ themes/aurora/
     └── static/...
 ```
 
+- `theme.json` 的完整示例与字段说明见 [`docs/主题开发.md`](docs/主题开发.md)（可只写 `name` + `version`，其余走默认值）
 - 把上面的目录压成 zip（根目录或唯一一层子目录里有 `theme.json`），在「主题管理」上传即可；
   后端会校验清单、`index.html`、路径（拒绝 `..` / 绝对路径 / 符号链接）与大小（≤32MB）
 - 上传后在列表里点「启用」：写 `config` 表的 `SYSTEM_THEME_PACK`，站点静态产物整套切换，前台刷新即生效
