@@ -8,11 +8,19 @@
  * 注意：不要在这里 import 任何具体 router，否则又会把另一端的页面拖进当前构建。
  */
 
+import { installAuthRouteFallback } from '../auth/routeGuard.js'
+
 let appRouter = null
 
 /** 注册当前应用的路由实例（每个入口只调用一次） */
-export function setAppRouter(router) {
+export function setAppRouter(router, options = {}) {
   appRouter = router
+
+  // 站点默认安装认证页整页兜底（主题没实现的 /auth/* 交给后端内置主题）；
+  // 后台的 /auth/* 有自己的整页跳转逻辑，入口可传 { authFallback: false } 关掉。
+  if (options.authFallback !== false) {
+    installAuthRouteFallback(router)
+  }
 }
 
 /** 取当前应用的路由实例；尚未注册时返回 null，调用方需自行判空 */

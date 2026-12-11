@@ -20,7 +20,8 @@ import { setAppRouter } from '@shared/router/registry'
 const app = createApp(App)
 const pinia = createPinia()
 
-setAppRouter(router)
+// 后台的 /auth/* 跳转已由 router.js 的全局守卫整页交给站点，这里不再重复安装认证兜底
+setAppRouter(router, { authFallback: false })
 
 app.use(pinia)
 app.use(router)

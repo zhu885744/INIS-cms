@@ -28,7 +28,7 @@ themes/aurora/
 | `description` / `author` | 列表展示 |
 | `preview` | 预览图相对路径（如 `preview.png`），缺省时自动找 `preview.*` |
 | `entry` | 产物目录，默认 `dist` |
-| `auth_pages` | 是否自带 `/auth/*` 认证页（登录 / 注册 / 找回密码 / 第三方回调），默认 `false` |
+| `auth_pages` | 是否自带**完整**的 `/auth/*` 认证页（登录 / 注册 / 找回密码 / 第三方回调），默认 `false` |
 
 约束与行为：
 
@@ -39,6 +39,9 @@ themes/aurora/
 - 认证页不是可选项：`theme.json` 没写 `auth_pages: true` 时，`/auth/login`、`/auth/register`、
   `/auth/forgot`、`/auth/oauth` 的入口 HTML 一律由内置主题提供（URL 不变，登录态与接口一致）。
   主题想自定义登录注册页，必须实现这些路由并在清单里声明 `"auth_pages": true`
+- 主题只实现了部分认证页（比如只有登录）：点注册 / 找回密码时会自动整页跳到同一地址，
+  由后端回退内置主题，不会落到主题自己的 404。这层兜底由 `setAppRouter(router)` 自动安装，
+  主题入口没用它时手动调用 `installAuthRouteFallback(router)`（都在 `@shared/auth` 里）
 - 后台 `/admin` 固定由 `adminui` 产物托管，与主题无关；安装完成前一律使用内置主题，
   因为 `/install` 只存在于 Mellow 产物里
 - 「主题配色」（`SYSTEM_THEME`）与主题包无关：设计 token 换肤对任何主题都生效
