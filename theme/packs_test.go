@@ -348,7 +348,8 @@ func TestThemeSettingsInPack(t *testing.T) {
 	markInstalled(t)
 
 	builtin := ListPacks()[0]
-	if builtin.Settings == nil || len(builtin.Settings.Fields) != 1 || builtin.Settings.Fields[0].Type != "link" {
+	if builtin.Settings == nil || len(builtin.Settings.Fields) != 1 ||
+		builtin.Settings.Fields[0].Type != "component" || builtin.Settings.Fields[0].Component != "sidebar" {
 		t.Fatalf("builtin settings = %+v", builtin.Settings)
 	}
 

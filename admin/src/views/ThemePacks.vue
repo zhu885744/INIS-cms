@@ -225,7 +225,7 @@
       v-model:visible="settingsDialog.visible"
       :title="`${settingsPack?.name || '主题'} 设置`"
       icon="bi bi-sliders2"
-      width="560px"
+      :width="settingsWidth"
       :confirm-text="editableFields.length ? '保存设置' : '关闭'"
       :loading="savingSettings"
       @confirm="saveSettings"
@@ -238,7 +238,18 @@
       </div>
       <div v-else class="form-grid">
         <template v-for="field in settingsFields(settingsPack)" :key="field.key || field.label">
-          <div v-if="field.type === 'link'" class="form-item">
+          <div v-if="field.type === 'component'" class="form-item is-component">
+            <label class="form-label">{{ field.label || field.key }}</label>
+            <SiteLayoutForm
+              v-if="field.component === 'sidebar'"
+              :ref="(el) => { sidebarFormRef = el }"
+              sidebar-only
+              embedded
+            />
+            <div v-else class="settings-empty">暂不支持的内置编辑器：{{ field.component }}</div>
+            <p v-if="field.hint" class="form-hint">{{ field.hint }}</p>
+          </div>
+          <div v-else-if="field.type === 'link'" class="form-item">
             <button type="button" class="btn" @click="goSettingLink(field.url)">
               <i class="bi bi-box-arrow-up-right" /> {{ field.label }}
             </button>
@@ -307,6 +318,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
+import SiteLayoutForm from '@/components/SiteLayoutForm.vue'
 import FormInput from '@shared/components/form/FormInput.vue'
 import FormTextarea from '@shared/components/form/FormTextarea.vue'
 import FormSelect from '@shared/components/form/FormSelect.vue'
@@ -351,12 +363,17 @@ const settingsPack = ref(null)
 const settingsDialog = reactive({ visible: false })
 const settingsValues = reactive({})
 const savingSettings = ref(false)
+const sidebarFormRef = ref(null)
 
 function settingsFields(pack) {
   return Array.isArray(pack?.settings?.fields) ? pack.settings.fields : []
 }
 
 const editableFields = computed(() => settingsFields(settingsPack.value).filter((field) => field.type !== 'link'))
+const componentFields = computed(() => editableFields.value.filter((field) => field.type === 'component'))
+const plainFields = computed(() => editableFields.value.filter((field) => field.type !== 'component'))
+// 内嵌编辑器（如侧边栏画布）需要更宽的弹窗
+const settingsWidth = computed(() => (componentFields.value.length ? '1020px' : '560px'))
 
 function fieldDefault(field) {
   if (field.default !== undefined && field.default !== null) return field.default
@@ -366,6 +383,7 @@ function fieldDefault(field) {
 
 async function openSettings(pack) {
   settingsPack.value = pack
+  sidebarFormRef.value = null
   for (const key of Object.keys(settingsValues)) delete settingsValues[key]
   try {
     const config = (await siteStore.load(true)) || {}
@@ -396,18 +414,26 @@ async function saveSettings() {
   }
   savingSettings.value = true
   try {
-    // 合并最新配置，避免覆盖网站设置 / 菜单 / 侧边栏等其它字段
-    const latest = (await siteStore.load(true)) || {}
-    await saveConfig('Mellow_functions', {
-      ...latest,
-      theme_settings: {
-        ...(latest.theme_settings || {}),
-        [settingsPack.value.key]: { ...settingsValues }
-      }
-    })
+    let savedPlain = false
+    if (plainFields.value.length) {
+      // 合并最新配置，避免覆盖网站设置 / 菜单 / 侧边栏等其它字段
+      const latest = (await siteStore.load(true)) || {}
+      await saveConfig('Mellow_functions', {
+        ...latest,
+        theme_settings: {
+          ...(latest.theme_settings || {}),
+          [settingsPack.value.key]: { ...settingsValues }
+        }
+      })
+      savedPlain = true
+    }
+    // 内嵌编辑器自己负责保存（如 Mellow 的个性侧边栏）
+    for (const field of componentFields.value) {
+      if (field.component === 'sidebar') await sidebarFormRef.value?.save()
+    }
     siteStore.invalidate()
     settingsDialog.visible = false
-    toast.success('主题设置已保存')
+    if (savedPlain || !componentFields.value.length) toast.success('主题设置已保存')
   } catch (err) {
     toast.error(err?.msg || '主题设置保存失败')
   } finally {
@@ -1098,6 +1124,12 @@ onMounted(load)
 }
 .settings-desc + .form-grid .form-hint {
   margin-top: 5px;
+}
+.form-item.is-component .form-label {
+  margin-bottom: 8px;
+}
+.form-item.is-component .layout-form {
+  gap: 10px;
 }
 .form-grid {
   display: flex;

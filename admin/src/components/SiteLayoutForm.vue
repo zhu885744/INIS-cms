@@ -1,7 +1,7 @@
 <template>
   <div class="layout-form">
-    <!-- ============ 工具条 ============ -->
-    <section class="card card-pad toolbar">
+    <!-- ============ 工具条（嵌入主题设置弹窗时由外层提供保存入口） ============ -->
+    <section v-if="!embedded" class="card card-pad toolbar">
       <div class="toolbar-main">
         <span class="toolbar-badge"><i class="bi bi-layout-three-columns" /></span>
         <div>
@@ -454,9 +454,11 @@ import {
   sidebarTypeMeta
 } from '@shared/utils/sidebar'
 
-// sidebarOnly：作为「个性侧边栏」独立页使用时隐藏菜单栏（菜单已由 SiteMenuForm 管理）
+// sidebarOnly：隐藏菜单栏（菜单已由 SiteMenuForm 管理）
+// embedded：嵌在「主题设置」弹窗里，隐藏自身工具条，由弹窗统一提供保存按钮
 const props = defineProps({
-  sidebarOnly: { type: Boolean, default: false }
+  sidebarOnly: { type: Boolean, default: false },
+  embedded: { type: Boolean, default: false }
 })
 
 const siteStore = useSiteStore()
@@ -799,6 +801,9 @@ async function save() {
 }
 
 onMounted(load)
+
+// 嵌入「主题设置」弹窗时由外层调用：组件仍自己负责加载与保存 sidebar 配置
+defineExpose({ load, save })
 </script>
 
 <style scoped>

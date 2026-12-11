@@ -83,8 +83,9 @@ type ThemeSettings struct {
 
 // ThemeSettingField - 设置项
 //
-// Type 支持 text / textarea / number / switch / select / color / link：
-// link 只提供一个跳转入口（如内置主题的「个性侧边栏」），不写入配置值。
+// Type 支持 text / textarea / number / switch / select / color / link / component：
+// - link 只提供跳转入口，不写入配置值；
+// - component 由后台按 Component 名渲染已有编辑器（如内置主题的 sidebar），保存由该组件负责。
 type ThemeSettingField struct {
 	Key         string               `json:"key"`
 	Label       string               `json:"label"`
@@ -94,6 +95,7 @@ type ThemeSettingField struct {
 	Placeholder string               `json:"placeholder,omitempty"`
 	Hint        string               `json:"hint,omitempty"`
 	Url         string               `json:"url,omitempty"`
+	Component   string               `json:"component,omitempty"`
 }
 
 // ThemeSettingOption - select 类型的选项
@@ -130,20 +132,20 @@ type Pack struct {
 	Settings *ThemeSettings `json:"settings,omitempty"`
 }
 
-// builtinSettings - 内置 Mellow 的设置入口
+// builtinSettings - 内置 Mellow 的设置表单
 //
-// 侧边栏模块是复杂结构（见 shared/utils/sidebar.js），不适合塞进通用表单 schema，
-// 这里用 link 字段指向它已有的可视化编辑页。
+// 侧边栏模块是复杂结构（见 shared/utils/sidebar.js），不适合塞进通用字段 schema，
+// 用 component 字段把已有的可视化编辑器直接嵌进主题设置弹窗。
 func builtinSettings() *ThemeSettings {
 	return &ThemeSettings{
 		Title:       "Mellow 主题设置",
 		Description: "内置主题的可视化设置入口",
 		Fields: []ThemeSettingField{{
-			Key:   "sidebar",
-			Label: "个性侧边栏",
-			Type:  "link",
-			Url:   "/admin/system?tab=sidebar",
-			Hint:  "管理前台右侧栏的模块与内容",
+			Key:       "sidebar",
+			Label:     "个性侧边栏",
+			Type:      "component",
+			Component: "sidebar",
+			Hint:      "管理前台右侧栏的模块与内容",
 		}},
 	}
 }

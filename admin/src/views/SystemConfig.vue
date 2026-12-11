@@ -62,8 +62,6 @@
           <SiteSettingsForm v-if="tab === 'site'" />
           <!-- 菜单设置：多菜单组 / 菜单项 / 主菜单（兼容旧 custom_menus） -->
           <SiteMenuForm v-else-if="tab === 'siteLayout'" />
-          <!-- 个性侧边栏：原「网站表单设置」的右栏，单独保留 -->
-          <SiteLayoutForm v-else-if="tab === 'sidebar'" sidebar-only />
 
           <!-- ============ 内容配置（文章 / 动态 / 独立页面三份结构相同，同一页并排对比）============ -->
           <section v-if="tab === 'contentCfg'" class="content-config">
@@ -1278,8 +1276,6 @@ import { useRoute, useRouter } from 'vue-router'
 import SiteSettingsForm from '@/components/SiteSettingsForm.vue'
 // 菜单设置：多菜单组与菜单项（/admin/system?tab=siteLayout）
 import SiteMenuForm from '@/components/SiteMenuForm.vue'
-// 个性侧边栏：原「网站表单设置」的右栏，单独保留
-import SiteLayoutForm from '@/components/SiteLayoutForm.vue'
 // 跨域配置（app.toml 的 [system.cors] 段，保存即热更新）
 import CorsSettingsForm from '@/components/CorsSettingsForm.vue'
 import { getConfig, getAllConfigs, saveSystemConfig, saveConfig } from '@shared/api/config'
@@ -1419,8 +1415,7 @@ const modules = [
     icon: 'bi bi-globe2',
     tabs: [
       { key: 'site', label: '网站设置', icon: 'bi bi-globe2' },
-      { key: 'siteLayout', label: '菜单设置', icon: 'bi bi-menu-button-wide' },
-      { key: 'sidebar', label: '个性侧边栏', icon: 'bi bi-layout-sidebar-inset' }
+      { key: 'siteLayout', label: '菜单设置', icon: 'bi bi-menu-button-wide' }
     ]
   },
   {
