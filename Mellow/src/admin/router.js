@@ -22,7 +22,11 @@ const routes = [
       { path: '', name: 'login', component: () => import('@/views/auth/Login.vue'), meta: { title: '登录' } }
     ]
   },
-  adminRoutes,
+  // 必须展开：admin-routes 导出的是「路由数组」，直接写成 adminRoutes 会变成
+  // routes 里的一个嵌套数组元素（vue-router 不会拍平），结果 /admin 系列路由根本没有注册，
+  // 所有地址都落到下面的兜底重定向 → 兜底再重定向回 /admin/dashboard → 无限递归
+  // （浏览器报 Maximum call stack size exceeded）
+  ...adminRoutes,
   { path: '/', redirect: '/admin/dashboard' },
   { path: '/:pathMatch(.*)*', redirect: '/admin/dashboard' }
 ]
