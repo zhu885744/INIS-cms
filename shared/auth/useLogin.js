@@ -4,6 +4,7 @@ import { login, signCode, signCodeSend } from '@shared/api/comm'
 import { useUserStore } from '@shared/stores/user'
 import { toast } from '@shared/utils/toast'
 import { finishPendingBind } from '@shared/utils/oauth'
+import { adminEntryUrl, isAdminPath } from './paths.js'
 
 // LOGIN_TABS - 登录方式切换项（页面 / 弹层共用同一套文案）
 export const LOGIN_TABS = [
@@ -22,12 +23,11 @@ function resolveRedirect(value) {
 // options:
 //   redirect  登录成功后的回跳地址；不传时依次取 route.query.redirect、'/'
 //   onSuccess 登录成功回调；传了就不再自动跳转（弹层用它来关闭弹层）
-//   panel     登录来源，'admin' 表示后台登录页（后端同时签发后台会话）
 //
 // 返回的表单状态与动作都是响应式引用，主题可以自己写模板，
 // 也可以直接用 <LoginPanel /> 现成的界面。
 export function useLogin(options = {}) {
-  const { redirect = '', onSuccess = null, panel = '' } = options
+  const { redirect = '', onSuccess = null } = options
 
   const router = useRouter()
   const route = useRoute()
@@ -80,6 +80,12 @@ export function useLogin(options = {}) {
       resolveRedirect(redirect) ||
       (typeof route?.query?.redirect === 'string' ? route.query.redirect : '') ||
       '/'
+    // redirect 指向 /admin 时是另一个前端应用，必须整页跳转；
+    // 普通前台地址继续走 SPA，避免无谓刷新。
+    if (isAdminPath(target)) {
+      window.location.assign(adminEntryUrl(target))
+      return
+    }
     router?.replace(target)
   }
 
@@ -91,7 +97,7 @@ export function useLogin(options = {}) {
 
     loading.value = true
     try {
-      const res = await login(account.value, password.value, { panel })
+      const res = await login(account.value, password.value)
       if (res.code === 200 || res.code === 201) {
         await afterLogin(res.data || {}, '登录成功')
       }

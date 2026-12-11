@@ -9,6 +9,7 @@ import { logoutState } from '@shared/utils/authFlow'
 import { requestSliderCaptcha } from '@shared/utils/captchaGate'
 import { API_BASE_URL, API_ROOT_URL } from '@shared/utils/runtimeConfig'
 import { openAuth } from '@shared/auth/useAuth'
+import { AUTH_PATHS, authEntryUrl, isAdminPath } from '@shared/auth/paths.js'
 
 // 与 stores/user.js、Login.vue、Register.vue 保持一致的 token cookie 名
 export const TOKEN_NAME = 'INIS_LOGIN_TOKEN'
@@ -147,6 +148,12 @@ const enterInstallGate = () => {
 // 401 / 退出登录后的跳转必须走 openAuth，否则 vue-router 会因找不到命名路由报错。
 function gotoLogin(redirectPath) {
   const router = getAppRouter()
+  const current = router?.currentRoute.value
+  // 后台已没有独立登录页，整页去前后台统一的 /auth/login
+  if (isAdminPath(current?.fullPath) || isAdminPath(redirectPath)) {
+    window.location.assign(authEntryUrl(AUTH_PATHS.login, redirectPath || current?.fullPath || '/admin/dashboard'))
+    return
+  }
   if (router?.hasRoute && router.hasRoute('login')) {
     Promise.resolve(router.push({ name: 'login', query: { redirect: redirectPath } })).catch(() => {})
     return

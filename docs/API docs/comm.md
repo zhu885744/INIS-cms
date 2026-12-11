@@ -33,7 +33,6 @@
 | account | string | 是 | 账号/邮箱/手机号 |
 | password | string | 是 | 密码 |
 | source | string | 否 | 登录来源，默认`default` |
-| panel | string | 否 | 传 `admin` 表示来自后台登录页：账号需有后台权限，登录成功时一并签发后台管理会话 |
 
 **成功响应**:
 
@@ -51,9 +50,9 @@
 
 > `valid_time` 为登录会话有效期（秒），由 `crypt.toml` 的 `[session] expire` 决定，默认 `15 * 24 * 60 * 60`（15 天）。前端应据此设置 cookie 与本地缓存的有效期。
 
-> 请求带 `panel: "admin"`（后台登录页）时：账号必须有后台页面权限（否则 403），
-> 登录成功会同时 `Set-Cookie` 写入后台会话 `INIS_ADMIN_TOKEN`，并在 `data.admin_valid_time`
-> 返回其有效期（秒）。这样访问 `/admin` 不必再输入一次密码，会话过期后才弹窗重新验证。
+> 前后台统一使用 `/auth/login`：密码校验通过且账号有后台页面权限时，登录成功会同时
+> `Set-Cookie` 写入后台会话 `INIS_ADMIN_TOKEN`，并在 `data.admin_valid_time` 返回其有效期（秒）。
+> 普通账号照常登录前台，只是没有后台会话；后台会话过期后才弹窗重新验证。
 
 > **登录会话（Session）**：
 > - 登录成功后返回的 `token` 是 **32 字节随机数的 base64url 会话 id**，不携带任何声明；
@@ -390,7 +389,7 @@
 | cookie | `INIS_LOGIN_TOKEN`（`app.token_name`） | `INIS_ADMIN_TOKEN`（`app.admin_token_name`），HttpOnly |
 | 作用域 | `scope=user` | `scope=admin` |
 | 有效期 | `crypt.toml` 的 `session.expire`（默认 15 天） | `crypt.toml` 的 `session.admin_expire`（默认 2 小时） |
-| 签发条件 | 账号 + 密码 / 验证码 | **后台登录页登录时一并签发**；过期后重新输入密码续签；需有后台页面权限 |
+| 签发条件 | 账号 + 密码 / 验证码 | **统一登录入口 `/auth/login` 登录时一并签发**；过期后重新输入密码续签；需有后台页面权限 |
 
 设计动因：前台登录态长期挂在浏览器上，一旦被 XSS / 共享电脑 / 代理日志拿到就等于拿到后台入口。
 后台另建一条会话后，它的有效期更短、可单独撤销；过期后必须重新输入密码才能续签，

@@ -64,17 +64,17 @@ async function buildEncryptedRequest(account, password) {
 }
 
 // 登录（加密传输）
-// options.panel：后台登录页传 'admin'，后端在同一次请求里顺带签发后台管理会话，
-// 不再「登录一次、进后台再输一次密码」。
-export const login = async (account, password, options = {}) => {
+//
+// 前后台统一走 /auth/login：后端对有后台权限的账号会在同一次请求里
+// 顺带签发后台会话，因此这里不需要再传 panel 之类的来源标记。
+export const login = async (account, password) => {
   const { AES, headers } = await buildEncryptedRequest(account, password)
   return call('comm', 'login', {
     method: 'POST',
     data: {
       account: AES.encrypt(account),
       password: AES.encrypt(password),
-      source: 'default',
-      ...(options.panel ? { panel: options.panel } : {})
+      source: 'default'
     },
     config: { headers, timeout: 10000 }
   })

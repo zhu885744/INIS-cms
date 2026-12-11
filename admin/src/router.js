@@ -5,39 +5,23 @@ import { toast } from '@shared/utils/toast'
 import { progressStart, progressDone } from '@shared/utils/progress'
 import { applyRouteTitle } from '@shared/utils/pageTitle'
 import { closeLightbox } from '@shared/utils/lightbox'
+import { AUTH_PATHS, authEntryUrl } from '@shared/auth/paths.js'
 
 /**
  * 后台独立路由
  *
- * 与站点入口的 router/index.js 完全分开：
  * - 后台路由全部以 /admin 开头，保持原有绝对链接、菜单、书签不变；
- * - 登录页也在后台应用内（/admin/login），这样会话失效时不会跳回站点 SPA；
- * - 站点侧的 /auth/forgot、/auth/register 等页面仍属于站点应用，这里整页跳过去。
+ * - **不再有自己的登录页**：登录 / 注册 / 找回密码统一使用站点的 /auth/* 三个入口，
+ *   需要登录时整页跳过去，带 redirect 回到原后台地址；
+ * - 后台会话过期时仍由接口 401 + 密码弹窗兜底（不是独立登录入口）。
  */
 const routes = [
+  // 老书签兼容：统一转到站点认证页
   {
     path: '/admin/login',
-    component: () => import('@shared/layouts/AuthLayout.vue'),
-    children: [
-      // meta.panel = 'admin'：登录页是后台入口，后端在同一次登录请求里签发后台管理会话
-      { path: '', name: 'login', component: () => import('@shared/views/auth/Login.vue'), meta: { title: '登录', panel: 'admin' } }
-    ]
+    redirect: () => ({ path: AUTH_PATHS.login, query: { redirect: '/admin/dashboard' } })
   },
-  {
-    // 找回密码也放在后台工程内：/auth/forgot 属于站点，整页跳过去会丢后台上下文，
-    // 开发态（vite 单页兜底）还会被反复重定向
-    path: '/admin/forgot',
-    component: () => import('@shared/layouts/AuthLayout.vue'),
-    children: [
-      {
-        path: '',
-        name: 'forgot',
-        component: () => import('@shared/auth/pages/ForgotPage.vue'),
-        props: { loginPath: '/admin/login' },
-        meta: { title: '找回密码' }
-      }
-    ]
-  },
+  { path: '/admin/forgot', redirect: () => ({ path: AUTH_PATHS.forgot }) },
   // 必须展开：admin-routes 导出的是「路由数组」，直接写成 adminRoutes 会变成
   // routes 里的一个嵌套数组元素（vue-router 不会拍平），结果 /admin 系列路由根本没有注册，
   // 所有地址都落到下面的兜底重定向 → 兜底再重定向回 /admin/dashboard → 无限递归
@@ -57,19 +41,20 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
-  // 站点侧的登录辅助页（忘记密码 / 注册 / 第三方回调）不在后台构建里，整页交给站点
+  // /auth/* 属于站点应用，整页交给站点（本地开发跨端口时用 authEntryUrl）
   if (to.path.startsWith('/auth/')) {
-    window.location.assign(to.fullPath)
+    const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : ''
+    window.location.assign(authEntryUrl(to.path, redirect))
     return
   }
 
   progressStart()
 
-  // 需要登录：本地没有登录态就直接去后台登录页（后端仍会再校验 token）
+  // 需要登录：本地没有登录态就跳统一登录入口，登录成功后凭 redirect 回后台
   if (to.matched.some((r) => r.meta?.auth)) {
     const userStr = localStorage.getItem('blog_user')
     if (!userStr || userStr === 'null') {
-      next({ name: 'login', query: { redirect: to.fullPath } })
+      window.location.assign(authEntryUrl(AUTH_PATHS.login, to.fullPath))
       return
     }
   }
@@ -100,7 +85,7 @@ router.beforeEach(async (to, from, next) => {
     }
 
     // 后台管理会话（cookie INIS_ADMIN_TOKEN）不再在进入时预检：
-    // 后台登录页登录时已一并签发，之后只有会话过期（默认 2 小时）才需要重新验证，
+    // 统一登录入口登录时已一并签发；过期后才需要重新验证，
     // 由接口返回 { code: 401, auth: 'admin' } → 密码弹窗兜底（见 shared/api/request.js）。
   }
 
