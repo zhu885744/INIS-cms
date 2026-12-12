@@ -306,9 +306,9 @@
 </template>
 
 <script setup>
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 后台「用户认证」审核
@@ -325,23 +325,23 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import CertFieldsForm from '@/shared/components/CertFieldsForm.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import CertFieldsForm from '@/components/CertFieldsForm.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
-import OwnerInfo from '@/shared/components/content/OwnerInfo.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
+import OwnerInfo from '@/components/content/OwnerInfo.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
 import {
   editCertification,
   grantCertification,
   handleCertification,
   listCertifications,
   revokeCertification
-} from '@/shared/api/user-certification'
-import { listCertTypes } from '@/shared/api/cert-type'
-import { formatDate } from '@/shared/utils/time'
-import { openLightbox } from '@/shared/utils/lightbox'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/user-certification'
+import { listCertTypes } from '@/api/cert-type'
+import { formatDate } from '@/utils/time'
+import { openLightbox } from '@/utils/lightbox'
+import { toast } from '@/utils/toast'
 
 const STATUS_OPTIONS = [
   { value: '', label: '全部' },

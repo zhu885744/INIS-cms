@@ -189,11 +189,11 @@
  * 手动发放的勋章没有进度概念，未获得时只显示「手动发放」。
  */
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import RenewPlanDialog from '@/components/RenewPlanDialog.vue'
-import { getMyBadges, wearBadge, unwearBadge } from '@/shared/api/badge'
-import { formatDate, fromNow } from '@/shared/utils/time'
-import { toast } from '@/shared/utils/toast'
+import { getMyBadges, wearBadge, unwearBadge } from '@/api/badge'
+import { formatDate, fromNow } from '@/utils/time'
+import { toast } from '@/utils/toast'
 
 const loading = ref(false)
 const list = ref([])

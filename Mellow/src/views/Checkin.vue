@@ -365,16 +365,16 @@
  * - 支持补签（消耗积分，次数与范围由后台配置）。
  */
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import { useUserStore } from '@/shared/stores/user'
+import EmptyState from '@/components/EmptyState.vue'
+import { useUserStore } from '@/stores/user'
 import {
   getCheckinStatus,
   getCheckinCalendar,
   getCheckinRank,
   signIn,
   makeupSign
-} from '@/shared/api/checkin'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/checkin'
+import { toast } from '@/utils/toast'
 
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%23e8e6dd"/></svg>'
 

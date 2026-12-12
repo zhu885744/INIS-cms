@@ -33,9 +33,9 @@
  * 放在多列瀑布流里，高度由图片与文字自然决定。
  */
 import { computed } from 'vue'
-import { fromNow } from '@/shared/utils/time'
-import { parseMomentMedia } from '@/shared/utils/moment'
-import { stripArticleMarkup } from '@/shared/utils/helper'
+import { fromNow } from '@/utils/time'
+import { parseMomentMedia } from '@/utils/moment'
+import { stripArticleMarkup } from '@/utils/helper'
 
 const props = defineProps({
   moment: { type: Object, required: true }

@@ -22,9 +22,10 @@
 - 主题开发文档补充 `theme.json` 完整示例与最简示例
 - 主题预览图统一为根目录 `screenshot.png`，不再读取清单里的 `preview` 字段
 - 原「网站表单设置」拆开：菜单设置独立成页，个性侧边栏并入 Mellow 主题设置表单
-- 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/`、共用核心 `shared/` 分目录维护，三者为根目录 npm workspace
+- 管理后台拆为独立前端工程 `admin/`，与站点主题 `Mellow/` 分目录维护，二者为根目录 npm workspace
 - 后台不再由主题工程构建：`npm run build -w admin` 产出 `admin/dist` 并同步到 `adminui/dist`，站点构建不再包含任何后台页面
-- api / stores / utils / 通用组件复制进 Mellow 与 admin 各自的 `src/shared`，用 `@/shared` 引用；不再保留根 `shared/` 与 `@shared` 别名
+- 不再保留根 `shared/` 与 `@shared` 别名：Mellow / admin 都恢复扁平 `src/` 结构，各自只保留前台或后台所需文件
+- 手机端文章页顶部 meta 精简为作者 / 日期 / 阅读数，避免信息挤压断行
 - 构建脚本同步产出 `theme/dist` 与 `adminui/dist`，`go run` 时按需构建两者
 - 根目录 `npm install` 一次装齐三个前端工程依赖，`npm run dev` / `dev:admin` / `build:admin` 由 workspace 脚本转发
 - 后台内的前台页面入口（返回前台、个人资料、签到、动态、小黑屋等）改为整页跳转，不再被后台路由兜底

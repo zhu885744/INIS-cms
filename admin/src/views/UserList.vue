@@ -709,11 +709,11 @@
 </template>
 
 <script setup>
-import FormRadio from '@/shared/components/form/FormRadio.vue'
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormRadio from '@/components/form/FormRadio.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 用户列表（/admin/users 子路由）
@@ -729,10 +729,10 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  */
 import { ref, reactive, computed, inject, watchEffect, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useUserStore } from '@/shared/stores/user'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import { useUserStore } from '@/stores/user'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listUsers,
@@ -747,17 +747,17 @@ import {
   forceDeleteUsers,
   restoreUsers,
   clearUserRecycle
-} from '@/shared/api/users'
+} from '@/api/users'
 import { listAuthGroups, setUserAuthGroups } from '@/api/auth-group.js'
-import { getUserDecorations } from '@/shared/api/decoration'
+import { getUserDecorations } from '@/api/decoration'
 // 第三方登录平台图标（bi-tencent-qq / bi-github / bi-git）
-import { platformIcon } from '@/shared/utils/oauth'
-import { getMyOauth } from '@/shared/api/oauth'
-import { uploadAttachments } from '@/shared/api/attachment'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { fromNow, formatTime } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+import { platformIcon } from '@/utils/oauth'
+import { getMyOauth } from '@/api/oauth'
+import { uploadAttachments } from '@/api/attachment'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { fromNow, formatTime } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 import {
   USER_TABS,
   USER_SORT_OPTIONS,
@@ -784,7 +784,7 @@ import {
   userGroupsOf,
   isProtectedUser,
   protectedReason
-} from '@/shared/utils/user'
+} from '@/utils/user'
 
 const store = useUserStore()
 const { user: currentUser } = storeToRefs(store)

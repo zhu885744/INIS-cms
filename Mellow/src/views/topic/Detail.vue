@@ -179,8 +179,8 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 话题聚合页 /topic/:key（key 支持话题 id 或话题名）
  *
@@ -197,8 +197,8 @@ import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import ArticleFeedItem from '@/components/ArticleFeedItem.vue'
 import MomentItem from '@/components/MomentItem.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import {
   getTopic,
   getTopicContent,
@@ -209,13 +209,13 @@ import {
   unpinTopicContent,
   removeTopicContent,
   deleteTopicContent
-} from '@/shared/api/topics'
-import { useUserStore } from '@/shared/stores/user'
-import { uploadAttachments } from '@/shared/api/attachment'
-import { likeStates } from '@/shared/api/tags'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { isAdmin, copyText } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/topics'
+import { useUserStore } from '@/stores/user'
+import { uploadAttachments } from '@/api/attachment'
+import { likeStates } from '@/api/tags'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { isAdmin, copyText } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 
 const route = useRoute()
 const userStore = useUserStore()

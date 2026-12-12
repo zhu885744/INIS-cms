@@ -270,16 +270,16 @@
  * 不依赖对方接口的字段顺序；列表加载失败时仍可编辑已有的名称与链接。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { getArticles, getArticleGroups } from '@/shared/api/article'
-import { listPages } from '@/shared/api/pages'
-import { listAllTags } from '@/shared/api/tags'
-import { saveConfig } from '@/shared/api/config'
-import { useSiteStore } from '@/shared/stores/site'
-import { toast } from '@/shared/utils/toast'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { getArticles, getArticleGroups } from '@/api/article'
+import { listPages } from '@/api/pages'
+import { listAllTags } from '@/api/tags'
+import { saveConfig } from '@/api/config'
+import { useSiteStore } from '@/stores/site'
+import { toast } from '@/utils/toast'
 
 const CONFIG_KEY = 'Mellow_functions'
 

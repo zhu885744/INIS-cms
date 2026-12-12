@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * ShadowEditor - 阴影编辑器
  *
@@ -49,7 +49,7 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  * 主题里的阴影变量本来就是一个语义值，保持单段更好维护。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import ColorPicker from '@/shared/components/ColorPicker.vue'
+import ColorPicker from '@/components/ColorPicker.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' }

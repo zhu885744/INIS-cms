@@ -256,7 +256,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import LineChart from '@/components/LineChart.vue'
 import TrendChart from '@/components/TrendChart.vue'
 import DonutChart from '@/components/DonutChart.vue'
@@ -278,12 +278,12 @@ import BarList from '@/components/BarList.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import MarkdownIt from 'markdown-it'
-import { call, devService } from '@/shared/api/request'
-import { useUserStore } from '@/shared/stores/user'
-import { useSiteStore } from '@/shared/stores/site'
+import { call, devService } from '@/api/request'
+import { useUserStore } from '@/stores/user'
+import { useSiteStore } from '@/stores/site'
 import { useAuthPagesStore } from '@/stores/auth-pages.js'
 import { ADMIN_PINNED, buildAdminMenus, buildAdminPinnedItems, getRecentAdminPaths } from '@/utils/admin-menu.js'
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 
 const userStore = useUserStore()

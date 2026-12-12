@@ -121,11 +121,11 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { call } from '@/shared/api/request'
+import { call } from '@/api/request'
 import CommentTree from '@/components/CommentTree.vue'
-import { renderMarkdown } from '@/shared/utils/markdown'
-import { openLightbox } from '@/shared/utils/lightbox'
-import { formatDate } from '@/shared/utils/time'
+import { renderMarkdown } from '@/utils/markdown'
+import { openLightbox } from '@/utils/lightbox'
+import { formatDate } from '@/utils/time'
 
 const props = defineProps({
   version: { type: String, default: 'latest' },

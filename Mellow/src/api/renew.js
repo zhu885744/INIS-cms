@@ -1,4 +1,4 @@
-import { call } from '@/shared/api/request.js'
+import { call } from '@/api/request.js'
 
 /**
  * 续期下单（勋章 / 装扮）

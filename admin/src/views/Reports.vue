@@ -163,8 +163,8 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 后台「举报管理」
@@ -176,13 +176,13 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 处理结果会以站内信通知举报人（不含处理人身份）。
  */
 import { ref, reactive, computed, onMounted } from 'vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import { handleReport, listReports, REPORT_TARGETS } from '@/shared/api/report'
-import { formatDate } from '@/shared/utils/time'
-import { openLightbox } from '@/shared/utils/lightbox'
-import { toast } from '@/shared/utils/toast'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import { handleReport, listReports, REPORT_TARGETS } from '@/api/report'
+import { formatDate } from '@/utils/time'
+import { openLightbox } from '@/utils/lightbox'
+import { toast } from '@/utils/toast'
 
 const STATUS_OPTIONS = [
   { value: '', label: '全部' },

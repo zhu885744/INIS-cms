@@ -184,20 +184,20 @@
 </template>
 
 <script setup>
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { listNotifications, readNotification } from '@/shared/api/tags'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { listNotifications, readNotification } from '@/api/tags'
 // remove-all 单次有数量上限，用 @/api/notification 的封装循环清理到清空
-import { clearAllNotifications } from '@/shared/api/notification'
-import { useNotificationStore } from '@/shared/stores/notification'
+import { clearAllNotifications } from '@/api/notification'
+import { useNotificationStore } from '@/stores/notification'
 import { useChatStore } from '@/stores/chat'
 import { useRouter } from 'vue-router'
-import { fromNow } from '@/shared/utils/time'
+import { fromNow } from '@/utils/time'
 import { notificationLink } from '@/utils/notification'
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 
 const router = useRouter()
 const notif = useNotificationStore()

@@ -71,10 +71,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import { listArticles } from '@/shared/api/article'
-import { formatDate } from '@/shared/utils/time'
-import { cache } from '@/shared/utils/cache'
+import EmptyState from '@/components/EmptyState.vue'
+import { listArticles } from '@/api/article'
+import { formatDate } from '@/utils/time'
+import { cache } from '@/utils/cache'
 import dayjs from 'dayjs'
 
 // 归档列表缓存键与有效期（12 小时 = 720 分钟）

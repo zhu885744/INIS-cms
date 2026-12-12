@@ -42,7 +42,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { safeUrl } from '@/shared/utils/url'
+import { safeUrl } from '@/utils/url'
 
 /**
  * 侧边栏卡片外壳

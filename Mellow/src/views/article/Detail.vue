@@ -16,21 +16,22 @@
       </component>
       <span class="dot">·</span>
       <span>{{ formatDate(article.create_time) }}</span>
-      <!-- 发布端：老数据没有该字段（空串）时不显示 -->
+      <!-- 发布端：老数据没有该字段（空串）时不显示；手机端属于次要信息，收起 -->
       <template v-if="article.device">
-        <span class="dot">·</span>
-        <span>{{ article.device === 'mobile' ? '手机端' : '电脑端' }}</span>
+        <span class="dot meta-secondary">·</span>
+        <span class="meta-secondary">{{ article.device === 'mobile' ? '手机端' : '电脑端' }}</span>
       </template>
-      <!-- 发布后修改过（草稿期间的保存不计） -->
+      <!-- 发布后修改过（草稿期间的保存不计）；手机端收起 -->
       <template v-if="Number(article.edit_count) > 0">
-        <span class="dot">·</span>
-        <span>已编辑</span>
+        <span class="dot meta-secondary">·</span>
+        <span class="meta-secondary">已编辑</span>
       </template>
       <span class="dot">·</span>
       <span>{{ article.views || 0 }} 次阅读</span>
+      <!-- 评论数在下方操作栏已有，手机端这里不再重复 -->
       <template v-if="commentShow">
-        <span class="dot">·</span>
-        <span>{{ commentsCount }} 评论</span>
+        <span class="dot meta-secondary">·</span>
+        <span class="meta-secondary">{{ commentsCount }} 评论</span>
       </template>
     </div>
 
@@ -204,33 +205,33 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import { hydrateCards } from '@/shared/composables/useCardHydration'
+import { hydrateCards } from '@/composables/useCardHydration'
 import { useRoute } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import CommentTree from '@/components/CommentTree.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
 import RewardDialog from '@/components/RewardDialog.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
-import { createReport } from '@/shared/api/report'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import EmojiText from '@/shared/components/EmojiText.vue'
+import { createReport } from '@/api/report'
+import EmptyState from '@/components/EmptyState.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import DeclarationBadge from '@/components/DeclarationBadge.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
-import { getArticle } from '@/shared/api/article'
+import { getArticle } from '@/api/article'
 import {
   like, unlike, isLiked,
   collect, uncollect, isCollected
-} from '@/shared/api/tags'
-import { useUserStore } from '@/shared/stores/user'
+} from '@/api/tags'
+import { useUserStore } from '@/stores/user'
 import { useRouter } from 'vue-router'
-import { formatDate } from '@/shared/utils/time'
-import { renderMarkdown } from '@/shared/utils/markdown'
+import { formatDate } from '@/utils/time'
+import { renderMarkdown } from '@/utils/markdown'
 import { sanitizeHtml, isRichTextEditor } from '@/utils/html'
-import { toast } from '@/shared/utils/toast'
-import { stripArticleMarkup } from '@/shared/utils/helper'
+import { toast } from '@/utils/toast'
+import { stripArticleMarkup } from '@/utils/helper'
 import { authorPath } from '@/utils/author'
-import { openLightbox } from '@/shared/utils/lightbox'
+import { openLightbox } from '@/utils/lightbox'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 
 const route = useRoute()
@@ -712,6 +713,26 @@ a.article-nav-item:active {
 
 /* 窄屏：上一篇 / 下一篇改为上下堆叠，右对齐的那块也回归左对齐 */
 @media (max-width: 640px) {
+  /* 顶部 meta：手机端只保留作者 / 日期 / 阅读数，避免每项被挤断成两行 */
+  .meta {
+    flex-wrap: nowrap;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .meta > * {
+    white-space: nowrap;
+  }
+  .meta .meta-secondary {
+    display: none;
+  }
+  .meta-author-avatar {
+    width: 18px;
+    height: 18px;
+  }
+  .meta-author-name {
+    max-width: 5em;
+  }
+
   .article-nav {
     grid-template-columns: 1fr;
     gap: 10px;

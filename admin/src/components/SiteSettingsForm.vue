@@ -268,16 +268,16 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { ref, onMounted, computed } from 'vue'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { saveConfig } from '@/shared/api/config'
-import { uploadAttachments } from '@/shared/api/attachment'
-import { useSiteStore } from '@/shared/stores/site'
-import { toast } from '@/shared/utils/toast'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { saveConfig } from '@/api/config'
+import { uploadAttachments } from '@/api/attachment'
+import { useSiteStore } from '@/stores/site'
+import { toast } from '@/utils/toast'
 
 const siteStore = useSiteStore()
 

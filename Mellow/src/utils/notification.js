@@ -11,7 +11,7 @@
  * 消息中心（views/notifications/Index.vue）与侧栏最新消息（components/SidebarRight.vue）
  * 共用本模块，避免两处维护两份跳转规则。
  */
-import { getComment } from '@/shared/api/comment'
+import { getComment } from '@/api/comment'
 import { authorPath } from '@/utils/author'
 
 /**

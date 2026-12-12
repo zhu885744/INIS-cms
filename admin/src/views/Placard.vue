@@ -238,10 +238,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 公告管理（/admin/placard）
@@ -256,9 +256,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - placard/count 不支持 onlyTrashed，回收站数量不另做统计（列表自带 count）。
  */
 import { ref, reactive, computed, onMounted, watchEffect } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listPlacards,
@@ -268,9 +268,9 @@ import {
   restorePlacards,
   clearPlacardRecycle
 } from '@/api/placard.js'
-import { fromNow } from '@/shared/utils/time'
-import { truncate, debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+import { fromNow } from '@/utils/time'
+import { truncate, debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 // 公告类型（文案 + 配色）来自共享定义 utils/placard.js：与首页轮播圆点、公告内容弹窗的
 // 类型标签同源，改配色只动那一处（历史上「公告」用主题朱砂、「警告」用 #d9544d，
 // 两个红色几乎看不出区别，现改为 朱砂 / 琥珀 / 天蓝 三个色相）
@@ -280,7 +280,7 @@ import {
   placardTypeLabel,
   placardTypeColor,
   placardTypeStyle
-} from '@/shared/utils/placard'
+} from '@/utils/placard'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

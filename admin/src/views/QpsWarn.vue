@@ -223,9 +223,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * QPS 预警（/admin/qps/warn）
@@ -237,9 +237,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 删除为软删除，彻底删除不可恢复。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import {
   listQpsWarn,
   countQpsWarn,
@@ -248,9 +248,9 @@ import {
   restoreQpsWarn,
   clearQpsWarnRecycle
 } from '@/api/qps-warn.js'
-import { fromNow, formatTime } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+import { fromNow, formatTime } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

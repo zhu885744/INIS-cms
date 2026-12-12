@@ -332,10 +332,10 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 聊天审核（/admin/chat/moderation）
@@ -346,9 +346,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 页面只做「查看 + 标记处理 + 删除」，撤回 / 禁言 / 封号各自走对应页面。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import {
   listChatModeration,
   countChatModeration,
@@ -356,9 +356,9 @@ import {
   removeChatModeration
 } from '@/api/chat-moderation.js'
 import { muteChatUser, revokeAdminChatMessage } from '@/api/chat-admin.js'
-import { formatTime } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+import { formatTime } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 
 const defaultAvatar =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'

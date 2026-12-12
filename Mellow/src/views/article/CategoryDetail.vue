@@ -48,9 +48,9 @@ import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import ArticleCard from '@/components/ArticleCard.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import { call } from '@/shared/api/request'
+import Pagination from '@/components/Pagination.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { call } from '@/api/request'
 
 const route = useRoute()
 

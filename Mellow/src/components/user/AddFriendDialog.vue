@@ -99,7 +99,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 添加好友（消息页「+」下拉菜单里的入口）
  *
@@ -110,11 +110,11 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  * 联系人面板的「我的好友」里（所以这里不宣称「已添加好友」）。
  */
 import { nextTick, ref, watch } from 'vue'
-import { call } from '@/shared/api/request'
-import { getFullUrl } from '@/shared/utils/emoji'
+import { call } from '@/api/request'
+import { getFullUrl } from '@/utils/emoji'
 import { authorPath } from '@/utils/author'
-import { toast } from '@/shared/utils/toast'
-import { useUserStore } from '@/shared/stores/user'
+import { toast } from '@/utils/toast'
+import { useUserStore } from '@/stores/user'
 
 const props = defineProps({
   visible: { type: Boolean, default: false }

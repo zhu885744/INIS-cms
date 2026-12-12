@@ -245,10 +245,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 等级管理（/admin/level）
@@ -263,9 +263,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 用户当前等级由 Users 模型按 exp 查询得出（result.level），改动等级会直接影响前台展示。
  */
 import { ref, reactive, computed, onMounted, watchEffect } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listLevels,
@@ -275,9 +275,9 @@ import {
   restoreLevels,
   clearLevelRecycle
 } from '@/api/level.js'
-import { fromNow } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+import { fromNow } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

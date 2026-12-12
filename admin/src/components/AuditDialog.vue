@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
 /**
  * 审核驳回弹窗（动态 / 文章 / 友链后台列表共用）
  *
@@ -51,9 +51,9 @@ import FormTextarea from '@/shared/components/form/FormTextarea.vue'
  *   - 具体是谁（单条还是批量）由业务侧自己记在 auditDialog.target 里
  */
 import { ref, computed, watch } from 'vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import OwnerInfo from '@/shared/components/content/OwnerInfo.vue'
-import { toast } from '@/shared/utils/toast'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import OwnerInfo from '@/components/content/OwnerInfo.vue'
+import { toast } from '@/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

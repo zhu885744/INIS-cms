@@ -316,22 +316,22 @@
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import SiteLayoutForm from '@/components/SiteLayoutForm.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import { saveConfig } from '@/shared/api/config'
-import { useSiteStore } from '@/shared/stores/site'
+import FormInput from '@/components/form/FormInput.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import { saveConfig } from '@/api/config'
+import { useSiteStore } from '@/stores/site'
 import {
   activateThemePack,
   getThemePacks,
   installThemePack,
   removeThemePack
 } from '@/api/theme.js'
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 
 const router = useRouter()
 const siteStore = useSiteStore()

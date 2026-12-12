@@ -240,14 +240,14 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
 import { listLogDates, listLogFiles, readLog } from '@/api/log.js'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 
 // 与后端 logMaxLines 保持一致（仅用于提示文案）
 const maxLines = 200000

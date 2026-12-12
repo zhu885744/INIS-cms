@@ -269,9 +269,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 文章列表（/admin/article 的子路由）
@@ -284,11 +284,11 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  */
 import { ref, reactive, computed, inject, onMounted, onUnmounted, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import EmojiText from '@/shared/components/EmojiText.vue'
-import ScopeBadge from '@/shared/components/ScopeBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmojiText from '@/components/EmojiText.vue'
+import ScopeBadge from '@/components/ScopeBadge.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
 import {
   getArticles,
@@ -298,13 +298,13 @@ import {
   forceDeleteArticle,
   clearArticleRecycle,
   getArticleGroups
-} from '@/shared/api/article'
-import { listUsersByIds } from '@/shared/api/users'
-import { listAllTags } from '@/shared/api/tags'
-import { fromNow } from '@/shared/utils/time'
-import { parseIdField, debounce } from '@/shared/utils/helper'
+} from '@/api/article'
+import { listUsersByIds } from '@/api/users'
+import { listAllTags } from '@/api/tags'
+import { fromNow } from '@/utils/time'
+import { parseIdField, debounce } from '@/utils/helper'
 import { ARTICLE_TABS, ARTICLE_TRASH_KEY } from '@/utils/article.js'
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 
 const router = useRouter()
 

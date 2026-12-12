@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { authPages } from '@/shared/auth/routes.js'
-import { progressStart, progressDone } from '@/shared/utils/progress'
-import { applyRouteTitle } from '@/shared/utils/pageTitle'
-import { closeLightbox } from '@/shared/utils/lightbox'
+import { authPages } from '@/auth/routes.js'
+import { progressStart, progressDone } from '@/utils/progress'
+import { applyRouteTitle } from '@/utils/pageTitle'
+import { closeLightbox } from '@/utils/lightbox'
 
 const routes = [
   // 安装向导：未安装时后端 Install 中间件会把首页 302 到这里（见 app/middleware/install.go）。
@@ -211,9 +211,9 @@ const routes = [
   },
   {
     path: '/auth',
-    component: () => import('@/shared/layouts/AuthLayout.vue'),
+    component: () => import('@/layouts/AuthLayout.vue'),
     children: [
-      // 登录 / 注册 / 找回密码：认证页已收进 @/shared/auth，主题可直接复用
+      // 登录 / 注册 / 找回密码：认证页已收进 @/auth，主题可直接复用
       ...authPages,
       // 第三方登录回调页（QQ / GitHub / Gitee 授权后跳回，见 views/auth/OAuth.vue）
       // 必须与其他 auth 子页同一个回调地址，因此不带 query（平台信息记在 sessionStorage）

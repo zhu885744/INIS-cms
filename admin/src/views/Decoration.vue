@@ -630,10 +630,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 装扮管理（/admin/decoration）
  *
@@ -651,7 +651,7 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  * - 彻底删除会连带清理用户已拥有的记录（不可恢复）。
  */
 import { ref, reactive, computed, onMounted } from 'vue'
-import { listUsers } from '@/shared/api/users'
+import { listUsers } from '@/api/users'
 import {
   listDecorationsAdmin,
   countDecorations,
@@ -664,16 +664,16 @@ import {
   // 与本地 computed「grantDecorations」重名，这里起别名
   grantDecorations as grantDecorationsApi,
   revokeDecorations as revokeDecorationsApi
-} from '@/shared/api/decoration'
-import { toast } from '@/shared/utils/toast'
-import { uploadAttachments } from '@/shared/api/attachment'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { frameGeometryFromPayload } from '@/shared/utils/helper'
-import { useUserStore } from '@/shared/stores/user'
-import TitleBadge from '@/shared/components/TitleBadge.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+} from '@/api/decoration'
+import { toast } from '@/utils/toast'
+import { uploadAttachments } from '@/api/attachment'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { frameGeometryFromPayload } from '@/utils/helper'
+import { useUserStore } from '@/stores/user'
+import TitleBadge from '@/components/TitleBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import RenewOptionsEditor from '@/components/RenewOptionsEditor.vue'
 import { emptyRenewConfig, parseRenewConfig } from '@/utils/renew.js'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'

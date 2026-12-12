@@ -559,10 +559,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 勋章管理（/admin/badges）
@@ -575,11 +575,11 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 本页只负责配置与人工干预；改完条件对「已经发放」的记录不追溯，需要收回请手动操作。
  */
 import { ref, reactive, computed, onMounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import RenewOptionsEditor from '@/components/RenewOptionsEditor.vue'
 import { emptyRenewConfig, parseRenewConfig } from '@/utils/renew.js'
 import {
@@ -600,11 +600,11 @@ import {
   moveBadgesToCategory,
   BADGE_CONDITION_TEXT,
   BADGE_RARITY_TEXT
-} from '@/shared/api/badge'
-import { uploadAttachments } from '@/shared/api/attachment'
-import { fromNow } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/badge'
+import { uploadAttachments } from '@/api/attachment'
+import { fromNow } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

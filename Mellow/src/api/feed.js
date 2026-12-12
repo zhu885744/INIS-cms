@@ -1,4 +1,4 @@
-import { call } from '@/shared/api/request.js'
+import { call } from '@/api/request.js'
 
 /**
  * 聚合流（关注 / 推荐 / 热门）

@@ -290,10 +290,10 @@
 </template>
 
 <script setup>
-import FormRadio from '@/shared/components/form/FormRadio.vue'
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormRadio from '@/components/form/FormRadio.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 动态列表（/admin/moments 子路由）
@@ -303,11 +303,11 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  */
 import { ref, reactive, computed, inject, watchEffect, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import EmojiText from '@/shared/components/EmojiText.vue'
-import ScopeBadge from '@/shared/components/ScopeBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmojiText from '@/components/EmojiText.vue'
+import ScopeBadge from '@/components/ScopeBadge.vue'
 import MomentEditDialog from '@/components/MomentEditDialog.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
 import {
@@ -318,12 +318,12 @@ import {
   forceDeleteMoment,
   clearMomentRecycle,
   setMomentTop
-} from '@/shared/api/moments'
-import { listUsersByIds } from '@/shared/api/users'
-import { fromNow } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { openLightbox } from '@/shared/utils/lightbox'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/moments'
+import { listUsersByIds } from '@/api/users'
+import { fromNow } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { openLightbox } from '@/utils/lightbox'
+import { toast } from '@/utils/toast'
 import {
   MOMENT_TABS,
   MOMENT_SORT_OPTIONS,
@@ -336,7 +336,7 @@ import {
   parseMomentMedia,
   momentStatusLabel,
   momentStatusClass
-} from '@/shared/utils/moment'
+} from '@/utils/moment'
 
 const router = useRouter()
 

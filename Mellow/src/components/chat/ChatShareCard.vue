@@ -28,7 +28,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getFullUrl } from '@/shared/utils/emoji'
+import { getFullUrl } from '@/utils/emoji'
 import { thumbUrl } from '@/utils/image'
 
 const props = defineProps({

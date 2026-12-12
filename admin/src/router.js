@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import adminRoutes from '@/router/admin-routes.js'
-import { canEnterAdmin } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
-import { progressStart, progressDone } from '@/shared/utils/progress'
-import { applyRouteTitle } from '@/shared/utils/pageTitle'
-import { closeLightbox } from '@/shared/utils/lightbox'
-import { AUTH_PATHS, authEntryUrl } from '@/shared/auth/paths.js'
+import { canEnterAdmin } from '@/utils/helper'
+import { toast } from '@/utils/toast'
+import { progressStart, progressDone } from '@/utils/progress'
+import { applyRouteTitle } from '@/utils/pageTitle'
+import { closeLightbox } from '@/utils/lightbox'
+import { AUTH_PATHS, authEntryUrl } from '@/auth/paths.js'
 
 /**
  * 后台独立路由
@@ -65,7 +65,7 @@ router.beforeEach(async (to, from, next) => {
 
     let allowed = false
     try {
-      const { useUserStore } = await import('@/shared/stores/user')
+      const { useUserStore } = await import('@/stores/user')
       const userStore = useUserStore()
 
       // 从后台外部进来时刷新一次权限；后台内部切页不重复请求

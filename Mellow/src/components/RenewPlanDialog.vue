@@ -73,10 +73,10 @@
  * 下单只提交天数，价格由服务端按档位取。
  */
 import { computed, ref, watch } from 'vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { renewBadge, renewDecoration } from '@/api/renew'
-import { formatDate } from '@/shared/utils/time'
-import { toast } from '@/shared/utils/toast'
+import { formatDate } from '@/utils/time'
+import { toast } from '@/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

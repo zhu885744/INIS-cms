@@ -363,10 +363,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 评论列表（/admin/comment 子路由）
@@ -381,15 +381,15 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - result 内已带 author / article / page / moments，作者与来源无需额外请求。
  */
 import { ref, reactive, computed, inject, watchEffect, onMounted, onUnmounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import EmojiText from '@/shared/components/EmojiText.vue'
-import ScopeBadge from '@/shared/components/ScopeBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmojiText from '@/components/EmojiText.vue'
+import ScopeBadge from '@/components/ScopeBadge.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { uploadAttachments } from '@/shared/api/attachment'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { uploadAttachments } from '@/api/attachment'
 import {
   listComments,
   updateComment,
@@ -397,11 +397,11 @@ import {
   forceDeleteComments,
   restoreComments,
   clearCommentRecycle
-} from '@/shared/api/comment'
-import { fromNow } from '@/shared/utils/time'
-import { debounce, pickCommentAuthor } from '@/shared/utils/helper'
-import { openLightbox } from '@/shared/utils/lightbox'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/comment'
+import { fromNow } from '@/utils/time'
+import { debounce, pickCommentAuthor } from '@/utils/helper'
+import { openLightbox } from '@/utils/lightbox'
+import { toast } from '@/utils/toast'
 import {
   COMMENT_TABS,
   COMMENT_LEVEL_OPTIONS,
@@ -421,8 +421,8 @@ import {
   parseCommentMedia,
   parseCommentRawList,
   isCommentReply
-} from '@/shared/utils/comment'
-import { parseLiveItem } from '@/shared/utils/livePhoto'
+} from '@/utils/comment'
+import { parseLiveItem } from '@/utils/livePhoto'
 
 // 父级 Comments.vue 注入的联动能力（统计卡片 ←→ 列表筛选）
 const admin = inject('commentsAdmin', null)

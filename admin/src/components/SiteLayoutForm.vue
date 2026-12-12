@@ -421,10 +421,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 个性侧边栏（系统配置 → 个性侧边栏）
  *
@@ -441,9 +441,9 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import { saveConfig } from '@/shared/api/config'
-import { useSiteStore } from '@/shared/stores/site'
-import { toast } from '@/shared/utils/toast'
+import { saveConfig } from '@/api/config'
+import { useSiteStore } from '@/stores/site'
+import { toast } from '@/utils/toast'
 import {
   SIDEBAR_TYPES,
   createSidebarModule,
@@ -452,7 +452,7 @@ import {
   sidebarModuleIcon,
   sidebarModuleTitle,
   sidebarTypeMeta
-} from '@/shared/utils/sidebar'
+} from '@/utils/sidebar'
 
 // sidebarOnly：隐藏菜单栏（菜单已由 SiteMenuForm 管理）
 // embedded：嵌在「主题设置」弹窗里，隐藏自身工具条，由弹窗统一提供保存按钮

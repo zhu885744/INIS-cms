@@ -99,13 +99,13 @@
 </template>
 
 <script setup>
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import MarkdownEditor from '@/shared/components/MarkdownEditor.vue'
-import { toast } from '@/shared/utils/toast'
-import { docsGroupTree, getDocs, getDocsProject, saveDocs } from '@/shared/api/docs'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import { toast } from '@/utils/toast'
+import { docsGroupTree, getDocs, getDocsProject, saveDocs } from '@/api/docs'
 
 const route = useRoute()
 const router = useRouter()

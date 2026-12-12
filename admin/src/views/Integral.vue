@@ -656,10 +656,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 积分管理（/admin/integral）
  *
@@ -679,11 +679,11 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  * - card-all 仅返回未软删除的卡密（不支持 onlyTrashed），已使用的卡密不允许删除。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import { listUsers, countUsers, listUsersByIds } from '@/shared/api/users'
+import { listUsers, countUsers, listUsersByIds } from '@/api/users'
 import {
   listIntegralCards,
   getIntegralCardStats,
@@ -698,11 +698,11 @@ import {
   saveIntegralConfig,
   getIntegralRank,
   giveIntegral
-} from '@/shared/api/integral'
-import { USER_SEARCH_FIELDS, sanitizeUserKeyword } from '@/shared/utils/user'
-import { fromNow } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
+} from '@/api/integral'
+import { USER_SEARCH_FIELDS, sanitizeUserKeyword } from '@/utils/user'
+import { fromNow } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 
 // 用户积分与积分卡密是两个列表，各自记住自己的每页条数

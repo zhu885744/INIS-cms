@@ -3,11 +3,11 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import 'bootstrap-icons/font/bootstrap-icons.css'
-import '@/shared/assets/styles.css'
-import { useUserStore } from '@/shared/stores/user'
-import { useThemeStore } from '@/shared/stores/theme'
-import { initTheme } from '@/shared/utils/theme-runtime'
-import { setAppRouter } from '@/shared/router/registry'
+import '@/assets/styles.css'
+import { useUserStore } from '@/stores/user'
+import { useThemeStore } from '@/stores/theme'
+import { initTheme } from '@/utils/theme-runtime'
+import { setAppRouter } from '@/router/registry'
 
 /**
  * 后台独立入口
@@ -21,7 +21,7 @@ const app = createApp(App)
 const pinia = createPinia()
 
 // 后台的 /auth/* 跳转已由 router.js 的全局守卫整页交给站点，这里不再重复安装认证兜底
-setAppRouter(router, { authFallback: false })
+setAppRouter(router)
 
 app.use(pinia)
 app.use(router)

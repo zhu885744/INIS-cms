@@ -147,8 +147,8 @@ go run main.go
 
 | 目录 | 内容 | 开发命令 | 产物 |
 |------|------|----------|------|
-| `Mellow/` | 站点主题（默认主题），共用层副本在 `Mellow/src/shared` | `npm run dev` | `Mellow/dist` → `theme/dist` |
-| `admin/` | 管理后台（独立工程），共用层副本在 `admin/src/shared` | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
+| `Mellow/` | 站点主题（默认主题），api / stores / utils 恢复在 `Mellow/src` 下 | `npm run dev` | `Mellow/dist` → `theme/dist` |
+| `admin/` | 管理后台（独立工程），api / stores / utils 在 `admin/src` 下，仅保留后台所需文件 | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
 
 ```bash
 npm install          # 根目录一次装齐两个 workspace 的依赖
@@ -160,7 +160,7 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 构建脚本会把产物同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
 
 > 后台固定托管在 `/admin`，接入的是自己的构建产物，**不随主题切换变化**；
-> `Mellow` 只包含站点页面与安装向导，后台页面在 `admin/src`；请求层与 UI 组件在两边各自的 `src/shared` 里维护副本，互不依赖。
+> `Mellow` 只包含站点页面与安装向导，`admin/src` 只包含后台管理页面；两个工程各自在 `src` 下维护所需的请求层与 UI 组件，互不依赖。
 
 #### 安装 / 切换主题
 

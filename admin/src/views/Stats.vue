@@ -285,14 +285,14 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import LineChart from '@/components/LineChart.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import { createSocketClient, probeSocket } from '@/shared/utils/socket'
-import { fromNow } from '@/shared/utils/time'
-import { toast } from '@/shared/utils/toast'
+import EmptyState from '@/components/EmptyState.vue'
+import { createSocketClient, probeSocket } from '@/utils/socket'
+import { fromNow } from '@/utils/time'
+import { toast } from '@/utils/toast'
 import { getStatsAlert, saveStatsAlert } from '@/api/stats.js'
 
 /**

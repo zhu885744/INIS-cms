@@ -325,8 +325,8 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormInput from '@/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
 /**
  * 主题配色（/admin/theme）
  *
@@ -339,14 +339,14 @@ import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
  * <style id="theme-runtime">，当前页立即换肤；不再依赖 /theme-custom.css 静态文件。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import ColorPicker from '@/shared/components/ColorPicker.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ColorPicker from '@/components/ColorPicker.vue'
 import GradientEditor from '@/components/GradientEditor.vue'
 import ShadowEditor from '@/components/ShadowEditor.vue'
 import { getThemeConfig, resetThemeConfig, saveThemeConfig } from '@/api/theme.js'
 import { bestContrastTextOn, contrastLevel, contrastRatio, extractColorTokens, mixColor } from '@/utils/theme-color.js'
-import { refreshTheme } from '@/shared/utils/theme-runtime'
-import { toast } from '@/shared/utils/toast'
+import { refreshTheme } from '@/utils/theme-runtime'
+import { toast } from '@/utils/toast'
 
 const loading = ref(false)
 const saving = ref(false)

@@ -101,8 +101,8 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { getBadgeWall } from '@/shared/api/badge'
-import { useUserStore } from '@/shared/stores/user'
+import { getBadgeWall } from '@/api/badge'
+import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
 const isLogged = computed(() => userStore.isLogged)

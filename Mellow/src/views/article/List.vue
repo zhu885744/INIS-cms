@@ -41,15 +41,15 @@
 </template>
 
 <script setup>
-import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
 import ArticleCard from '@/components/ArticleCard.vue'
 import ArticleSkeleton from '@/components/ArticleSkeleton.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import { listArticles } from '@/shared/api/article'
+import Pagination from '@/components/Pagination.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { listArticles } from '@/api/article'
 
 const route = useRoute()
 const articles = ref([])

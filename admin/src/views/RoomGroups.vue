@@ -154,7 +154,7 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 群聊管理（/admin/chat/groups）
  *
@@ -166,14 +166,14 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  * 在里面看资料 / 成员 / 最近消息（可直接撤回）并管理公告、解散。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import RoomDetailDialog from '@/components/RoomDetailDialog.vue'
 import RoomLimitRulesDialog from '@/components/RoomLimitRulesDialog.vue'
-import { dissolveRoom, listRooms } from '@/shared/api/room'
-import { toast } from '@/shared/utils/toast'
-import { formatTime } from '@/shared/utils/time'
-import { getFullUrl } from '@/shared/utils/emoji'
+import { dissolveRoom, listRooms } from '@/api/room'
+import { toast } from '@/utils/toast'
+import { formatTime } from '@/utils/time'
+import { getFullUrl } from '@/utils/emoji'
 
 const loading = ref(false)
 const error = ref('')

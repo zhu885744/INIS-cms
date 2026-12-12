@@ -362,10 +362,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 友链列表（/admin/links 子路由）
@@ -382,12 +382,12 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 分组由后端在 result.group 中解析（未分组时返回「默认分组」）。
  */
 import { ref, reactive, computed, watchEffect, inject, onMounted, onUnmounted } from 'vue'
-import EmptyState from '@/shared/components/EmptyState.vue'
-import Pagination from '@/shared/components/Pagination.vue'
-import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
-import OwnerInfo from '@/shared/components/content/OwnerInfo.vue'
+import OwnerInfo from '@/components/content/OwnerInfo.vue'
 import {
   listLinksAdmin,
   listLinkGroupsAdmin,
@@ -397,10 +397,10 @@ import {
   forceDeleteLinks,
   restoreLinks,
   clearLinkRecycle
-} from '@/shared/api/links'
-import { uploadAttachments } from '@/shared/api/attachment'
-import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
-import { listUsersByIds } from '@/shared/api/users'
+} from '@/api/links'
+import { uploadAttachments } from '@/api/attachment'
+import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
+import { listUsersByIds } from '@/api/users'
 import {
   LINK_TABS,
   LINK_TRASH_KEY,
@@ -417,10 +417,10 @@ import {
   isLinkAudited,
   linkGroupOf
 } from '@/utils/link.js'
-import { fromNow } from '@/shared/utils/time'
-import { debounce } from '@/shared/utils/helper'
-import { toast } from '@/shared/utils/toast'
-import { safeUrl } from '@/shared/utils/url'
+import { fromNow } from '@/utils/time'
+import { debounce } from '@/utils/helper'
+import { toast } from '@/utils/toast'
+import { safeUrl } from '@/utils/url'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

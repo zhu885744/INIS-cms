@@ -11,11 +11,11 @@
 <script setup>
 import { watch } from 'vue'
 import { RouterView } from 'vue-router'
-import { useSiteStore } from '@/shared/stores/site'
-import { applySiteAssets } from '@/shared/utils/siteAssets'
-import SliderCaptcha from '@/shared/components/SliderCaptcha.vue'
+import { useSiteStore } from '@/stores/site'
+import { applySiteAssets } from '@/utils/siteAssets'
+import SliderCaptcha from '@/components/SliderCaptcha.vue'
 import AdminUnlockDialog from '@/components/AdminUnlockDialog.vue'
-import Lightbox from '@/shared/components/Lightbox.vue'
+import Lightbox from '@/components/Lightbox.vue'
 
 // 后台也需要站点名称 / 图标等基础信息（侧栏标题、浏览器标签）
 const siteStore = useSiteStore()

@@ -142,21 +142,21 @@
 </template>
 
 <script setup>
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormInput from '@/components/form/FormInput.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { oauthBindAccount, oauthRegisterByTicket, oauthSignIn } from '@/shared/api/oauth'
+import { oauthBindAccount, oauthRegisterByTicket, oauthSignIn } from '@/api/oauth'
 // 邮箱验证码复用常规注册的发码接口（后端缓存键同为 [register][email=xxx]）
-import { registerSendCode } from '@/shared/api/comm'
-import { useUserStore } from '@/shared/stores/user'
-import { toast } from '@/shared/utils/toast'
+import { registerSendCode } from '@/api/comm'
+import { useUserStore } from '@/stores/user'
+import { toast } from '@/utils/toast'
 import {
   clearBindTicket,
   finishPendingBind,
   platformFromState,
   saveBindTicket,
   takeCallbackContext
-} from '@/shared/utils/oauth'
+} from '@/utils/oauth'
 
 const route = useRoute()
 const router = useRouter()

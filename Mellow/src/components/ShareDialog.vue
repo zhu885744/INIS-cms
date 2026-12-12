@@ -72,8 +72,8 @@ import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
 import ShareToChatDialog from '@/components/chat/ShareToChatDialog.vue'
 import { renderSharePoster } from '@/utils/poster'
-import { useSiteStore } from '@/shared/stores/site'
-import { toast } from '@/shared/utils/toast'
+import { useSiteStore } from '@/stores/site'
+import { toast } from '@/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

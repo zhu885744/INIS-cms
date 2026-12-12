@@ -22,12 +22,12 @@
 <script setup>
 import { watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import { useSiteStore } from '@/shared/stores/site'
-import { useUserStore } from '@/shared/stores/user'
+import { useSiteStore } from '@/stores/site'
+import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
-import { applySiteAssets } from '@/shared/utils/siteAssets'
-import SliderCaptcha from '@/shared/components/SliderCaptcha.vue'
-import Lightbox from '@/shared/components/Lightbox.vue'
+import { applySiteAssets } from '@/utils/siteAssets'
+import SliderCaptcha from '@/components/SliderCaptcha.vue'
+import Lightbox from '@/components/Lightbox.vue'
 import FloatButtons from '@/components/FloatButtons.vue'
 import ChatNotice from '@/components/ChatNotice.vue'
 

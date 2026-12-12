@@ -32,7 +32,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { certColor } from '@/shared/utils/cert'
+import { certColor } from '@/utils/cert'
 
 /**
  * 认证标识（昵称旁的金色 / 蓝色 / 绿色小盾牌）

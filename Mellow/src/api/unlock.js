@@ -1,4 +1,4 @@
-import { call } from '@/shared/api/request.js'
+import { call } from '@/api/request.js'
 
 // ===== 内容可见范围（登录可见 / 付费可见）=====
 

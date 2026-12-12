@@ -242,10 +242,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import FormSelect from '@/shared/components/form/FormSelect.vue'
-import FormTextarea from '@/shared/components/form/FormTextarea.vue'
-import FormInput from '@/shared/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
+import FormTextarea from '@/components/form/FormTextarea.vue'
+import FormInput from '@/components/form/FormInput.vue'
 /**
  * 签到管理（/admin/checkin）
  *
@@ -266,9 +266,9 @@ import FormInput from '@/shared/components/form/FormInput.vue'
  */
 import { ref, reactive, computed, onMounted } from 'vue'
 import RewardItemsEditor from '@/components/RewardItemsEditor.vue'
-import { getCheckinConfig, saveCheckinConfig, getCheckinRules } from '@/shared/api/checkin'
+import { getCheckinConfig, saveCheckinConfig, getCheckinRules } from '@/api/checkin'
 // 卡密奖励不再依赖「积分 → 卡密」的池子（卡密内容在奖励项里自己填），因此这里不再拉卡密统计
-import { toast } from '@/shared/utils/toast'
+import { toast } from '@/utils/toast'
 
 const RESET_HOURS = [
   { value: 0, label: '00:00（自然日）' },

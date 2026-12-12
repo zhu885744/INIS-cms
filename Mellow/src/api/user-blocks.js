@@ -1,4 +1,4 @@
-import { call } from '@/shared/api/request.js'
+import { call } from '@/api/request.js'
 
 /**
  * 拉黑（黑名单）
