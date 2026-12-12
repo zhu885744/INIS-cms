@@ -106,11 +106,12 @@
           >
             <i class="bi bi-calendar-check" aria-hidden="true" />
           </button>
-          <router-link
+          <button
             v-if="!userStore.isLogged"
-            to="/auth/login"
+            type="button"
             class="btn btn-sm btn-primary"
-          >登录</router-link>
+            @click="openAuth('login')"
+          >登录</button>
           <!-- 已登录：头像点开下拉（我的主页 / 修改资料 / 创作中心 / 管理后台 / 退出登录） -->
           <div v-else ref="userMenuRef" class="user-menu">
             <button
@@ -291,6 +292,7 @@ import { canEnterAdmin, pickUserLevel } from '@/utils/helper'
 import { safeUrl } from '@/utils/url'
 import { authorPath } from '@/utils/author'
 import { useRouter, useRoute } from 'vue-router'
+import { openAuth } from '@/auth/useAuth'
 
 const userStore = useUserStore()
 const siteStore = useSiteStore()

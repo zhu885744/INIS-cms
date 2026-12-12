@@ -840,6 +840,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
@@ -1543,7 +1544,7 @@ function requireLogin(message = '请先登录') {
   // 模板里若写成 @click="requireLogin"，传进来的是 PointerEvent 而不是文案，
   // 直接透给 toast 会弹成 [object PointerEvent]；这里兜一层，只认字符串。
   toast.warning(typeof message === 'string' ? message : '请先登录')
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  openAuth('login', { redirect: route.fullPath })
   return true
 }
 

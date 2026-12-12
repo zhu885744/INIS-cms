@@ -142,6 +142,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 /**
  * 首页「发现」流里的文章卡片（动态风格）
  *
@@ -310,7 +311,7 @@ async function loadLikeState() {
 function requireLogin() {
   if (!userStore.isLogged) {
     toast.warning('请先登录')
-    router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    openAuth('login', { redirect: router.currentRoute.value.fullPath })
     return false
   }
   return true

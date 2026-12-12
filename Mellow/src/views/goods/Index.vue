@@ -52,7 +52,7 @@
           <div class="balance-label">登录后查看积分余额</div>
           <div class="balance-hint">签到、发布内容、参与互动都能赚积分</div>
         </div>
-        <router-link to="/auth/login" class="btn btn-sm btn-primary">立即登录</router-link>
+        <button type="button" class="btn btn-sm btn-primary" @click="openAuth('login')">立即登录</button>
       </div>
     </div>
 
@@ -376,6 +376,7 @@ import FormInput from '@/components/form/FormInput.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { openAuth } from '@/auth/useAuth'
 import {
   getGoods,
   buyGoods,

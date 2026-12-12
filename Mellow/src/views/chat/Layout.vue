@@ -420,6 +420,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
@@ -724,7 +725,7 @@ async function loadFriends() {
 function requireLogin(message = '请先登录') {
   if (userStore.isLogged) return false
   toast.warning(message)
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  openAuth('login', { redirect: route.fullPath })
   return true
 }
 

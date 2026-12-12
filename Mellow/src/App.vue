@@ -11,12 +11,12 @@
        是否弹出由 chat store 判断（后台标签页不弹、正在看的会话不弹），
        开关在消息页头部与用户中心「消息提醒」里。 -->
   <ChatNotice />
+  <!-- 全局认证弹窗：登录 / 注册 / 找回密码统一在弹窗里完成，不再依赖前台独立认证页 -->
+  <AuthDialog />
   <!-- 右侧悬浮按钮（主题切换 / 自定义按钮 / 返回顶部）
-       同样挂全局：前台、登录页、后台、用户中心、创作中心、文档站都显示。
-       两处例外：
-         - 安装向导：未安装时 /api 会被整体拦住（412），拿不到站点配置，也不该出现在安装流程里；
-         - 私信（/messages）：整屏聊天页，自己消息靠右排列，悬浮按钮正好压在自己的气泡上。 -->
-  <FloatButtons v-if="route.name !== 'install' && route.name !== 'messages'" />
+       同样挂全局：前台、用户中心、创作中心、文档站都显示；
+       私信（/messages）例外：整屏聊天页，自己消息靠右排列，悬浮按钮正好压在自己的气泡上。 -->
+  <FloatButtons v-if="route.name !== 'messages'" />
 </template>
 
 <script setup>
@@ -30,6 +30,7 @@ import SliderCaptcha from '@/components/SliderCaptcha.vue'
 import Lightbox from '@/components/Lightbox.vue'
 import FloatButtons from '@/components/FloatButtons.vue'
 import ChatNotice from '@/components/ChatNotice.vue'
+import AuthDialog from '@/auth/AuthDialog.vue'
 
 const siteStore = useSiteStore()
 const route = useRoute()
@@ -57,9 +58,5 @@ watch(
 )
 
 // 各布局也会调用（store 内部做并发去重与缓存），这里提前拉取让浏览器标签尽快用上配置。
-// 安装向导页例外：未安装时 /api 会被后端整体拦住（412），拉配置只会弹无意义的错误提示，
-// 安装页本身也不需要站点数据（装完是整页跳转，会重新加载）。
-if (route.name !== 'install') {
-  siteStore.load()
-}
+siteStore.load()
 </script>

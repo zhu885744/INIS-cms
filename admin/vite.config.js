@@ -7,8 +7,9 @@ import path from 'path'
  *
  * - 入口：index.html → /src/main.js
  * - 产物：dist/（构建脚本拷到仓库根 adminui/dist，供后端内嵌 / 托管到 /admin）
- * - base：'/admin/'，静态资源落在 /admin/static/*，与主题的 /static/* 完全隔离
- * - 共享代码在 ../shared（api / stores / utils / 通用组件），@ 只指向本工程 src
+ * - 生产 base：'/admin/'，静态资源落在 /admin/static/*，与主题的 /static/* 完全隔离；
+ *   开发时系统页在 /auth/* 与 /install，dev server 的 base 改为 '/' 才能正确回退 index.html
+ * - api / stores / utils / 通用组件都在本工程 src 下，@ 只指向本工程 src
  *
  * 站点与主题见 ../Mellow，两边互不打包对方的代码。
  */
@@ -29,7 +30,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [vue()],
-    base: '/admin/',
+    // 生产保持 /admin/；开发时 /auth/*、/install 不在 /admin 前缀下，
+    // 若仍用 /admin/ 作为 base，Vite 会把这些地址判到别的 base 并拒绝 SPA 回退。
+    base: mode === 'development' ? '/' : '/admin/',
     resolve: {
       // 同站点：只允许解析到工作区根 node_modules 的同一份 vue / pinia
       dedupe: ['vue', 'pinia', 'vue-router', 'vue-demi', '@vue/devtools-api'],

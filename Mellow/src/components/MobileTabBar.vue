@@ -57,6 +57,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { openAuth } from '@/auth/useAuth'
 import { useNotificationStore } from '@/stores/notification'
 import { useChatStore } from '@/stores/chat'
 import MomentComposeDialog from './MomentComposeDialog.vue'
@@ -125,7 +126,7 @@ function isActive(tab) {
 
 function goTab(tab) {
   if (tab.needLogin && !userStore.isLogged) {
-    router.push('/auth/login')
+    openAuth('login', { redirect: router.currentRoute.value.fullPath })
     return
   }
   router.push(tab.to)
@@ -150,9 +151,9 @@ const PUBLISH_ACTIONS = [
 ]
 
 function togglePublish() {
-  // 与其它 tab 的 needLogin 口径一致：未登录直接去登录页
+  // 与其它 tab 的 needLogin 口径一致：未登录直接打登录弹窗
   if (!userStore.isLogged) {
-    router.push('/auth/login')
+    openAuth('login', { redirect: router.currentRoute.value.fullPath })
     return
   }
   publishOpen.value = !publishOpen.value

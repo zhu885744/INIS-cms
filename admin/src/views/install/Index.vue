@@ -5,7 +5,7 @@
         <span class="install-logo">INIS</span>
         <div class="install-head-text">
           <h1 class="install-title">安装向导</h1>
-          <p class="install-sub">Mellow 主题 · 按提示完成初始化即可开始使用</p>
+          <p class="install-sub">INIS-CMS系统 · 按提示完成初始化即可开始使用</p>
         </div>
       </header>
 

@@ -132,7 +132,6 @@
               <span class="meta-item"><i class="bi bi-hash" aria-hidden="true" /><code>{{ pack.key }}</code></span>
               <span class="meta-item"><i class="bi bi-tag" aria-hidden="true" />{{ versionLabel(pack) }}</span>
               <span v-if="pack.author" class="meta-item"><i class="bi bi-person" aria-hidden="true" />{{ pack.author }}</span>
-              <span v-if="!pack.builtin && !pack.auth_pages" class="meta-item"><i class="bi bi-shield-lock" aria-hidden="true" />登录页用内置</span>
             </p>
 
             <p class="pack-desc">{{ pack.description || '暂无说明' }}</p>
@@ -215,8 +214,8 @@
       <p class="form-hint">
         主题包只能解压到 <code>themes/&lt;key&gt;/</code>，不允许绝对路径、<code>..</code>、符号链接；
         单个包不超过 {{ maxSizeLabel }}。启用后如需回滚，切回「Mellow（内置）」即可。
-        主题没实现登录 / 注册页时不用管，<code>/auth/*</code> 会自动使用内置主题的认证页；
-        自己实现了这些页面，再在清单里声明 <code>"auth_pages": true</code>。
+        <code>/auth/login</code>、<code>/auth/register</code>、<code>/auth/forgot</code> 与安装向导由系统统一提供，不受主题切换影响；
+        主题可以自带登录弹窗或自有路径的认证页，但不能占用这些系统地址。清单里的 <code>auth_pages</code> 已废弃。
       </p>
     </section>
 
@@ -332,6 +331,7 @@ import {
   removeThemePack
 } from '@/api/theme.js'
 import { toast } from '@/utils/toast'
+import { isAdminPath, siteEntryUrl } from '@/auth/paths.js'
 
 const router = useRouter()
 const siteStore = useSiteStore()
@@ -404,7 +404,10 @@ async function openSettings(pack) {
 
 function goSettingLink(url) {
   settingsDialog.visible = false
-  if (url) router.push(url)
+  if (!url) return
+  // 主题自带的设置页在站点应用里，必须整页跳过去；后台地址仍走 SPA
+  if (isAdminPath(url)) router.push(url)
+  else window.location.assign(siteEntryUrl(url))
 }
 
 async function saveSettings() {

@@ -1,5 +1,5 @@
 import { onUnmounted, ref, unref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { login, signCode, signCodeSend } from '@/api/comm'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
@@ -29,7 +29,6 @@ function resolveRedirect(value) {
 export function useLogin(options = {}) {
   const { redirect = '', onSuccess = null } = options
 
-  const router = useRouter()
   const route = useRoute()
   const userStore = useUserStore()
 
@@ -80,13 +79,9 @@ export function useLogin(options = {}) {
       resolveRedirect(redirect) ||
       (typeof route?.query?.redirect === 'string' ? route.query.redirect : '') ||
       '/'
-    // redirect 指向 /admin 时是另一个前端应用，必须整页跳转；
-    // 普通前台地址继续走 SPA，避免无谓刷新。
-    if (isAdminPath(target)) {
-      window.location.assign(adminEntryUrl(target))
-      return
-    }
-    router?.replace(target)
+    // 认证页可能是系统产物，登录后的目标属于另一个 bundle（后台或当前启用主题），
+    // 必须整页加载：否则 SPA 内继续渲染认证页自带的主题资源，会短暂显示默认主题。
+    window.location.assign(isAdminPath(target) ? adminEntryUrl(target) : target)
   }
 
   async function loginByPassword() {

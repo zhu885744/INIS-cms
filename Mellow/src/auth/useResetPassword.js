@@ -1,5 +1,4 @@
 import { onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { resetPasswordSendCode, resetPassword } from '@/api/comm'
 import { toast } from '@/utils/toast'
 
@@ -11,7 +10,6 @@ import { toast } from '@/utils/toast'
 export function useResetPassword(options = {}) {
   const { onSuccess = null, loginPath = '/auth/login' } = options
 
-  const router = useRouter()
 
   const step = ref(1)
   const sending = ref(false)
@@ -85,7 +83,8 @@ export function useResetPassword(options = {}) {
         onSuccess()
         return
       }
-      router?.replace(loginPath)
+      // 整页回登录页，避免继续渲染当前 bundle 的旧主题资源
+      window.location.assign(loginPath)
     } catch {
       // toast 已显示
     } finally {

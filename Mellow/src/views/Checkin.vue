@@ -1,11 +1,11 @@
 <template>
   <div class="checkin-page">
-    <!-- 未登录：引导登录后回到本页（/auth/login?redirect=/checkin） -->
+      <!-- 未登录：登录弹窗成功后回到本页 -->
     <section v-if="!isLogged" class="state-card">
       <span class="state-icon"><i class="bi bi-calendar2-check" /></span>
       <h2 class="state-title">登录后即可签到</h2>
       <p class="state-desc">签到可得经验、积分等奖励，连续签到与周期签到还有额外加成。</p>
-      <router-link to="/auth/login?redirect=/checkin" class="btn btn-primary">去登录</router-link>
+      <button type="button" class="btn btn-primary" @click="openAuth('login', { redirect: '/checkin' })">去登录</button>
     </section>
 
     <template v-else>
@@ -367,6 +367,7 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { useUserStore } from '@/stores/user'
+import { openAuth } from '@/auth/useAuth'
 import {
   getCheckinStatus,
   getCheckinCalendar,

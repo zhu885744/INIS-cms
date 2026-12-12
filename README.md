@@ -160,7 +160,7 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 构建脚本会把产物同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
 
 > 后台固定托管在 `/admin`，接入的是自己的构建产物，**不随主题切换变化**；
-> `Mellow` 只包含站点页面与安装向导，`admin/src` 只包含后台管理页面；两个工程各自在 `src` 下维护所需的请求层与 UI 组件，互不依赖。
+> `Mellow` 只包含站点页面，`admin/src` 提供后台管理、统一认证页（`/auth/*`）与安装向导（`/install`）；两个工程各自维护 `src` 下的请求层与 UI 组件，互不依赖。
 
 #### 安装 / 切换主题
 
@@ -181,7 +181,7 @@ themes/aurora/
 - 上传后在列表里点「启用」：写 `config` 表的 `SYSTEM_THEME_PACK`，站点静态产物整套切换，前台刷新即生效
 - 主题可在 `theme.json` 里声明 `settings` 表单（`text` / `textarea` / `number` / `switch` / `select` / `color` / `link`）；启用后卡片出现「设置」按钮，值存站点配置 `theme_settings[主题 key]`，主题运行时从 `siteStore.config.theme_settings` 读取。内置 Mellow 的设置入口指向「个性侧边栏」
 - 内置主题（key 固定 `mellow`）不可卸载；当前使用的主题要先切走才能卸载
-- 未完成安装时始终使用内置主题（安装向导只在 Mellow 产物里）；`/admin` 由独立产物托管，不受主题影响
+- 未完成安装时始终使用内置主题（安装向导由 admin 产物提供）；`/admin`、`/auth/*`、`/install` 都由系统产物托管，不受主题影响
 - 主题包与安装产物是两件事：换主题不影响「主题配色」（设计 token 存在 `SYSTEM_THEME`）
 
 ### 4. 移动端
@@ -380,7 +380,7 @@ go build -tags embed -o inis main.go
 ## 日常使用
 
 1. **首次安装**：启动后访问 <http://localhost:8642>，在向导里填管理员账号与密码、数据库连接；完成后向导自动失效。
-2. **进后台**：前后台统一使用 `/auth/login`（`/auth/register`、`/auth/forgot` 同理）；未登录访问 `/admin/*` 会自动跳到这里，带 `redirect` 登录后回原地址。有后台权限的账号一次登录即同时签发前台与后台会话；后台会话默认 2 小时，过期后弹窗重新验证密码即可（无需重新登录站点）。
+2. **进后台**：前后台统一使用 `/auth/login`（`/auth/register`、`/auth/forgot` 同理），这些页面由 admin 工程提供、不受主题切换影响；未登录访问 `/admin/*` 会自动跳到这里，带 `redirect` 登录后回原地址。有后台权限的账号一次登录即同时签发前台与后台会话；后台会话默认 2 小时，过期后弹窗重新验证密码即可（无需重新登录站点）。主题可自带登录弹窗或自有路径的认证页，但不能覆盖 `/auth/*`。
 3. **发内容**：左侧「文章管理 / 独立页面 / 动态管理」写文章与页面；内容里的短代码见 [`docs/shortcodes.md`](docs/shortcodes.md)，@提及见 [`docs/mention.md`](docs/mention.md)。
 4. **换外观**：「系统配置 → 菜单设置」维护导航菜单组（可指定主菜单、拖拽调整层级与顺序）；「主题配色」改设计 token 全站立即换肤；「主题管理」`/admin/themes` 上传 zip 安装 / 启用第三方主题，前台刷新生效而后台不变；已启用主题的「设置」按钮打开该主题自己的设置表单（Mellow 的个性侧边栏在这里）。细节见 [`docs/主题开发.md`](docs/主题开发.md)。
 5. **配权限**：「安全中心 → 权限规则 / 权限分组 / 后台页面管理」分别管接口权限、页面可见范围与菜单项；`root=1` 的分组是越权分组，不要给普通管理员。

@@ -43,14 +43,29 @@ func Ready() bool {
 	return dist != nil
 }
 
-// Serve - 处理 /admin 下的请求，命中返回 true
+// Serve - 处理后台工程提供的系统页请求，命中返回 true
+//
+// 系统页包括：
+//   - /admin/**               管理后台
+//   - /auth/login|register|forgot  统一认证页
+//   - /install/**             安装向导
+//
+// 这些页面随后端一起内嵌，不依赖任何前台主题；主题自带的同名前端页面
+// 不再覆盖这些系统路径（见 config/app.go 的 NoRoute）。
 //
 // 规则：
-//   - /admin、/admin/、/admin/<前端路由>  → index.html（history 模式回退）
+//   - /auth、/install 等前缀本身及其子路径 → index.html（history 模式回退）
 //   - /admin/static/...                  → static/...（带 hash 的静态资源）
 //   - 其它扩展名文件存在则原样返回，否则仍回退 index.html
 func Serve(ctx *gin.Context, urlPath string) bool {
-	if urlPath != "/admin" && !strings.HasPrefix(urlPath, "/admin/") {
+	prefix := ""
+	for _, item := range []string{"/admin", "/auth", "/install"} {
+		if urlPath == item || strings.HasPrefix(urlPath, item+"/") {
+			prefix = item
+			break
+		}
+	}
+	if prefix == "" {
 		return false
 	}
 
@@ -62,7 +77,7 @@ func Serve(ctx *gin.Context, urlPath string) bool {
 		}
 	}
 
-	relative := strings.TrimPrefix(strings.TrimPrefix(urlPath, "/admin"), "/")
+	relative := strings.TrimPrefix(strings.TrimPrefix(urlPath, prefix), "/")
 	relative = strings.TrimPrefix(path.Clean("/"+relative), "/")
 
 	// 静态资源 / 图标：存在就直接返回

@@ -1,9 +1,9 @@
 import { onUnmounted, ref, unref } from 'vue'
-import { useRouter } from 'vue-router'
 import { register, registerSendCode } from '@/api/comm'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { finishPendingBind } from '@/utils/oauth'
+import { adminEntryUrl, isAdminPath } from './paths.js'
 
 function resolveRedirect(value) {
   if (typeof value === 'function') return value()
@@ -20,7 +20,6 @@ function resolveRedirect(value) {
 export function useRegister(options = {}) {
   const { redirect = '/', onSuccess = null } = options
 
-  const router = useRouter()
   const userStore = useUserStore()
 
   const form = ref({
@@ -102,7 +101,9 @@ export function useRegister(options = {}) {
           onSuccess(data)
           return
         }
-        router?.replace(resolveRedirect(redirect) || '/')
+        // 整页加载，确保后端按当前启用主题下发站点资源
+        const target = resolveRedirect(redirect) || '/'
+        window.location.assign(isAdminPath(target) ? adminEntryUrl(target) : target)
       }
     } catch {
       // toast 已显示

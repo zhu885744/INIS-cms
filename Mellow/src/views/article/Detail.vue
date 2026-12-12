@@ -204,6 +204,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { hydrateCards } from '@/composables/useCardHydration'
 import { useRoute } from 'vue-router'
@@ -394,7 +395,7 @@ async function load() {
 function requireLogin() {
   if (!userStore.isLogged) {
     toast.warning('请先登录')
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    openAuth('login', { redirect: route.fullPath })
     return false
   }
   return true

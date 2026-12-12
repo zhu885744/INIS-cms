@@ -183,6 +183,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { fromNow } from '@/utils/time'
 import { authorPath } from '@/utils/author'
@@ -322,7 +323,7 @@ async function loadLikeState() {
 function requireLogin() {
   if (!userStore.isLogged) {
     toast.warning('请先登录')
-    router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    openAuth('login', { redirect: router.currentRoute.value.fullPath })
     return false
   }
   return true

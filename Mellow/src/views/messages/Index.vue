@@ -491,6 +491,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import FormInput from '@/components/form/FormInput.vue'
 import ChatShareCard from '@/components/chat/ChatShareCard.vue'
 import UserCardDialog from '@/components/user/UserCardDialog.vue'
@@ -559,7 +560,7 @@ const isGuest = computed(() => !userStore.isLogged)
 /** 游客点了「去登录」：带上回跳地址，登录后还能回到这段会话 */
 function requireLogin() {
   if (userStore.isLogged) return
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  openAuth('login', { redirect: route.fullPath })
 }
 
 // 当前会话由路由参数决定：/chat/:uid（刷新、分享、前进后退都能落到同一段对话）

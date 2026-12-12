@@ -1,18 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { authPages } from '@/auth/routes.js'
+import { openAuth } from '@/auth/useAuth'
 import { progressStart, progressDone } from '@/utils/progress'
 import { applyRouteTitle } from '@/utils/pageTitle'
 import { closeLightbox } from '@/utils/lightbox'
 
 const routes = [
-  // 安装向导：未安装时后端 Install 中间件会把首页 302 到这里（见 app/middleware/install.go）。
-  // 独立于所有布局，且不依赖任何 /api 数据（未安装时 /api 会被拦住）。
-  {
-    path: '/install',
-    name: 'install',
-    component: () => import('@/views/install/Index.vue'),
-    meta: { title: '安装向导' }
-  },
+  // /install 由 admin 系统产物提供，前台主题不再注册该路由。
   // 文档站：独立布局（独立侧边栏 + 独立内容区，与 /user 同级）
   // 必须放在 `/` 之前：MainLayout 下最后有 `:key` 兜底路由，否则 /docs 会被它吞掉
   //路径规则：/docs 为项目列表，/docs/:项目 为项目概览，/docs/:项目/:目录/:页面 为正文
@@ -209,17 +202,8 @@ const routes = [
       { path: 'links', name: 'manage-links', component: () => import('@/views/manage/Links.vue') }
     ]
   },
-  {
-    path: '/auth',
-    component: () => import('@/layouts/AuthLayout.vue'),
-    children: [
-      // 登录 / 注册 / 找回密码：认证页已收进 @/auth，主题可直接复用
-      ...authPages,
-      // 第三方登录回调页（QQ / GitHub / Gitee 授权后跳回，见 views/auth/OAuth.vue）
-      // 必须与其他 auth 子页同一个回调地址，因此不带 query（平台信息记在 sessionStorage）
-      { path: 'oauth', name: 'auth-oauth', component: () => import('@/views/auth/OAuth.vue') }
-    ]
-  },
+  // 认证统一使用 <AuthDialog /> 弹窗；/auth/* 是 admin 提供的系统页，
+  // 前台主题不再注册同名路由，也不渲染独立认证页面。
   // 小黑屋（封禁公示）：独立于前台 MainLayout 的顶级路由，页面自己撑满视口，
   // 不带左右栏 / 顶栏 / 页脚等任何布局与导航组件（与 /404 同级，路径仍是 /blackroom）
   { path: '/blackroom', name: 'blackroom', component: () => import('@/views/Blackroom.vue'), meta: { title: '小黑屋' } },
@@ -245,11 +229,13 @@ router.beforeEach(async (to, from, next) => {
 
   progressStart()
 
-  // 需要登录：本地没有登录态就直接去登录页（后端仍会再校验 token）
+  // 需要登录：本地没有登录态就打开主题认证弹窗（后端仍会再校验 token）
   if (to.matched.some((r) => r.meta?.auth)) {
     const userStr = localStorage.getItem('blog_user')
     if (!userStr || userStr === 'null') {
-      next({ name: 'login', query: { redirect: to.fullPath } })
+      // 前台认证统一用弹窗；取消当前导航，避免再去找不存在的 login 路由
+      openAuth('login', { redirect: to.fullPath })
+      next(false)
       return
     }
   }

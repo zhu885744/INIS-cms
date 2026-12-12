@@ -100,8 +100,8 @@
         <div v-else class="login-tip">
           <span class="login-tip-text">登录后可参与回复讨论。</span>
           <div class="login-tip-actions">
-            <RouterLink :to="{ name: 'login', query: { redirect: $route.fullPath } }" class="btn btn-sm btn-primary">登录</RouterLink>
-            <RouterLink :to="{ name: 'register' }" class="btn btn-sm">注册</RouterLink>
+            <button type="button" class="btn btn-sm btn-primary" @click="openAuth('login', { redirect: $route.fullPath })">登录</button>
+            <button type="button" class="btn btn-sm" @click="openAuth('register')">注册</button>
           </div>
         </div>
       </div>
@@ -191,6 +191,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import { ref, watch, onMounted, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import CommentItem from './CommentItem.vue'

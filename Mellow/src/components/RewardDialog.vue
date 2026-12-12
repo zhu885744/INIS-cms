@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 /**
@@ -180,7 +181,7 @@ function close() {
 function requireLogin() {
   if (isLogged.value) return true
   toast.warning('请先登录后再打赏')
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  openAuth('login', { redirect: route.fullPath })
   return false
 }
 

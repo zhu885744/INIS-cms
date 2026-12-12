@@ -8,7 +8,7 @@ import { showAuthDialog, clearLocalAuthData } from '@/utils/authDialog'
 import { logoutState } from '@/utils/authFlow'
 import { requestSliderCaptcha } from '@/utils/captchaGate'
 import { API_BASE_URL, API_ROOT_URL } from '@/utils/runtimeConfig'
-import { AUTH_PATHS, authEntryUrl } from '@/auth/paths.js'
+import { AUTH_PATHS } from '@/auth/paths.js'
 
 // 与 stores/user.js、Login.vue、Register.vue 保持一致的 token cookie 名
 export const TOKEN_NAME = 'INIS_LOGIN_TOKEN'
@@ -141,10 +141,19 @@ const enterInstallGate = () => {
   }
 }
 
-// gotoLogin - 后台没有独立登录页，401 / 退出登录后整页去统一的 /auth/login
+// gotoLogin - 401 / 退出登录后跳系统认证页（认证页也由 admin 产物提供）
 function gotoLogin(redirectPath) {
-  const current = getAppRouter()?.currentRoute.value
-  window.location.assign(authEntryUrl(AUTH_PATHS.login, redirectPath || current?.fullPath || '/admin/dashboard'))
+  const router = getAppRouter()
+  const current = router?.currentRoute.value
+  // 已经在认证页上就不要再跳自己，避免 401 循环
+  if (String(current?.path || '').startsWith('/auth/')) return
+
+  const target = redirectPath || current?.fullPath || '/admin/dashboard'
+  if (router?.hasRoute?.('login')) {
+    Promise.resolve(router.push({ name: 'login', query: { redirect: target } })).catch(() => {})
+    return
+  }
+  window.location.assign(`${AUTH_PATHS.login}?redirect=${encodeURIComponent(target)}`)
 }
 
 // 是否正在登出中，防止重复触发

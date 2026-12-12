@@ -62,10 +62,9 @@ type Manifest struct {
 	Author      string `json:"author"`
 	// Entry 产物目录（相对主题根目录，默认 dist）
 	Entry string `json:"entry"`
-	// AuthPages 主题是否自带 /auth/* 认证页（登录 / 注册 / 找回密码 / 第三方回调）
-	//
-	// 默认 false：后端把认证页入口回退到内置主题，避免第三方主题没写这些页面时
-	// 游客点「登录」只看到自己的 404、站点无法登录。主题确实实现了认证页时再设为 true。
+	// AuthPages 已废弃：系统级 /auth/* 页面与安装向导由 admin 产物提供，
+	// 不再由主题覆盖。保留字段只为兼容老清单解析，读写它都不影响系统行为。
+	// 主题可以自带登录弹窗或自有前端路径的认证页，但不能占用 /auth/*。
 	AuthPages bool `json:"auth_pages"`
 	// Settings 主题自定义设置表单（由主题作者在清单里声明，后台按 schema 渲染）
 	Settings *ThemeSettings `json:"settings,omitempty"`

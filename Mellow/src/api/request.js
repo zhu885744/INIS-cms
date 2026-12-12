@@ -129,28 +129,16 @@ export const isInstallGate = () => installGate
 const enterInstallGate = () => {
   if (installGate) return
   installGate = true
-  const router = getAppRouter()
-  // 安装向导只存在于站点应用：后台是独立构建，没有 install 路由，只能整页跳过去
-  if (!router || !router.hasRoute('install')) {
-    window.location.assign('/install')
-    return
-  }
-  if (router.currentRoute.value?.name !== 'install') {
-    // 跳转失败（如与当前导航冲突）不影响后续判断，忽略即可
-    Promise.resolve(router.replace({ name: 'install' })).catch(() => {})
-  }
+  // 安装向导由 admin 产物提供，整页跳过去；Mellow 不再注册 install 路由
+  window.location.assign('/install')
 }
 
-// gotoLogin - 跳转登录页；主题没注册 login 路由时改用公共认证弹层
+// gotoLogin - 打开主题自带的认证弹窗
 //
-// 主题可以只挂 <AuthDialog /> 而不注册 /auth/*：这时 router.hasRoute('login') 为 false，
-// 401 / 退出登录后的跳转必须走 openAuth，否则 vue-router 会因找不到命名路由报错。
+// Mellow 不再注册 /auth/* 页面：401 / 退出登录统一走 <AuthDialog />，
+// 系统级 /auth/login 由 admin 产物提供，不在前台 SPA 内跳转。
 function gotoLogin(redirectPath) {
-  const router = getAppRouter()
-  if (router?.hasRoute && router.hasRoute('login')) {
-    Promise.resolve(router.push({ name: 'login', query: { redirect: redirectPath } })).catch(() => {})
-    return
-  }
+  // 前台认证统一走弹窗，系统 /auth/* 页面由 admin 提供，这里不再找命名路由
   openAuth('login', { redirect: redirectPath })
 }
 

@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 /**
  * 内容可见范围遮罩（文章 / 动态 / 独立页面 / 评论共用）
  *
@@ -95,11 +96,11 @@ async function loadBalance() {
 watch(() => [logged.value, props.state, props.bindId], loadBalance, { immediate: true })
 
 function goLogin() {
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  openAuth('login', { redirect: route.fullPath })
 }
 
 function goRegister() {
-  router.push({ name: 'register' })
+  openAuth('register')
 }
 
 async function pay() {

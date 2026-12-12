@@ -37,8 +37,8 @@
       <div class="user-name">未登录</div>
       <div class="user-desc">登录后享受更多功能</div>
       <div class="user-actions">
-        <RouterLink to="/auth/login" class="btn btn-sm btn-primary">登录</RouterLink>
-        <RouterLink to="/auth/register" class="btn btn-sm">注册</RouterLink>
+        <button type="button" class="btn btn-sm btn-primary" @click="openAuth('login')">登录</button>
+        <button type="button" class="btn btn-sm" @click="openAuth('register')">注册</button>
       </div>
     </template>
   </div>
@@ -48,6 +48,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
+import { openAuth } from '@/auth/useAuth'
 import { resolveFrameRender } from '@/utils/frameRender'
 import { authorPath } from '@/utils/author'
 import AvatarFrame from '@/components/AvatarFrame.vue'

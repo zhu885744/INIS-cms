@@ -120,6 +120,7 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { openAuth } from '@/auth/useAuth'
 import { getGoodsOne } from '@/api/goods'
 import { formatCountdown, remainSeconds } from '@/utils/countdown'
 import { formatDuration, formatTime } from '@/utils/time'
@@ -258,7 +259,7 @@ const shortage = computed(() => {
 
 function onBuy() {
   if (!props.isLogged) {
-    router.push('/auth/login')
+    openAuth('login', { redirect: router.currentRoute.value.fullPath })
     return
   }
   if (!canBuy.value || props.buying) return

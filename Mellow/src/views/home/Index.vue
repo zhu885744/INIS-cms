@@ -45,15 +45,16 @@
       <span class="btn btn-primary btn-sm compose-btn"><i class="bi bi-pencil-square" /> 发布动态</span>
     </button>
 
-    <RouterLink
+    <button
       v-else
-      :to="{ name: 'login', query: { redirect: $route.fullPath } }"
+      type="button"
       class="compose compose-guest"
+      @click="openAuth('login', { redirect: $route.fullPath })"
     >
       <i class="bi bi-person-circle compose-guest-icon" aria-hidden="true" />
       <span class="compose-guest-text">登录后即可发布动态、参与讨论</span>
       <span class="btn btn-primary btn-sm">去登录</span>
-    </RouterLink>
+    </button>
 
     <!-- 发布弹窗：正文 / 图片 / 提交都在弹窗里（见 components/MomentComposeDialog.vue） -->
     <MomentComposeDialog v-model:visible="composeOpen" @published="reload" />
@@ -161,6 +162,7 @@
 </template>
 
 <script setup>
+import { openAuth } from '@/auth/useAuth'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
