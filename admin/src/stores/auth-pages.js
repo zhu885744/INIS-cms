@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { getAuthPagesFlat } from '@/api/auth-pages.js'
-import { cache } from '@shared/utils/cache'
+import { cache } from '@/shared/utils/cache'
 
 const CACHE_KEY = 'admin-auth-pages'
 

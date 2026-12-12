@@ -3,11 +3,11 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import 'bootstrap-icons/font/bootstrap-icons.css'
-import '@shared/assets/styles.css'
-import { useUserStore } from '@shared/stores/user'
-import { useThemeStore } from '@shared/stores/theme'
-import { initTheme } from '@shared/utils/theme-runtime'
-import { setAppRouter } from '@shared/router/registry'
+import '@/shared/assets/styles.css'
+import { useUserStore } from '@/shared/stores/user'
+import { useThemeStore } from '@/shared/stores/theme'
+import { initTheme } from '@/shared/utils/theme-runtime'
+import { setAppRouter } from '@/shared/router/registry'
 
 /**
  * 后台独立入口

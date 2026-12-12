@@ -79,8 +79,8 @@
  * 2. 通过 provide 把「统计卡片 ←→ 列表筛选」的联动能力交给子路由 MomentList.vue。
  */
 import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
-import { call } from '@shared/api/request'
-import { MOMENT_FILTERS, momentCountParams } from '@shared/utils/moment'
+import { call } from '@/shared/api/request'
+import { MOMENT_FILTERS, momentCountParams } from '@/shared/utils/moment'
 
 // 与列表筛选共用 MOMENT_FILTERS（all/pub/pending/reject/draft/trash），统计口径不会各写一份
 const stats = ref(MOMENT_FILTERS.map((f) => ({ ...f, value: 0, error: '' })))

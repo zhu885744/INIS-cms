@@ -47,7 +47,7 @@
 <script setup>
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useUserStore } from '@shared/stores/user'
+import { useUserStore } from '@/shared/stores/user'
 import { resolveFrameRender } from '@/utils/frameRender'
 import { authorPath } from '@/utils/author'
 import AvatarFrame from '@/components/AvatarFrame.vue'

@@ -573,10 +573,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 商品管理（/admin/goods）
  *
@@ -592,9 +592,9 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * - 商品删除为软删除，可在回收站恢复或彻底删除。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listGoodsAdmin,
@@ -607,12 +607,12 @@ import {
   getGoodsStats,
   listOrdersAdmin,
   setOrderStatus
-} from '@shared/api/goods'
-import { uploadAttachments } from '@shared/api/attachment'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import { fromNow, formatTime, toLocalInput, fromLocalInput } from '@shared/utils/time'
-import { debounce, copyText } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+} from '@/shared/api/goods'
+import { uploadAttachments } from '@/shared/api/attachment'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import { fromNow, formatTime, toLocalInput, fromLocalInput } from '@/shared/utils/time'
+import { debounce, copyText } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 
 // 商品与兑换订单是两个列表，各自记住自己的每页条数

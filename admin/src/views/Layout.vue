@@ -124,10 +124,10 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useUserStore } from '@shared/stores/user'
+import { useUserStore } from '@/shared/stores/user'
 import { useAuthPagesStore } from '@/stores/auth-pages.js'
-import { useThemeStore } from '@shared/stores/theme'
-import { canEnterAdmin } from '@shared/utils/helper'
+import { useThemeStore } from '@/shared/stores/theme'
+import { canEnterAdmin } from '@/shared/utils/helper'
 import { buildAdminMenus, buildAdminPinnedItems, adminMenuOfPath, adminPathAllowed, rememberAdminPath } from '@/utils/admin-menu.js'
 
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'

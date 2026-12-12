@@ -73,7 +73,7 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 群聊人数门槛（后台「群聊管理」顶部入口）
  *
@@ -83,8 +83,8 @@ import FormInput from '@shared/components/form/FormInput.vue'
  *     人数夹紧在 [200, 10000] 之间。
  */
 import { reactive, ref, watch } from 'vue'
-import { getRoomLimitRules, saveRoomLimitRules } from '@shared/api/room'
-import { toast } from '@shared/utils/toast'
+import { getRoomLimitRules, saveRoomLimitRules } from '@/shared/api/room'
+import { toast } from '@/shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false }

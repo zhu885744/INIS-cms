@@ -79,7 +79,7 @@
  * 导致文章模块缺少统计概览、全部逻辑堆在列表页；现在与用户管理 / 友链管理保持一致。
  */
 import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
-import { countArticles } from '@shared/api/article'
+import { countArticles } from '@/shared/api/article'
 import { ARTICLE_FILTERS, articleCountParams } from '@/utils/article.js'
 
 // 与列表筛选共用 ARTICLE_FILTERS（all/pub/audit/reject/draft/top/trash），口径不会各写一份

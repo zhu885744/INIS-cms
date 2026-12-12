@@ -1227,10 +1227,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 系统配置（/admin/system）
  *
@@ -1278,9 +1278,9 @@ import SiteSettingsForm from '@/components/SiteSettingsForm.vue'
 import SiteMenuForm from '@/components/SiteMenuForm.vue'
 // 跨域配置（app.toml 的 [system.cors] 段，保存即热更新）
 import CorsSettingsForm from '@/components/CorsSettingsForm.vue'
-import { getConfig, getAllConfigs, saveSystemConfig, saveConfig } from '@shared/api/config'
-import { useSiteStore } from '@shared/stores/site'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
+import { getConfig, getAllConfigs, saveSystemConfig, saveConfig } from '@/shared/api/config'
+import { useSiteStore } from '@/shared/stores/site'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
 import { listAuthGroups } from '@/api/auth-group.js'
 import {
   saveToml,
@@ -1292,7 +1292,7 @@ import {
   getTomlSession,
   getStorageGroup
 } from '@/api/toml.js'
-import { toast } from '@shared/utils/toast'
+import { toast } from '@/shared/utils/toast'
 
 // 开关选项（config.value 是字符串）
 const ON_OFF = [

@@ -275,10 +275,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 话题管理（/admin/tags）
@@ -294,9 +294,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 话题没有唯一索引，同名话题可以重复创建（后端不做重名校验）。
  */
 import { ref, reactive, computed, onMounted, watchEffect } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listTagsAdmin,
@@ -305,12 +305,12 @@ import {
   forceDeleteTags,
   restoreTags,
   clearTagRecycle
-} from '@shared/api/tags'
-import { uploadAttachments } from '@shared/api/attachment'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import { fromNow } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+} from '@/shared/api/tags'
+import { uploadAttachments } from '@/shared/api/attachment'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import { fromNow } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

@@ -371,8 +371,8 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 /**
  * 群聊详情（后台「群聊管理」的卡片点击后打开）
  *
@@ -389,9 +389,9 @@ import FormTextarea from '@shared/components/form/FormTextarea.vue'
  * - POST room/announce 公告、room/dissolve 解散由父组件处理（解散要二次确认并刷新列表）
  */
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import {
   announceRoom,
   getRoomAutoClear,
@@ -404,11 +404,11 @@ import {
   setRoomMaxMembers,
   setRoomMuteAll,
   updateRoom
-} from '@shared/api/room'
+} from '@/shared/api/room'
 import { revokeAdminChatMessage } from '@/api/chat-admin.js'
-import { getFullUrl } from '@shared/utils/emoji'
-import { formatTime } from '@shared/utils/time'
-import { toast } from '@shared/utils/toast'
+import { getFullUrl } from '@/shared/utils/emoji'
+import { formatTime } from '@/shared/utils/time'
+import { toast } from '@/shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

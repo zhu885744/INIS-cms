@@ -53,8 +53,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { listDocsProjects, recentDocs } from '@shared/api/docs'
-import { fromNow } from '@shared/utils/time'
+import { listDocsProjects, recentDocs } from '@/shared/api/docs'
+import { fromNow } from '@/shared/utils/time'
 
 const projects = ref([])
 const recent = ref([])

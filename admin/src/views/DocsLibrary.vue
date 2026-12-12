@@ -199,15 +199,15 @@
 </template>
 
 <script setup>
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
-import { formatDate } from '@shared/utils/time'
-import { toast } from '@shared/utils/toast'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import { formatDate } from '@/shared/utils/time'
+import { toast } from '@/shared/utils/toast'
 import {
   listAllDocsProjects,
   saveDocsProject,
@@ -216,7 +216,7 @@ import {
   deleteDocsProjects,
   clearDocsProjectRecycle,
   listDocs
-} from '@shared/api/docs'
+} from '@/shared/api/docs'
 
 const DEFAULT_ICON = 'bi bi-journal-bookmark'
 

@@ -298,20 +298,20 @@
 </template>
 
 <script setup>
-import FormRadio from '@shared/components/form/FormRadio.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormRadio from '@/shared/components/form/FormRadio.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, reactive, computed, onMounted, watch, nextTick, defineAsyncComponent } from 'vue'
-import { useUserStore } from '@shared/stores/user'
-import { useSiteStore } from '@shared/stores/site'
-import { updateUser, uploadAvatar } from '@shared/api/users'
-import { toast } from '@shared/utils/toast'
+import { useUserStore } from '@/shared/stores/user'
+import { useSiteStore } from '@/shared/stores/site'
+import { updateUser, uploadAvatar } from '@/shared/api/users'
+import { toast } from '@/shared/utils/toast'
 import { thumbUrl } from '@/utils/image'
 import AvatarFrame from '@/components/AvatarFrame.vue'
-import TitleBadge from '@shared/components/TitleBadge.vue'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import ColorPicker from '@shared/components/ColorPicker.vue'
-import { pickUserTitlePayload } from '@shared/utils/helper'
+import TitleBadge from '@/shared/components/TitleBadge.vue'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import ColorPicker from '@/shared/components/ColorPicker.vue'
+import { pickUserTitlePayload } from '@/shared/utils/helper'
 import { resolveFrameRender } from '@/utils/frameRender'
 
 // 裁切弹窗按需加载：首屏不必为「可能不上传图片」的场景付解析成本

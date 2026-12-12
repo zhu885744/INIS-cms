@@ -27,8 +27,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import { call } from '@shared/api/request'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import { call } from '@/shared/api/request'
 
 const allCategories = ref([])
 const catLoading = ref(false)

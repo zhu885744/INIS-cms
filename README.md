@@ -77,7 +77,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 | 邮件 | gomail | v2.0.0 | SMTP + 发送队列 |
 | 其他 | validator / imaging / gopsutil / go-utils | v10.30.3 / v1.6.2 / v3.21.11 / v1.3.6 | 参数校验、图片处理、系统信息、通用工具 |
 
-### 前端（Mellow 站点 + admin 后台 + shared 共用层）
+### 前端（Mellow 站点 + admin 后台）
 
 | 分类 | 技术 | 版本 | 说明 |
 |------|------|------|------|
@@ -123,7 +123,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 git clone git@github.com:zhu885744/INIS-cms.git
 cd INIS-cms
 go mod tidy
-npm install      # 前端 workspace（Mellow / admin / shared），依赖统一装在根 node_modules
+npm install      # 前端 workspace（Mellow / admin），依赖统一装在根 node_modules
 ```
 
 ### 2. 运行后端
@@ -134,7 +134,7 @@ go run main.go
 
 > `go run` 不带 `-tags embed`，不会把前端打进二进制，但会直接读取磁盘上的 `theme/dist` 与 `adminui/dist`。
 > 首次运行会自动构建站点与后台并同步产物（需要先在根目录 `npm install`）；
-> 之后只有 `Mellow/src`、`admin/src`、`shared/` 或构建配置有改动才会重新构建。
+> 之后只有 `Mellow/src`、`admin/src` 或构建配置有改动才会重新构建。
 
 访问 <http://localhost:8642>：未安装时首页会自动 302 到图形化安装向导（`/install`）。
 
@@ -143,16 +143,15 @@ go run main.go
 
 ### 3. 开发前端
 
-前端是仓库根目录的 npm workspace，三个目录分工明确：
+前端是仓库根目录的 npm workspace，两个目录各自完整维护自己的 api / stores / utils / 通用组件：
 
 | 目录 | 内容 | 开发命令 | 产物 |
 |------|------|----------|------|
-| `Mellow/` | 站点主题（默认主题） | `npm run dev` | `Mellow/dist` → `theme/dist` |
-| `admin/` | 管理后台（独立工程） | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
-| `shared/` | 两边共用的 api / stores / utils / 通用组件 | —（不单独构建） | — |
+| `Mellow/` | 站点主题（默认主题），共用层副本在 `Mellow/src/shared` | `npm run dev` | `Mellow/dist` → `theme/dist` |
+| `admin/` | 管理后台（独立工程），共用层副本在 `admin/src/shared` | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
 
 ```bash
-npm install          # 根目录一次装齐三个 workspace 的依赖
+npm install          # 根目录一次装齐两个 workspace 的依赖
 npm run dev          # 站点主题，http://localhost:5173
 npm run dev:admin    # 管理后台，http://localhost:5174
 ```
@@ -161,7 +160,7 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 构建脚本会把产物同步到 `theme/dist` 与 `adminui/dist`；`go run` 时会自动构建（见下）。
 
 > 后台固定托管在 `/admin`，接入的是自己的构建产物，**不随主题切换变化**；
-> `Mellow` 只包含站点页面与安装向导，后台页面在 `admin/src`，共用的请求层与 UI 组件在 `shared/`。
+> `Mellow` 只包含站点页面与安装向导，后台页面在 `admin/src`；请求层与 UI 组件在两边各自的 `src/shared` 里维护副本，互不依赖。
 
 #### 安装 / 切换主题
 
@@ -398,7 +397,7 @@ INIS-cms/
 ├── build.bat / build.sh        # 本地编译脚本（可内嵌前端）
 ├── .goreleaser.yaml            # 多平台发布配置
 ├── .github/workflows/release.yml  # 推 tag 自动发布（含 govulncheck 阻断）
-├── package.json                # npm workspace 根（Mellow / admin / shared 依赖统一安装）
+├── package.json                # npm workspace 根（Mellow / admin 依赖统一安装）
 ├── scripts/prepare-frontend.mjs   # 构建站点与后台并同步到 theme/dist、adminui/dist（GoReleaser before hook）
 │
 ├── app/                        # 后端核心代码
@@ -430,12 +429,6 @@ INIS-cms/
 │   ├── src/components/         # 后台专属组件：图表、设置表单、审核弹窗…
 │   ├── src/router.js           # /admin 路由与后台会话守卫
 │   └── vite.config.js          # base=/admin/，产物 admin/dist
-│
-├── shared/                     # 站点与后台共用的核心前端（不单独构建）
-│   ├── api/                    # 接口封装（request 拦截器、各模块 API）
-│   ├── stores/                 # Pinia store（user / site / theme / notification）
-│   ├── utils/                  # 请求配置、登录、加解密、时间、提示等
-│   └── components/             # 通用 UI（表单控件、弹窗、分页、编辑器）
 │
 ├── adminui/                    # 后台产物宿主包（Go）
 │   ├── admin.go                # /admin 托管与 SPA 回退

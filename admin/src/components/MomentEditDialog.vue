@@ -119,9 +119,9 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 /**
  * 后台动态编辑弹窗
  *
@@ -130,14 +130,14 @@ import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
  */
 import { ref, reactive, computed, watch } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import OwnerInfo from '@shared/components/content/OwnerInfo.vue'
-import EmojiEditor from '@shared/components/EmojiEditor.vue'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import LivePhotoVideoPicker from '@shared/components/LivePhotoVideoPicker.vue'
-import ScopeRadio from '@shared/components/ScopeRadio.vue'
-import { updateMoment, uploadMomentImages } from '@shared/api/moments'
-import { parseMomentImages, parseMomentMedia, serializeMomentImages } from '@shared/utils/moment'
-import { toast } from '@shared/utils/toast'
+import OwnerInfo from '@/shared/components/content/OwnerInfo.vue'
+import EmojiEditor from '@/shared/components/EmojiEditor.vue'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import LivePhotoVideoPicker from '@/shared/components/LivePhotoVideoPicker.vue'
+import ScopeRadio from '@/shared/components/ScopeRadio.vue'
+import { updateMoment, uploadMomentImages } from '@/shared/api/moments'
+import { parseMomentImages, parseMomentMedia, serializeMomentImages } from '@/shared/utils/moment'
+import { toast } from '@/shared/utils/toast'
 
 const MAX_IMAGES = 9
 const MAX_SIZE = 10 * 1024 * 1024

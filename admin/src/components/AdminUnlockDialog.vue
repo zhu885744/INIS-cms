@@ -49,7 +49,7 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * AdminUnlockDialog - 全局「重新验证密码」弹窗（后台管理会话专用）
  *
@@ -63,8 +63,8 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * 这里直接复用 .card / .card-pad / .input / .form-label / .btn 等全局样式。
  */
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { registerAdminUnlockHandler, unregisterAdminUnlockHandler } from '@shared/utils/adminSession'
-import { adminLogin } from '@shared/api/comm'
+import { registerAdminUnlockHandler, unregisterAdminUnlockHandler } from '@/shared/utils/adminSession'
+import { adminLogin } from '@/shared/api/comm'
 
 const visible = ref(false)
 const hint = ref('')

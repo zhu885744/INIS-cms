@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 // ids 归一化：DELETE 走 query 传参，数组会被序列化成 ids[]= 导致后端取不到，统一转逗号分隔字符串
 const toIdsString = (ids) =>

@@ -91,11 +91,11 @@
  * 后端 putCors 只重写该段，不会碰 app.toml 里的其它配置和注释。
  */
 import { onMounted, reactive, ref } from 'vue'
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { getTomlCors, saveTomlCors } from '@/api/toml.js'
-import { toast } from '@shared/utils/toast'
+import { toast } from '@/shared/utils/toast'
 
 const loading = ref(false)
 const saving = ref(false)

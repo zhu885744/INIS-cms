@@ -76,8 +76,8 @@
  * 2. 通过 provide 把「统计卡片 ←→ 列表筛选」的联动能力交给子路由 UserList.vue。
  */
 import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
-import { countUsers, listUsers } from '@shared/api/users'
-import { USER_FILTERS, userCountParams } from '@shared/utils/user'
+import { countUsers, listUsers } from '@/shared/api/users'
+import { USER_FILTERS, userCountParams } from '@/shared/utils/user'
 
 // 与列表筛选共用 USER_FILTERS（all/normal/frozen/banned/trash），统计口径不会各写一份
 const stats = ref(USER_FILTERS.map((f) => ({ ...f, value: 0, error: '' })))

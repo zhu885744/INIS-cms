@@ -134,10 +134,10 @@
  *   3. 规则与等级由表格改成网格 / 阶梯：窄屏没有横向滚动，等级默认只渲染当前 ±2 级。
  */
 import { computed, onMounted, ref } from 'vue'
-import { getLevels, getExpRules } from '@shared/api/users'
-import { useUserStore } from '@shared/stores/user'
+import { getLevels, getExpRules } from '@/shared/api/users'
+import { useUserStore } from '@/shared/stores/user'
 import { storeToRefs } from 'pinia'
-import { cache } from '@shared/utils/cache'
+import { cache } from '@/shared/utils/cache'
 import { expIconOf } from '@/utils/exp'
 import ExpLogDialog from '@/components/ExpLogDialog.vue'
 

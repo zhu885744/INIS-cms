@@ -1,9 +1,9 @@
 import { reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { createSocketClient, probeSocket } from '@shared/utils/socket'
+import { createSocketClient, probeSocket } from '@/shared/utils/socket'
 import { playNoticeSound } from '@/utils/noticeSound'
 import { ackChatMessages, getChatUnread, readAllChatMessages } from '@/api/chat'
-import { useUserStore } from '@shared/stores/user.js'
+import { useUserStore } from '@/shared/stores/user.js'
 
 // ACK 批量上报的合并窗口（毫秒）：连收多条消息只上报一次最大的 seq
 const ACK_DELAY = 800

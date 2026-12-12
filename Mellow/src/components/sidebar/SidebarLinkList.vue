@@ -39,7 +39,7 @@
 
 <script setup>
 import SidebarCard from './SidebarCard.vue'
-import { safeUrl } from '@shared/utils/url'
+import { safeUrl } from '@/shared/utils/url'
 
 /** 侧边栏「自定义链接」模块：图标 + 名称 + 链接，站内走路由、站外新窗口 */
 defineProps({

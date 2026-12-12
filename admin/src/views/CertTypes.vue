@@ -220,9 +220,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 后台「认证类型」配置
  *
@@ -237,8 +237,8 @@ import FormInput from '@shared/components/form/FormInput.vue'
 import { onMounted, reactive, ref } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import CertFieldsEditor from '@/components/CertFieldsEditor.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
 import {
   CERT_CONDITIONS,
   CERT_FIELD_TYPES,
@@ -249,9 +249,9 @@ import {
   removeCertType,
   updateCertType,
   createCertType
-} from '@shared/api/cert-type'
-import { toast } from '@shared/utils/toast'
-import { certColor } from '@shared/utils/cert'
+} from '@/shared/api/cert-type'
+import { toast } from '@/shared/utils/toast'
+import { certColor } from '@/shared/utils/cert'
 
 const list = ref([])
 const loading = ref(false)

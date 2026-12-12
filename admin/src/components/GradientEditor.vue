@@ -99,7 +99,7 @@
  * 避免一打开编辑器就把用户的值改掉。
  */
 import { computed, ref, watch } from 'vue'
-import ColorPicker from '@shared/components/ColorPicker.vue'
+import ColorPicker from '@/shared/components/ColorPicker.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },

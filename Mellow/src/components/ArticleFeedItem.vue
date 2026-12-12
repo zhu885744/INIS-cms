@@ -151,7 +151,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { fromNow } from '@shared/utils/time'
+import { fromNow } from '@/shared/utils/time'
 import { authorPath } from '@/utils/author'
 import {
   truncate,
@@ -160,21 +160,21 @@ import {
   pickUserTitlePayload,
   getTitleColorClass,
   stripArticleMarkup
-} from '@shared/utils/helper'
+} from '@/shared/utils/helper'
 import ShareDialog from '@/components/ShareDialog.vue'
-import { useUserStore } from '@shared/stores/user'
-import { toast } from '@shared/utils/toast'
-import TitleBadge from '@shared/components/TitleBadge.vue'
+import { useUserStore } from '@/shared/stores/user'
+import { toast } from '@/shared/utils/toast'
+import TitleBadge from '@/shared/components/TitleBadge.vue'
 import WearingBadge from './WearingBadge.vue'
-import EmojiText from '@shared/components/EmojiText.vue'
-import ScopeBadge from '@shared/components/ScopeBadge.vue'
+import EmojiText from '@/shared/components/EmojiText.vue'
+import ScopeBadge from '@/shared/components/ScopeBadge.vue'
 import DeclarationBadge from './DeclarationBadge.vue'
 import AvatarFrame from './AvatarFrame.vue'
 import CardActionMenu from './CardActionMenu.vue'
 import ReportDialog from './ReportDialog.vue'
 import RewardDialog from './RewardDialog.vue'
-import { like, unlike, isLiked, likesCount } from '@shared/api/tags'
-import { createReport } from '@shared/api/report'
+import { like, unlike, isLiked, likesCount } from '@/shared/api/tags'
+import { createReport } from '@/shared/api/report'
 import { popIcon, popOut, burstHeart } from '@/utils/likeFx'
 import { resolveFrameRender } from '@/utils/frameRender'
 

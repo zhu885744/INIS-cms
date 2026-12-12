@@ -40,10 +40,10 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useUserStore } from '@shared/stores/user'
+import { useUserStore } from '@/shared/stores/user'
 import { payUnlock } from '@/api/unlock'
-import { getIntegral } from '@shared/api/goods'
-import { toast } from '@shared/utils/toast'
+import { getIntegral } from '@/shared/api/goods'
+import { toast } from '@/shared/utils/toast'
 
 const props = defineProps({
   // 'login' 需登录 / 'pay' 需积分兑换

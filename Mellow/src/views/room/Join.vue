@@ -52,9 +52,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getRoomInvite, joinRoomByCode } from '@shared/api/room'
-import { toast } from '@shared/utils/toast'
-import { getFullUrl } from '@shared/utils/emoji'
+import { getRoomInvite, joinRoomByCode } from '@/shared/api/room'
+import { toast } from '@/shared/utils/toast'
+import { getFullUrl } from '@/shared/utils/emoji'
 
 /**
  * 邀请落地页（/join/:code）

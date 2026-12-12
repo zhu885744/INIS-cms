@@ -1,4 +1,4 @@
-import { devService } from '@shared/api/request.js'
+import { devService } from '@/shared/api/request.js'
 
 /**
  * 安装向导接口（后端 app/dev/controller/install.go）

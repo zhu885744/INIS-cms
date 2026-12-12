@@ -17,7 +17,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MomentItem from '@/components/MomentItem.vue'
-import { getMoment } from '@shared/api/moments'
+import { getMoment } from '@/shared/api/moments'
 
 const props = defineProps({
   id: { type: [String, Number], required: true }

@@ -79,7 +79,7 @@
  *   <ExpLogDialog :visible="show" :uid="user.id" @update:visible="show = $event" />
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { getExpLogs } from '@shared/api/users'
+import { getExpLogs } from '@/shared/api/users'
 import { buildExpRow } from '@/utils/exp'
 
 const props = defineProps({

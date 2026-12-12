@@ -73,8 +73,8 @@
  * 2. 通过 provide 把「统计卡片 ←→ 列表筛选」的联动能力交给子路由 CommentList.vue。
  */
 import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
-import { countComments } from '@shared/api/comment'
-import { COMMENT_FILTERS, commentCountParams } from '@shared/utils/comment'
+import { countComments } from '@/shared/api/comment'
+import { COMMENT_FILTERS, commentCountParams } from '@/shared/utils/comment'
 
 // 与列表筛选共用 COMMENT_FILTERS（all/article/page/moments/trash），统计口径不会各写一份
 const stats = ref(COMMENT_FILTERS.map((f) => ({ ...f, value: 0, error: '' })))

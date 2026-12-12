@@ -110,9 +110,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 认证申请字段编辑器（后台「认证类型」页复用）
  *
@@ -125,7 +125,7 @@ import FormInput from '@shared/components/form/FormInput.vue'
  *   - 其它键的值进记录的 data JSON，前台只展示「公开展示」且非「仅后台可见」的项。
  */
 import { computed, reactive } from 'vue'
-import { CERT_FIELD_TYPES, CERT_SYSTEM_KEYS } from '@shared/api/cert-type'
+import { CERT_FIELD_TYPES, CERT_SYSTEM_KEYS } from '@/shared/api/cert-type'
 
 const props = defineProps({
   // 字段数组：由父组件持有，编辑时原位更新

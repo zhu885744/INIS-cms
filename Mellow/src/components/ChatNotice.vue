@@ -39,10 +39,10 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useChatStore } from '@/stores/chat'
-import { getUser } from '@shared/api/users'
+import { getUser } from '@/shared/api/users'
 import { unlockNoticeSound } from '@/utils/noticeSound'
 import { showDesktopNotice } from '@/utils/desktopNotify'
-import { getFullUrl } from '@shared/utils/emoji'
+import { getFullUrl } from '@/shared/utils/emoji'
 
 /**
  * 新消息悬浮通知（右下角）

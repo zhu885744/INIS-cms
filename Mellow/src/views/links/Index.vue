@@ -197,19 +197,19 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import { listLinks, listLinkGroups, createLink } from '@shared/api/links'
-import { uploadAttachments } from '@shared/api/attachment'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import { call } from '@shared/api/request'
-import { cache } from '@shared/utils/cache'
-import { renderMarkdown } from '@shared/utils/markdown'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import { listLinks, listLinkGroups, createLink } from '@/shared/api/links'
+import { uploadAttachments } from '@/shared/api/attachment'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import { call } from '@/shared/api/request'
+import { cache } from '@/shared/utils/cache'
+import { renderMarkdown } from '@/shared/utils/markdown'
 import { sanitizeHtml } from '@/utils/html'
-import { safeUrl } from '@shared/utils/url'
-import { toast } from '@shared/utils/toast'
+import { safeUrl } from '@/shared/utils/url'
+import { toast } from '@/shared/utils/toast'
 
 // 优化后的默认头像（渐变背景+白色文字）
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:%23667eea;stop-opacity:1" /><stop offset="100%" style="stop-color:%23764ba2;stop-opacity:1" /></linearGradient></defs><circle cx="40" cy="40" r="40" fill="url(%23grad)"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" font-family="sans-serif" fill="white">友</text></svg>'

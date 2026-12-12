@@ -171,7 +171,7 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 私信会话（/admin/chat/conversations）
  *
@@ -184,17 +184,17 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * 后台页面权限与接口权限分开授予，站点可以只给「能看不能改」的运营账号开列表。
  */
 import { ref, reactive, computed, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import {
   listAdminChatConversations,
   listAdminChatMessages,
   revokeAdminChatMessage
 } from '@/api/chat-admin.js'
-import { formatTime, fromNow } from '@shared/utils/time'
-import { getFullUrl } from '@shared/utils/emoji'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+import { formatTime, fromNow } from '@/shared/utils/time'
+import { getFullUrl } from '@/shared/utils/emoji'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const defaultAvatar =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'

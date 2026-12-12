@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 /**
  * 数据统计接口封装（后台）

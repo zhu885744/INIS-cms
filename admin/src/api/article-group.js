@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 // ===== 文章分类（article-group）=====
 

@@ -197,12 +197,12 @@
  */
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { escapeHtml } from '@shared/utils/emoji'
-import { parseLiveItem } from '@shared/utils/livePhoto'
-import FormInput from '@shared/components/form/FormInput.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import { call } from '@shared/api/request'
-import { fromNow } from '@shared/utils/time'
+import { escapeHtml } from '@/shared/utils/emoji'
+import { parseLiveItem } from '@/shared/utils/livePhoto'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import { call } from '@/shared/api/request'
+import { fromNow } from '@/shared/utils/time'
 import { authorPath } from '@/utils/author'
 
 const route = useRoute()

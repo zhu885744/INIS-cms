@@ -47,10 +47,10 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useSiteStore } from '@shared/stores/site'
-import { openLightbox } from '@shared/utils/lightbox'
-import { useThemeStore } from '@shared/stores/theme'
-import { safeUrl } from '@shared/utils/url'
+import { useSiteStore } from '@/shared/stores/site'
+import { openLightbox } from '@/shared/utils/lightbox'
+import { useThemeStore } from '@/shared/stores/theme'
+import { safeUrl } from '@/shared/utils/url'
 
 const siteStore = useSiteStore()
 const themeStore = useThemeStore()

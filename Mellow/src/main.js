@@ -3,11 +3,11 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import 'bootstrap-icons/font/bootstrap-icons.css'
-import '@shared/assets/styles.css'
-import { useUserStore } from '@shared/stores/user.js'
-import { useThemeStore } from '@shared/stores/theme.js'
-import { initTheme } from '@shared/utils/theme-runtime.js'
-import { setAppRouter } from '@shared/router/registry.js'
+import '@/shared/assets/styles.css'
+import { useUserStore } from '@/shared/stores/user.js'
+import { useThemeStore } from '@/shared/stores/theme.js'
+import { initTheme } from '@/shared/utils/theme-runtime.js'
+import { setAppRouter } from '@/shared/router/registry.js'
 
 const app = createApp(App)
 const pinia = createPinia()

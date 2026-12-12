@@ -117,20 +117,20 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import EmojiText from '@shared/components/EmojiText.vue'
-import ScopeBadge from '@shared/components/ScopeBadge.vue'
-import { getMyArticles, countMyArticles, removeArticle, getArticleGroups } from '@shared/api/article'
-import { listAllTags } from '@shared/api/tags'
-import { useUserStore } from '@shared/stores/user'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import EmojiText from '@/shared/components/EmojiText.vue'
+import ScopeBadge from '@/shared/components/ScopeBadge.vue'
+import { getMyArticles, countMyArticles, removeArticle, getArticleGroups } from '@/shared/api/article'
+import { listAllTags } from '@/shared/api/tags'
+import { useUserStore } from '@/shared/stores/user'
 import { storeToRefs } from 'pinia'
-import { fromNow } from '@shared/utils/time'
-import { parseIdField, debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+import { fromNow } from '@/shared/utils/time'
+import { parseIdField, debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const router = useRouter()
 const userStore = useUserStore()

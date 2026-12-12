@@ -341,9 +341,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 附件管理（/admin/attachment）
@@ -362,9 +362,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - remove / restore 返回 { success_ids, failed_ids, errors }，部分失败时 HTTP 码为 207。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listAttachmentsAdmin,
@@ -377,7 +377,7 @@ import {
   clearAttachmentRecycle,
   uploadAttachments,
   getAttachmentStorage
-} from '@shared/api/attachment'
+} from '@/shared/api/attachment'
 import {
   ATTACHMENT_FIELD,
   ATTACHMENT_TYPE_OPTIONS,
@@ -390,10 +390,10 @@ import {
   formatFileSize,
   normalizeExt,
   sanitizeAttachmentKeyword
-} from '@shared/utils/attachment'
-import { fromNow, formatTime } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+} from '@/shared/utils/attachment'
+import { fromNow, formatTime } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

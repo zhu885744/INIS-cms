@@ -13,5 +13,5 @@
 </template>
 
 <script setup>
-import ContentWriteForm from '@shared/components/content/ContentWriteForm.vue'
+import ContentWriteForm from '@/shared/components/content/ContentWriteForm.vue'
 </script>

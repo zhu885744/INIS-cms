@@ -85,7 +85,7 @@
 </template>
 
 <script setup>
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 /**
  * 举报弹窗（动态 / 文章 / 评论 / 用户共用）
  *
@@ -106,10 +106,10 @@ import FormTextarea from '@shared/components/form/FormTextarea.vue'
  * 所以界面文案里也刻意不写「对方会知道」这类提示。
  */
 import { ref, watch } from 'vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
-import { REPORT_REASONS, REPORT_TARGETS, uploadReportImages } from '@shared/api/report'
-import { openLightbox } from '@shared/utils/lightbox'
-import { toast } from '@shared/utils/toast'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import { REPORT_REASONS, REPORT_TARGETS, uploadReportImages } from '@/shared/api/report'
+import { openLightbox } from '@/shared/utils/lightbox'
+import { toast } from '@/shared/utils/toast'
 
 // 证据图片数量上限：与后端 reportMaxImages 保持一致
 const MAX_IMAGES = 3

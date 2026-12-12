@@ -49,10 +49,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { formatDate } from '@shared/utils/time'
-import { truncate, stripArticleMarkup } from '@shared/utils/helper'
+import { formatDate } from '@/shared/utils/time'
+import { truncate, stripArticleMarkup } from '@/shared/utils/helper'
 import { authorPath } from '@/utils/author'
-import EmojiText from '@shared/components/EmojiText.vue'
+import EmojiText from '@/shared/components/EmojiText.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
 import { thumbUrl } from '@/utils/image'
 

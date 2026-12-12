@@ -5,7 +5,7 @@
  * type 与 model/exp.go 的规则 key 对应；json 里可能有签到相关的附加信息
  * （新签到模块写 { source, streak, cycle }，历史记录里可能还有 bonus / milestone）。
  */
-import { formatTime, fromNow } from '@shared/utils/time'
+import { formatTime, fromNow } from '@/shared/utils/time'
 
 const TYPE_ICON = {
   like: 'bi bi-hand-thumbs-up',

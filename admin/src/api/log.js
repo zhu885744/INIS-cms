@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 /**
  * 日志解析（后台运维）接口封装 —— 只读

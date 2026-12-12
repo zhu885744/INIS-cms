@@ -46,7 +46,7 @@ npm run dev:admin    # 管理后台，http://localhost:5174
 ```
 
 默认开发端口 `5173`，通过 `vite.config.js` 中的 `proxy` 转发 `/api` 到后端如`http://localhost:8000`。
-站点与后台共用的 api / stores / utils / 通用组件在 `../shared`，通过 `@shared` 别名引用。
+本工程自己的 api / stores / utils / 通用组件副本在 `src/shared`，通过 `@/shared` 引用；后台工程另有一份独立副本，两者互不依赖。
 
 ## 构建
 

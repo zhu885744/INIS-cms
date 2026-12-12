@@ -414,10 +414,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import UserPicker from '@/components/UserPicker.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 权限分组（/admin/auth/group）
@@ -434,9 +434,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - auth-group/count 支持 onlyTrashed，回收站数量可直接统计。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listAuthGroupsAdmin,
@@ -468,9 +468,9 @@ import {
   protectedGroupReason,
   groupMembers
 } from '@/utils/auth-group.js'
-import { fromNow } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+import { fromNow } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

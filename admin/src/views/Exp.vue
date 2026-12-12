@@ -454,9 +454,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 经验管理（/admin/exp）
  *
@@ -475,11 +475,11 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * - 用户列表走 users/all：order 未做白名单校验由前端限定，where 支持 $gt / 等值条件。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import { listUsers, countUsers } from '@shared/api/users'
+import { listUsers, countUsers } from '@/shared/api/users'
 import {
   listExps,
   countExps,
@@ -494,10 +494,10 @@ import {
   saveExpConfig
 } from '@/api/exp.js'
 import { listLevels } from '@/api/level.js'
-import { USER_SEARCH_FIELDS, sanitizeUserKeyword } from '@shared/utils/user'
-import { fromNow } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+import { USER_SEARCH_FIELDS, sanitizeUserKeyword } from '@/shared/utils/user'
+import { fromNow } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 
 // 用户列表与经验流水是两个列表，各自记住自己的每页条数

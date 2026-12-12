@@ -64,8 +64,8 @@
 </template>
 
 <script setup>
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 积分打赏弹窗（文章 / 动态 / 评论 / 用户主页共用）
  *
@@ -86,10 +86,10 @@ import FormInput from '@shared/components/form/FormInput.vue'
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { getTipSummary, sendTip } from '@/api/tip'
-import { useUserStore } from '@shared/stores/user'
-import { toast } from '@shared/utils/toast'
+import { useUserStore } from '@/shared/stores/user'
+import { toast } from '@/shared/utils/toast'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },

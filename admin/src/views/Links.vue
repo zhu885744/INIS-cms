@@ -85,7 +85,7 @@
  * 2. 通过 provide 把「统计卡片 ←→ 列表筛选」的联动能力交给子路由 LinkList.vue。
  */
 import { ref, computed, provide, onMounted, onUnmounted } from 'vue'
-import { countLinks, listLinksAdmin, countLinkGroups } from '@shared/api/links'
+import { countLinks, listLinksAdmin, countLinkGroups } from '@/shared/api/links'
 import { LINK_FILTERS, linkCountParams } from '@/utils/link.js'
 
 // 与列表筛选共用 LINK_FILTERS（all/pass/pending/reject/trash），统计口径不会各写一份

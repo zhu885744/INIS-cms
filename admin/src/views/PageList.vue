@@ -245,15 +245,15 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 import { ref, reactive, computed, onMounted, watchEffect } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
-import ScopeBadge from '@shared/components/ScopeBadge.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import ScopeBadge from '@/shared/components/ScopeBadge.vue'
 import AuditDialog from '@/components/AuditDialog.vue'
 import {
   listPages,
@@ -262,11 +262,11 @@ import {
   restorePage,
   forceDeletePage,
   clearPageRecycle
-} from '@shared/api/pages'
-import { listUsersByIds } from '@shared/api/users'
-import { fromNow } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+} from '@/shared/api/pages'
+import { listUsersByIds } from '@/shared/api/users'
+import { fromNow } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 const list = ref([])

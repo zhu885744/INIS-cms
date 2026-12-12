@@ -338,9 +338,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 接口密钥（/admin/api/keys）
@@ -356,9 +356,9 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 删除为软删除，彻底删除不可恢复。
  */
 import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import Pagination from '@shared/components/Pagination.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import Pagination from '@/shared/components/Pagination.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listApiKeys,
@@ -370,10 +370,10 @@ import {
   clearApiKeyRecycle
 } from '@/api/api-keys.js'
 // 顶部只读展示「启用校验 / 放行本站请求」的状态（开关在「系统设置 → 安全 → API KEY」里改）
-import { getConfig } from '@shared/api/config'
-import { fromNow, formatTime, toLocalInput, fromLocalInput } from '@shared/utils/time'
-import { debounce } from '@shared/utils/helper'
-import { toast } from '@shared/utils/toast'
+import { getConfig } from '@/shared/api/config'
+import { fromNow, formatTime, toLocalInput, fromLocalInput } from '@/shared/utils/time'
+import { debounce } from '@/shared/utils/helper'
+import { toast } from '@/shared/utils/toast'
 
 const pageSize = ref(PAGE_SIZE_DEFAULT)
 

@@ -34,8 +34,7 @@ export default defineConfig(({ mode }) => {
       // 同站点：只允许解析到工作区根 node_modules 的同一份 vue / pinia
       dedupe: ['vue', 'pinia', 'vue-router', 'vue-demi', '@vue/devtools-api'],
       alias: {
-        '@': path.resolve(import.meta.dirname, './src'),
-        '@shared': path.resolve(import.meta.dirname, '../shared')
+        '@': path.resolve(import.meta.dirname, './src')
       }
     },
     // 后台不需要站点的 favicon / og-cover / runtime-config 拷贝

@@ -203,9 +203,9 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 安全中心 · 安全与限流（/admin/security/policy）
  *
@@ -218,8 +218,8 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * 一次 config/all 拉全量，避免多个 config/one 并发把单接口 QPS 打满。
  */
 import { reactive, ref, computed, onMounted } from 'vue'
-import { getAllConfigs, saveSystemConfig, getConfig } from '@shared/api/config'
-import { toast } from '@shared/utils/toast'
+import { getAllConfigs, saveSystemConfig, getConfig } from '@/shared/api/config'
+import { toast } from '@/shared/utils/toast'
 
 // 开关选项（config.value 是字符串）
 const ON_OFF = [

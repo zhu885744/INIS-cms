@@ -61,8 +61,8 @@
  * v-model 绑定的是 uid 数组（number[]），与后端的 uids 管道串互转由调用方负责。
  */
 import { computed, ref, watch } from 'vue'
-import FormInput from '@shared/components/form/FormInput.vue'
-import { getUsersBatch, listUsers } from '@shared/api/users'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import { getUsersBatch, listUsers } from '@/shared/api/users'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] }

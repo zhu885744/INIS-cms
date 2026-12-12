@@ -14,8 +14,8 @@
  *          → 存在性判定：只要有一条 auth-pages 记录存在，入口就显示
  *   name / icon  前端兜底文案与图标；若库里有同 path 的页面记录，则以库里的为准（保留管理员的改名 / 换图标）
  */
-import { adminAllowedPaths } from '@shared/utils/helper'
-import { cache } from '@shared/utils/cache'
+import { adminAllowedPaths } from '@/shared/utils/helper'
+import { cache } from '@/shared/utils/cache'
 
 // 分组定义：与参考主题一致（创作 / 管理 / 安全）
 export const ADMIN_MENU_GROUPS = [

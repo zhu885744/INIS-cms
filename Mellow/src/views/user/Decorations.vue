@@ -175,19 +175,19 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, computed, onMounted } from 'vue'
-import { useUserStore } from '@shared/stores/user'
-import { getMyDecorations, wearDecoration, unwearDecoration } from '@shared/api/decoration'
-import { toast } from '@shared/utils/toast'
-import { formatDuration } from '@shared/utils/time'
+import { useUserStore } from '@/shared/stores/user'
+import { getMyDecorations, wearDecoration, unwearDecoration } from '@/shared/api/decoration'
+import { toast } from '@/shared/utils/toast'
+import { formatDuration } from '@/shared/utils/time'
 import { rarityMeta } from '@/utils/decoration'
-import { frameGeometryFromPayload } from '@shared/utils/helper'
+import { frameGeometryFromPayload } from '@/shared/utils/helper'
 import SectionTitle from '@/components/SectionTitle.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
 import RenewPlanDialog from '@/components/RenewPlanDialog.vue'
 import AvatarFrame from '@/components/AvatarFrame.vue'
-import TitleBadge from '@shared/components/TitleBadge.vue'
+import TitleBadge from '@/shared/components/TitleBadge.vue'
 
 const userStore = useUserStore()
 const user = computed(() => userStore.user)

@@ -136,8 +136,8 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 /**
  * 禁言名单（/admin/chat/mutes）
  *
@@ -150,11 +150,11 @@ import FormSelect from '@shared/components/form/FormSelect.vue'
  * 不要求超级管理员；群聊页面的「管理」面板仍用 room/mute（仅超管）。
  */
 import { ref, reactive, computed, onMounted } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { listChatMutes, muteChatUser, unmuteChatUser } from '@/api/chat-admin.js'
-import { formatTime } from '@shared/utils/time'
-import { toast } from '@shared/utils/toast'
+import { formatTime } from '@/shared/utils/time'
+import { toast } from '@/shared/utils/toast'
 
 const defaultAvatar =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'

@@ -491,7 +491,7 @@
 </template>
 
 <script setup>
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import ChatShareCard from '@/components/chat/ChatShareCard.vue'
 import UserCardDialog from '@/components/user/UserCardDialog.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -510,15 +510,15 @@ import {
   syncChatMessages
 } from '@/api/chat'
 import { useChatStore } from '@/stores/chat'
-import { useUserStore } from '@shared/stores/user'
-import { toast } from '@shared/utils/toast'
-import { fromNow, formatTime } from '@shared/utils/time'
-import { openLightbox } from '@shared/utils/lightbox'
+import { useUserStore } from '@/shared/stores/user'
+import { toast } from '@/shared/utils/toast'
+import { fromNow, formatTime } from '@/shared/utils/time'
+import { openLightbox } from '@/shared/utils/lightbox'
 import { authorPath } from '@/utils/author'
-import { getFullUrl, renderEmojiWithBreaks } from '@shared/utils/emoji'
-import { uploadAttachments } from '@shared/api/attachment'
+import { getFullUrl, renderEmojiWithBreaks } from '@/shared/utils/emoji'
+import { uploadAttachments } from '@/shared/api/attachment'
 import { useDesktopNotice } from '@/composables/useDesktopNotice'
-import EmojiPicker from '@shared/components/EmojiPicker.vue'
+import EmojiPicker from '@/shared/components/EmojiPicker.vue'
 import ChatEmojiInput from '@/components/ChatEmojiInput.vue'
 
 /**

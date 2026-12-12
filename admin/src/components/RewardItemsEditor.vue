@@ -74,9 +74,9 @@
 </template>
 
 <script setup>
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 奖励项编辑器（后台签到页复用）
  *
@@ -93,7 +93,7 @@ import FormInput from '@shared/components/form/FormInput.vue'
  * 因此二次开发注册的新资产会自动出现在下拉框里。
  */
 import { computed, onMounted, reactive } from 'vue'
-import { getRewardCardStock } from '@shared/api/checkin'
+import { getRewardCardStock } from '@/shared/api/checkin'
 
 const props = defineProps({
   // 奖励项数组：由父组件持有，编辑时原位更新

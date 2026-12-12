@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 /**
  * 主题配色（设计 token）

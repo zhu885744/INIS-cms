@@ -126,15 +126,15 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useUserStore } from '@shared/stores/user'
+import { useUserStore } from '@/shared/stores/user'
 // 商城只做交易：佩戴 / 卸下统一在「我的装扮」页，这里只读「已拥有 / 佩戴中」用于区分按钮
-import { getDecorationShop, getMyDecorations, buyDecoration } from '@shared/api/decoration'
-import { toast } from '@shared/utils/toast'
-import { formatDuration } from '@shared/utils/time'
+import { getDecorationShop, getMyDecorations, buyDecoration } from '@/shared/api/decoration'
+import { toast } from '@/shared/utils/toast'
+import { formatDuration } from '@/shared/utils/time'
 import { rarityMeta } from '@/utils/decoration'
-import TitleBadge from '@shared/components/TitleBadge.vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import TitleBadge from '@/shared/components/TitleBadge.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 
 // 兑换成功后通知父页面刷新积分余额与统计
 const emit = defineEmits(['purchased'])

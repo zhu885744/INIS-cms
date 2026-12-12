@@ -1,4 +1,4 @@
-import { call } from '@shared/api/request.js'
+import { call } from '@/shared/api/request.js'
 
 /**
  * toml 配置读写（后端 app/api/controller/toml.go，路由前缀 /api/toml/:method）

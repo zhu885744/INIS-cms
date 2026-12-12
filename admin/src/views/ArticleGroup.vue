@@ -254,13 +254,13 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, reactive, computed, onMounted, watchEffect } from 'vue'
-import EmptyState from '@shared/components/EmptyState.vue'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import EmptyState from '@/shared/components/EmptyState.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listArticleGroups,
@@ -270,10 +270,10 @@ import {
   forceDeleteArticleGroup,
   clearArticleGroupRecycle
 } from '@/api/article-group.js'
-import { countArticlesInGroup } from '@shared/api/article'
-import { uploadAttachments } from '@shared/api/attachment'
-import AttachmentLibrary from '@shared/components/AttachmentLibrary.vue'
-import { toast } from '@shared/utils/toast'
+import { countArticlesInGroup } from '@/shared/api/article'
+import { uploadAttachments } from '@/shared/api/attachment'
+import AttachmentLibrary from '@/shared/components/AttachmentLibrary.vue'
+import { toast } from '@/shared/utils/toast'
 
 const list = ref([])
 const loading = ref(false)

@@ -351,22 +351,22 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 import { ref, reactive, computed, watch, watchEffect, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ConfirmDialog from '@shared/components/ConfirmDialog.vue'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import DocsTreeNode from './DocsTreeNode.vue'
-import { formatDate, formatDateTime } from '@shared/utils/time'
-import { toast } from '@shared/utils/toast'
+import { formatDate, formatDateTime } from '@/shared/utils/time'
+import { toast } from '@/shared/utils/toast'
 import {
   docsGroupTree, saveDocsGroup, removeDocsGroup,
   listDocs, removeDocs, sortDocs,
   docsHistory, rollbackDocs, importDocs, downloadDocs,
   getDocsProject,
   restoreDocs, deleteDocs, clearDocsRecycle
-} from '@shared/api/docs'
+} from '@/shared/api/docs'
 
 const route = useRoute()
 const router = useRouter()

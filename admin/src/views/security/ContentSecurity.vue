@@ -482,10 +482,10 @@
 </template>
 
 <script setup>
-import FormCheckbox from '@shared/components/form/FormCheckbox.vue'
-import FormSelect from '@shared/components/form/FormSelect.vue'
-import FormTextarea from '@shared/components/form/FormTextarea.vue'
-import FormInput from '@shared/components/form/FormInput.vue'
+import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormInput from '@/shared/components/form/FormInput.vue'
 /**
  * 安全中心 · 内容审核（/admin/security/content）
  *
@@ -516,7 +516,7 @@ import {
   saveTomlAudit,
   testTomlAudit
 } from '@/api/toml.js'
-import { toast } from '@shared/utils/toast'
+import { toast } from '@/shared/utils/toast'
 
 // 两个分段的定义
 const PANES = [

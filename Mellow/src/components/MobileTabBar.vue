@@ -56,8 +56,8 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
-import { useUserStore } from '@shared/stores/user'
-import { useNotificationStore } from '@shared/stores/notification'
+import { useUserStore } from '@/shared/stores/user'
+import { useNotificationStore } from '@/shared/stores/notification'
 import { useChatStore } from '@/stores/chat'
 import MomentComposeDialog from './MomentComposeDialog.vue'
 
