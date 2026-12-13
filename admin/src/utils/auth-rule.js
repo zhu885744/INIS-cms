@@ -7,7 +7,7 @@
 
 // 列表字段：hash 用于与权限分组的授权内容对照
 export const AUTH_RULE_FIELD =
-  'id,name,method,route,type,hash,cost,remark,create_time,update_time,delete_time'
+  'id,name,method,route,type,hash,remark,create_time,update_time,delete_time'
 
 /**
  * 规则类型：共三种（见 app/api/middleware/rule.go 的判定分支）

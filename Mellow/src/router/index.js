@@ -219,12 +219,12 @@ const router = createRouter({
   }
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach((to) => {
   // 后台由独立应用托管（/admin）：站内任何指向 /admin 的跳转都整页交给浏览器。
   // 走前台路由会命中 catch-all 显示「页面不存在」，还要手动刷新才能进后台。
   if (to.path === '/admin' || to.path.startsWith('/admin/')) {
     window.location.assign(to.fullPath)
-    return
+    return false
   }
 
   progressStart()
@@ -235,12 +235,11 @@ router.beforeEach(async (to, from, next) => {
     if (!userStr || userStr === 'null') {
       // 前台认证统一用弹窗；取消当前导航，避免再去找不存在的 login 路由
       openAuth('login', { redirect: to.fullPath })
-      next(false)
-      return
+      return false
     }
   }
 
-  next()
+  return true
 })
 
 router.afterEach((to) => {

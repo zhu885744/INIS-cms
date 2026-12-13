@@ -18,11 +18,11 @@ type AuthRules struct {
 }
 
 const (
-	authRulesAllowFields = "cost,name,route,method,type,remark,json,text"
+	authRulesAllowFields = "name,route,method,type,remark,json,text"
 	authRulesAllowQuery  = "id"
 )
 
-var authRulesAllowFieldsSlice = []any{"cost", "name", "route", "method", "type", "remark", "json", "text"}
+var authRulesAllowFieldsSlice = []any{"name", "route", "method", "type", "remark", "json", "text"}
 var authRulesAllowQuerySlice = []any{"id"}
 
 func (this *AuthRules) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {

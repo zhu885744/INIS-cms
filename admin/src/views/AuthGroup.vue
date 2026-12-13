@@ -268,6 +268,44 @@
         </div>
       </section>
 
+      <section class="form-section role-mode-section">
+        <div class="mode-head">
+          <div>
+            <h4 class="section-title">权限配置</h4>
+            <p class="form-hint">默认用业务语言选择角色能力；需要逐条控制接口和页面时切换高级模式。</p>
+          </div>
+          <button type="button" class="btn btn-sm" @click="advancedMode = !advancedMode">
+            <i class="bi" :class="advancedMode ? 'bi-magic' : 'bi-sliders'" />
+            {{ advancedMode ? '返回简易模式' : '高级模式' }}
+          </button>
+        </div>
+
+        <template v-if="!advancedMode">
+          <div class="template-grid">
+            <button
+              v-for="tpl in roleTemplates"
+              :key="tpl.key"
+              type="button"
+              class="template-card"
+              :class="{ 'is-active': activeTemplate === tpl.key }"
+              @click="applyRoleTemplate(tpl)"
+            >
+              <i class="bi" :class="tpl.icon" />
+              <strong>{{ tpl.label }}</strong>
+              <small>{{ tpl.desc }}</small>
+            </button>
+          </div>
+          <div class="permission-summary">
+            <div><b>{{ summaryModules }}</b><span>可管理模块</span></div>
+            <div><b>{{ edit.rulesAll ? '全部' : edit.rules.length }}</b><span>接口权限</span></div>
+            <div><b>{{ edit.pagesAll ? '全部' : edit.pages.length }}</b><span>后台页面</span></div>
+            <div><b>{{ edit.root ? '是' : '否' }}</b><span>越权能力</span></div>
+          </div>
+          <p class="form-hint">选择模板会替换当前权限选择；组成员需要在下方单独配置。</p>
+        </template>
+      </section>
+
+      <template v-if="advancedMode">
       <section class="form-section">
         <h4 class="section-title">权限规则</h4>
 
@@ -294,8 +332,11 @@
 
           <div class="pick-toolbar">
             <FormInput v-model="ruleKeyword" type="search" placeholder="搜索模块 / 规则名称 / 路由…" />
-            <button class="btn btn-sm btn-ghost" type="button" @click="toggleExpandAll">
-              {{ allExpanded ? '收起全部' : '展开全部' }}
+            <button class="btn btn-sm btn-ghost" type="button" @click="expandAllRules">
+              <i class="bi bi-arrows-expand" /> 展开全部
+            </button>
+            <button class="btn btn-sm btn-ghost" type="button" @click="collapseAllRules">
+              <i class="bi bi-arrows-collapse" /> 收起全部
             </button>
             <button class="btn btn-sm btn-ghost" type="button" @click="selectAllRules">全部选中</button>
             <button class="btn btn-sm btn-ghost" type="button" :disabled="!edit.rules.length" @click="edit.rules = []">
@@ -392,6 +433,7 @@
           <p class="form-hint">已选 {{ edit.pages.length }} 个</p>
         </template>
       </section>
+      </template>
 
       <section class="form-section">
         <h4 class="section-title">组成员</h4>
@@ -479,6 +521,57 @@ const ROOT_OPTIONS = [
   { value: 1, label: '是（可越权操作他人数据）' }
 ]
 
+// 角色模板：只做展示层映射，写入的仍是 auth_group.rules / pages 的 hash 串。
+const roleTemplates = [
+  {
+    key: 'content',
+    label: '内容编辑',
+    icon: 'bi bi-pencil-square',
+    desc: '文章、分类、页面、评论、动态、轮播、公告、话题',
+    modules: ['article', 'article-group', 'comment', 'moments', 'pages', 'banner', 'placard', 'tags', 'topics'],
+    pagePrefixes: ['/admin/article', '/admin/comment', '/admin/moment', '/admin/page', '/admin/banner', '/admin/placard']
+  },
+  {
+    key: 'operation',
+    label: '社区运营',
+    icon: 'bi bi-people',
+    desc: '评论、举报、用户、关注、通知、动态、话题',
+    modules: ['comment', 'report', 'user-blocks', 'users', 'notification', 'moments', 'tags', 'topics'],
+    pagePrefixes: ['/admin/comment', '/admin/user', '/admin/report', '/admin/notification', '/admin/moment']
+  },
+  {
+    key: 'docs',
+    label: '文档维护',
+    icon: 'bi bi-journal-bookmark',
+    desc: '文档项目、目录与页面',
+    modules: ['docs', 'docs-group', 'docs-project'],
+    pagePrefixes: ['/admin/docs']
+  },
+  {
+    key: 'shop',
+    label: '商城运营',
+    icon: 'bi bi-shop',
+    desc: '商品、订单、积分、装扮、签到、等级',
+    modules: ['goods', 'integral', 'decoration', 'checkin', 'exp', 'level', 'badge'],
+    pagePrefixes: ['/admin/goods', '/admin/integral', '/admin/decoration', '/admin/checkin', '/admin/level', '/admin/badge']
+  },
+  {
+    key: 'read',
+    label: '只读查看',
+    icon: 'bi bi-eye',
+    desc: '所有模块的查看权限，适合审稿与客服',
+    methods: ['GET'],
+    allPages: true
+  },
+  {
+    key: 'ordinary',
+    label: '普通用户',
+    icon: 'bi bi-person-badge',
+    desc: '只能发布和管理自己的文章与动态',
+    permits: AUTH_RULE_PRESETS[0]?.permits || []
+  }
+]
+
 // ===== 列表 =====
 const list = ref([])
 const total = ref(0)
@@ -507,6 +600,8 @@ const openGroups = ref([])
 const showUselessRules = ref(false)
 
 // ===== 弹窗 =====
+const advancedMode = ref(false)
+const activeTemplate = ref('')
 const edit = reactive({
   visible: false,
   loading: false,
@@ -765,9 +860,17 @@ const ruleGroups = computed(() => {
 
 const visibleRuleCount = computed(() => ruleGroups.value.reduce((sum, group) => sum + group.items.length, 0))
 
-const allExpanded = computed(
-  () => ruleGroups.value.length > 0 && ruleGroups.value.every((group) => openGroups.value.includes(group.key))
-)
+const summaryModules = computed(() => {
+  if (edit.rulesAll) return '全部'
+  if (!edit.rules.length) return '未选择'
+  const picked = new Set(edit.rules)
+  const labels = new Set()
+  allRules.value.forEach((rule) => {
+    if (picked.has(rule.hash)) labels.add(authRuleModuleMeta(authRuleModuleKey(rule)).label)
+  })
+  const list = [...labels]
+  return list.length > 5 ? `${list.slice(0, 5).join('、')} 等 ${list.length} 个` : list.join('、') || '未选择'
+})
 
 // 搜索时一律展开，命中项直接可见
 function isGroupOpen(key) {
@@ -781,8 +884,14 @@ function toggleGroupOpen(key) {
   openGroups.value = [...next]
 }
 
-function toggleExpandAll() {
-  openGroups.value = allExpanded.value ? [] : ruleGroups.value.map((group) => group.key)
+function expandAllRules() {
+  openGroups.value = ruleGroups.value.map((group) => group.key)
+}
+
+function collapseAllRules() {
+  // 搜索状态下所有分组强制展开，先清空搜索再收起
+  ruleKeyword.value = ''
+  openGroups.value = []
 }
 
 const visiblePages = computed(() => {
@@ -806,6 +915,42 @@ function selectAllRules() {
   const next = new Set(edit.rules)
   ruleGroups.value.forEach((group) => group.items.forEach((rule) => next.add(rule.hash)))
   edit.rules = [...next]
+}
+
+/** 角色模板：一次性替换规则与页面选择，普通模板不给越权能力 */
+function applyRoleTemplate(tpl) {
+  activeTemplate.value = tpl.key
+  advancedMode.value = false
+  edit.rulesAll = false
+  edit.pagesAll = false
+  edit.root = 0
+
+  const modules = tpl.modules ? new Set(tpl.modules) : null
+  const methods = tpl.methods ? new Set(tpl.methods.map((item) => item.toUpperCase())) : null
+  const permits = tpl.permits
+    ? new Set(tpl.permits.map((item) => {
+        const [method, ...rest] = String(item).split(' ')
+        return `${method.toUpperCase()} ${rest.join(' ')}`
+      }))
+    : null
+
+  const rules = []
+  allRules.value.forEach((rule) => {
+    if (authRuleTypeKey(rule) !== 'default') return
+    if (modules && !modules.has(authRuleModuleKey(rule))) return
+    if (methods && !methods.has(String(rule.method || 'GET').toUpperCase())) return
+    if (permits && !permits.has(`${String(rule.method || 'GET').toUpperCase()} ${rule.route}`)) return
+    rules.push(rule.hash)
+  })
+  edit.rules = [...new Set(rules)]
+
+  const prefixes = tpl.pagePrefixes || []
+  edit.pages = allPages.value
+    .filter((p) => tpl.allPages || prefixes.some((prefix) => String(p.path || '').startsWith(prefix)))
+    .map((p) => p.hash)
+
+  if (!String(edit.name || '').trim()) edit.name = `${tpl.label}组`
+  toast.success(`已套用「${tpl.label}」模板`)
 }
 
 /** 快速套用模板：叠加勾选，不会取消已选的权限（可再手动微调） */
@@ -874,6 +1019,8 @@ function resetEdit() {
 
 async function openCreate() {
   resetEdit()
+  advancedMode.value = false
+  activeTemplate.value = ''
   edit.visible = true
   await Promise.all([loadRulesOnce(), loadPagesOnce()])
 }
@@ -891,6 +1038,9 @@ async function openEdit(item) {
   edit.pagesAll = pages.all
   edit.pages = [...pages.list]
   edit.memberUids = parsePipeIds(item.uids)
+  // 已有复杂授权默认进高级模式，空白组用简易模板
+  advancedMode.value = rules.all || pages.all || rules.list.length > 0 || pages.list.length > 0
+  activeTemplate.value = ''
   ruleKeyword.value = ''
   pageKeyword.value = ''
   edit.visible = true
@@ -1082,6 +1232,78 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ---------- 简易权限配置 ---------- */
+.mode-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mode-head .section-title {
+  margin: 0 0 4px;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  text-align: left;
+  cursor: pointer;
+}
+.template-card:hover,
+.template-card.is-active {
+  border-color: var(--primary-soft);
+  background: var(--accent-soft);
+}
+.template-card i {
+  font-size: 18px;
+  color: var(--primary-deep);
+}
+.template-card strong {
+  font-size: 13px;
+}
+.template-card small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.permission-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.permission-summary > div {
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+}
+.permission-summary b {
+  display: block;
+  font-size: 14px;
+}
+.permission-summary span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+@media (max-width: 720px) {
+  .template-grid,
+  .permission-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---------- 概览 ---------- */

@@ -112,6 +112,15 @@
               @input="doSearch" />
           </div>
 
+          <div class="view-switch">
+            <button type="button" :class="{ 'is-active': viewMode === 'module' }" @click="switchView('module')">
+              <i class="bi bi-grid-3x3-gap" /> 分组
+            </button>
+            <button type="button" :class="{ 'is-active': viewMode === 'table' }" @click="switchView('table')">
+              <i class="bi bi-list" /> 列表
+            </button>
+          </div>
+
           <button class="btn btn-sm" :disabled="loading" @click="load()">
             <i class="bi bi-arrow-clockwise" /> 刷新
           </button>
@@ -152,7 +161,7 @@
         <EmptyState :icon="trash ? 'bi bi-trash3' : 'bi bi-shield-check'" :text="emptyText" />
       </div>
 
-      <template v-else>
+      <template v-else-if="viewMode === 'table'">
         <div class="list-head-row">
           <label class="pick" title="全选本页">
             <FormCheckbox
@@ -173,7 +182,6 @@
               <th class="cell-method">方法</th>
               <th>路由</th>
               <th class="cell-type">类型</th>
-              <th class="cell-num">费用</th>
               <th class="cell-act">操作</th>
             </tr>
           </thead>
@@ -203,7 +211,6 @@
               <td class="cell-type">
                 <span class="type-chip" :class="typeClass(item)">{{ authRuleTypeLabel(item) }}</span>
               </td>
-              <td class="cell-num">{{ item.cost ?? 0 }}</td>
               <td class="cell-act">
                 <div class="row-actions">
                   <template v-if="trash">
@@ -229,8 +236,75 @@
         </table>
       </template>
 
+      <!-- 按模块分组的本页规则：与普通管理员的授权视角保持一致 -->
+      <div v-else class="module-groups">
+        <div class="module-toolbar">
+          <span>
+            {{ moduleLoading ? '加载中…' : `全部 ${moduleList?.length || 0} 条` }} · {{ moduleGroups?.length || 0 }} 个模块
+          </span>
+          <div>
+            <button type="button" class="btn btn-sm btn-ghost" @click="expandAllModules">展开全部</button>
+            <button type="button" class="btn btn-sm btn-ghost" @click="collapseAllModules">收起全部</button>
+          </div>
+        </div>
+
+        <section v-for="group in moduleGroups || []" :key="group.key" class="module-card">
+          <header class="module-head">
+            <label class="pick" title="全选本模块（当前页）">
+              <FormCheckbox
+                :model-value="group.allChecked"
+                :indeterminate.prop="group.someChecked"
+                :disabled="busy"
+                @change="toggleModule(group)" />
+            </label>
+            <button type="button" class="module-title" @click="toggleModuleOpen(group.key)">
+              <i class="bi" :class="group.icon" />
+              <strong>{{ group.label }}</strong>
+              <code>/api/{{ group.key }}</code>
+              <span>{{ group.items.length }} 条</span>
+              <i class="bi" :class="isModuleOpen(group.key) ? 'bi-chevron-up' : 'bi-chevron-down'" />
+            </button>
+          </header>
+
+          <ul v-if="isModuleOpen(group.key)" class="module-rules">
+            <li v-for="item in group.items" :key="item.id" :class="{ 'is-selected': isSelected(item.id) }">
+              <label class="pick" :title="isSelected(item.id) ? '取消选择' : '选择'">
+                <FormCheckbox
+                  :model-value="isSelected(item.id)"
+                  :disabled="busy"
+                  :aria-label="`选择规则 ${item.name}`"
+                  @change="toggleSelect(item.id)" />
+              </label>
+              <div class="module-rule-main">
+                <div class="module-rule-title">
+                  <span class="method-chip" :class="methodClass(item)">{{ authRuleMethodText(item) }}</span>
+                  <strong>{{ item.name || item.route }}</strong>
+                  <span class="type-chip" :class="typeClass(item)">{{ authRuleTypeLabel(item) }}</span>
+                </div>
+                <div class="module-rule-sub">
+                  <code>{{ item.route }}</code>
+                  <span v-if="item.remark"><i class="bi bi-sticky" /> {{ item.remark }}</span>
+                  <span><i class="bi bi-clock" /> {{ timeText(item) }}</span>
+                  <span class="hash-text">#{{ item.hash }}</span>
+                </div>
+              </div>
+              <div class="row-actions">
+                <template v-if="trash">
+                  <button class="btn btn-ghost btn-sm" title="恢复" :disabled="busy" @click="restore(item)"><i class="bi bi-arrow-counterclockwise" /></button>
+                  <button class="btn btn-ghost btn-sm danger" title="彻底删除" :disabled="busy" @click="askForceDelete(item)"><i class="bi bi-x-octagon" /></button>
+                </template>
+                <template v-else>
+                  <button class="btn btn-ghost btn-sm" title="编辑" :disabled="busy" @click="openEdit(item)"><i class="bi bi-pencil" /></button>
+                  <button class="btn btn-ghost btn-sm danger" title="删除" :disabled="busy" @click="askRemove(item)"><i class="bi bi-trash" /></button>
+                </template>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+
       <Pagination
-        v-if="!loading && total > 0"
+        v-if="viewMode === 'table' && !loading && total > 0"
         :current="page"
         :total="total"
         :page-size="pageSize"
@@ -273,15 +347,9 @@
         <p class="form-hint">格式：<code>/api/控制器/方法</code>；修改后 hash 会重新计算</p>
       </div>
 
-      <div class="form-grid">
-        <div class="form-item">
-          <label class="form-label">费用（cost）</label>
-          <FormInput v-model="edit.cost" type="number" min="0" step="1" placeholder="默认 1" />
-        </div>
-        <div class="form-item">
-          <label class="form-label">备注</label>
-          <FormInput v-model="edit.remark" type="text" placeholder="可选" />
-        </div>
+      <div class="form-item">
+        <label class="form-label">备注</label>
+        <FormInput v-model="edit.remark" type="text" placeholder="可选" />
       </div>
     </AdminFormDialog>
 
@@ -312,7 +380,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 规则类型共三种：common（中间件直接放行）/ login（需登录）/ default（需对应权限点）；
  *   早期初始化数据误用过 type=root，中间件从未对其特殊判定（行为等同 default），
  *   种子数据已统一为 default，老库由 model.normalizeAuthRuleTypes 在迁移时纠正；
- * - 允许字段只有 cost/name/route/method/type/remark/json/text；
+ * - 允许字段只有 name/route/method/type/remark/json/text；
  * - **hash 由后端按 [METHOD]route 计算**，前端不传；改动 method/route 会让 hash 变化，
  *   已授权分组需要重新配置（已在界面提示）；
  * - 名称为空时后端会用路由兜底，避免规则树按名称分组解析失败；
@@ -342,6 +410,9 @@ import {
   AUTH_RULE_SEARCH_FIELDS,
   authRuleTypeLabel,
   authRuleTypeKey,
+  authRuleModuleKey,
+  authRuleModuleMeta,
+  authRuleModuleOrder,
   authRuleMethodText,
   authRuleWhereJSON,
   sanitizeAuthRuleKeyword
@@ -362,6 +433,11 @@ const sortOptions = [
 
 // ===== 列表 =====
 const list = ref([])
+// 分组视图不受服务端分页限制：单独保存全部匹配规则
+const moduleList = ref([])
+const moduleLoading = ref(false)
+const viewMode = ref('module')
+const expandedModules = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
@@ -388,7 +464,6 @@ const edit = reactive({
   method: 'GET',
   route: '',
   type: 'default',
-  cost: 1,
   remark: ''
 })
 
@@ -468,27 +543,61 @@ function pickType(type) {
 }
 
 // ---------- 列表 ----------
+function buildListParams(p, limit) {
+  const params = {
+    page: p,
+    limit,
+    field: AUTH_RULE_FIELD,
+    order: trash.value ? 'delete_time desc' : sortKey.value
+  }
+  if (trash.value) params.onlyTrashed = true
+
+  const where = authRuleWhereJSON(typeFilter.value, methodFilter.value)
+  if (where) params.where = where
+
+  const kw = sanitizeAuthRuleKeyword(searchKey.value)
+  if (kw) {
+    const field = AUTH_RULE_SEARCH_FIELDS.some((f) => f.value === searchField.value) ? searchField.value : 'name'
+    params.like = `${field}|${kw}`
+  }
+  return params
+}
+
+// 分组视图要展示完整数据：按固定大小翻页拉完，再交给前端按模块归类
+async function loadAllModuleRules() {
+  moduleLoading.value = true
+  try {
+    const limit = 200
+    const rows = []
+    for (let p = 1; p <= 50; p += 1) {
+      const res = await listAuthRules(buildListParams(p, limit))
+      const batch = res.data?.data || []
+      rows.push(...batch)
+      const count = Number(res.data?.count || 0)
+      if (batch.length < limit || rows.length >= count) break
+    }
+    moduleList.value = rows
+  } catch {
+    moduleList.value = []
+  } finally {
+    moduleLoading.value = false
+    if (!expandedModules.value.length && moduleGroups.value.length) {
+      expandedModules.value = [moduleGroups.value[0].key]
+    }
+  }
+}
+
 async function load() {
   loading.value = true
   try {
-    const params = {
-      page: page.value,
-      limit: pageSize.value,
-      field: AUTH_RULE_FIELD,
-      order: trash.value ? 'delete_time desc' : sortKey.value
-    }
-    if (trash.value) params.onlyTrashed = true
-
-    const where = authRuleWhereJSON(typeFilter.value, methodFilter.value)
-    if (where) params.where = where
-
-    const kw = sanitizeAuthRuleKeyword(searchKey.value)
-    if (kw) {
-      const field = AUTH_RULE_SEARCH_FIELDS.some((f) => f.value === searchField.value) ? searchField.value : 'name'
-      params.like = `${field}|${kw}`
+    if (viewMode.value === 'module') {
+      await loadAllModuleRules()
+      total.value = moduleList.value.length
+      clearSelection()
+      return
     }
 
-    const res = await listAuthRules(params)
+    const res = await listAuthRules(buildListParams(page.value, pageSize.value))
     list.value = res.data?.data || []
     total.value = res.data?.count || 0
     clearSelection()
@@ -498,6 +607,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function switchView(next) {
+  if (viewMode.value === next) return
+  viewMode.value = next
+  await load()
 }
 
 function reload() {
@@ -529,6 +644,56 @@ function changePage(p) {
 const selectedSet = computed(() => new Set(selectedIds.value))
 const pageAllSelected = computed(() => list.value.length > 0 && list.value.every((i) => selectedSet.value.has(i.id)))
 const someSelected = computed(() => selectedIds.value.length > 0 && !pageAllSelected.value)
+
+// 当前页按模块分组（展示层视角，不改变分页与后端数据）
+const moduleGroups = computed(() => {
+  const map = new Map()
+  for (const item of moduleList.value) {
+    const key = authRuleModuleKey(item)
+    const meta = authRuleModuleMeta(key)
+    if (!map.has(key)) {
+      map.set(key, { key, label: meta.label, icon: meta.icon, items: [], selectedCount: 0 })
+    }
+    const group = map.get(key)
+    group.items.push(item)
+    if (selectedSet.value.has(item.id)) group.selectedCount += 1
+  }
+  const groups = [...map.values()]
+  groups.forEach((group) => {
+    group.allChecked = group.items.length > 0 && group.selectedCount === group.items.length
+    group.someChecked = group.selectedCount > 0 && !group.allChecked
+  })
+  return groups.sort(
+    (a, b) => authRuleModuleOrder(a.key) - authRuleModuleOrder(b.key) || a.key.localeCompare(b.key)
+  )
+})
+
+function isModuleOpen(key) {
+  return expandedModules.value.includes(key)
+}
+
+function toggleModuleOpen(key) {
+  const next = new Set(expandedModules.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedModules.value = [...next]
+}
+
+function expandAllModules() {
+  expandedModules.value = moduleGroups.value.map((group) => group.key)
+}
+
+function collapseAllModules() {
+  expandedModules.value = []
+}
+
+function toggleModule(group) {
+  const ids = group.items.map((item) => item.id)
+  const next = new Set(selectedIds.value)
+  const allChecked = ids.length > 0 && ids.every((id) => next.has(id))
+  ids.forEach((id) => (allChecked ? next.delete(id) : next.add(id)))
+  selectedIds.value = [...next]
+}
 
 const selectAllRef = ref(null)
 
@@ -562,7 +727,6 @@ function resetEdit() {
   edit.method = 'GET'
   edit.route = ''
   edit.type = 'default'
-  edit.cost = 1
   edit.remark = ''
 }
 
@@ -577,7 +741,6 @@ function openEdit(item) {
   edit.method = authRuleMethodText(item)
   edit.route = item.route || ''
   edit.type = String(item.type || 'default')
-  edit.cost = Number(item.cost ?? 1)
   edit.remark = item.remark || ''
   edit.visible = true
 }
@@ -588,18 +751,11 @@ async function save() {
     toast.warning('请输入路由')
     return
   }
-  const cost = Number(String(edit.cost).trim())
-  if (!Number.isInteger(cost) || cost < 0) {
-    toast.warning('费用必须为不小于 0 的整数')
-    return
-  }
-
   const payload = {
     name: edit.name.trim(),
     method: String(edit.method || 'GET').toUpperCase(),
     route,
     type: edit.type,
-    cost,
     remark: edit.remark.trim()
   }
   if (edit.id) payload.id = edit.id
@@ -765,6 +921,126 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.view-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg-muted);
+}
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.view-switch button.is-active {
+  background: var(--bg-card);
+  color: var(--primary-deep);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.module-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.module-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.module-toolbar > div {
+  display: flex;
+  gap: 6px;
+}
+.module-card {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.module-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-muted);
+}
+.module-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.module-title code {
+  color: var(--text-light);
+  font-size: 11px;
+}
+.module-title > span {
+  margin-left: auto;
+  color: var(--text-light);
+  font-size: 11px;
+}
+.module-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.module-rules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.module-rules li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.module-rules li.is-selected {
+  background: var(--accent-soft);
+}
+.module-rule-main {
+  flex: 1;
+  min-width: 0;
+}
+.module-rule-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.module-rule-title strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.module-rule-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-light);
+}
+.module-rule-sub code {
+  color: var(--text-muted);
 }
 
 /* ---------- 概览 ---------- */
@@ -1008,11 +1284,6 @@ onMounted(() => {
 }
 .cell-type {
   width: 108px;
-}
-.cell-num {
-  width: 72px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .cell-act {
   width: 96px;

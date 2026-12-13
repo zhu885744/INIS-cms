@@ -172,9 +172,7 @@
 {
     "code": 200,
     "msg": "数据请求成功！",
-    "data": {
-        "cost": 1000
-    }
+    "data": {}
 }
 ```
 
@@ -270,7 +268,6 @@
 | 参数名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `id` | int | 否 | 规则ID，为空时新增 |
-| `cost` | int | 否 | 资源消耗值 |
 | `name` | string | **是** | 规则名称 |
 | `route` | string | **是** | 路由路径 |
 | `method` | string | **是** | HTTP方法（GET/POST/PUT/DELETE） |
@@ -302,7 +299,6 @@
 
 | 参数名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `cost` | int | 否 | 资源消耗值 |
 | `name` | string | **是** | 规则名称 |
 | `route` | string | **是** | 路由路径 |
 | `method` | string | **是** | HTTP方法（GET/POST/PUT/DELETE） |
@@ -339,7 +335,6 @@
 | 参数名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `id` | int | **是** | 规则ID |
-| `cost` | int | 否 | 资源消耗值 |
 | `name` | string | 否 | 规则名称 |
 | `route` | string | 否 | 路由路径 |
 | `method` | string | 否 | HTTP方法 |

@@ -57,16 +57,14 @@ const router = createRouter({
   }
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to, from) => {
   progressStart()
 
   // 需要登录：本地没有登录态就跳统一登录入口，登录成功后凭 redirect 回后台
   if (to.matched.some((r) => r.meta?.auth)) {
     const userStr = localStorage.getItem('blog_user')
     if (!userStr || userStr === 'null') {
-      // 认证页现在由 admin 自己提供，直接用路由跳转，避免整页刷新
-      next({ name: 'login', query: { redirect: to.fullPath } })
-      return
+      return { name: 'login', query: { redirect: to.fullPath } }
     }
   }
 
@@ -90,17 +88,18 @@ router.beforeEach(async (to, from, next) => {
 
     if (!allowed) {
       toast.warning('当前账号没有后台权限')
-      // 后台是独立应用，直接整页回站点首页，避免在 admin 路由里绕圈
-      window.location.assign('/')
-      return
+      // 不能 window.location.assign('/')：admin 的 '/' 会重定向回 /admin/dashboard，
+      // guard 会再次执行并形成死循环；直接中止当前导航即可。
+      progressDone()
+      return false
     }
 
     // 后台管理会话（cookie INIS_ADMIN_TOKEN）不再在进入时预检：
     // 统一登录入口登录时已一并签发；过期后才需要重新验证，
-    // 由接口返回 { code: 401, auth: 'admin' } → 密码弹窗兜底（见 shared/api/request.js）。
+    // 由接口返回 { code: 401, auth: 'admin' } → 密码弹窗兜底（见 api/request.js）。
   }
 
-  next()
+  return true
 })
 
 router.afterEach((to) => {
