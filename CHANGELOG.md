@@ -1,12 +1,12 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
-## INIS-cms v1.1.5「未发布」
+## INIS-cms v1.1.5
 
 ### 新增
 
 - 新增主题包管理：后台「主题管理」可上传 zip 安装、预览、启用与卸载，站点整套切换前端产物（`themes/<key>/theme.json` + `dist`）
-- 新增 `/theme-preview/:key`：主题列表展示清单里的预览图，缺图时前端显示占位
 - 新增系统级认证与安装页：`/auth/*` 与 `/install` 由 admin 产物提供，不依赖任何前台主题
+- 安装向导创建管理员时邮箱必填，并支持填写昵称
 - 新增后台「菜单设置」：多菜单组、主菜单标记与克隆，菜单项支持内容类型、层级与拖拽排序
 - 新增主题设置：主题在 theme.json 声明设置表单，启用后可在「主题管理」里打开并保存配置
 
@@ -31,19 +31,22 @@
 - 前台登录会话 cookie 改为 `HttpOnly + SameSite=Lax`，HTTPS 下加 `Secure`；前端不再用 JS 写同名 cookie
 - 代理接口写方法（POST/PUT/PATCH/DELETE）改为需要权限点，GET 保留登录可用并加每用户每分钟 60 次限流
 - 找回密码的短信 / 邮件发送统一 60 秒、每日 10 次频控
+- 安装向导初始化数据库前新增步骤创建管理员账号
 
 ### 修复
 
 - 修复找回密码入口分裂：统一走 `/auth/forgot`，旧后台地址自动跳转
 - 修复评论等模块点击登录 / 注册报 `openAuth is not a function`：补齐缺失的 `openAuth` 导入
 - 修复本地后台开发登录被拒 403「跨站请求被拒绝」：dev 代理同步改写 Origin 以匹配后端同源校验
+- 修复安装完成后弹出「登录状态异常，需要手动清除」：安装完成即清理本地残留登录态
+- 加固安装接口：已安装后禁止写安装状态，DSN 改驱动构造并真实 Ping，lock 前校验超管，串行化安装流程
+- 修复后台会话过期时同时弹出「登录已过期」提示：解锁期间静默处理 check-token 的 401
 - 修复 `/goods` 不显示装扮商城、装扮兑换 / 佩戴被已废弃的 `enabled` 开关拦住：前后端统一按恒开启处理
 - 修复佩戴装扮仍报「头衔功能未开启」：归一化删掉旧 `enabled` 键后空值被当成 0，佩戴不再读取该废弃开关
 - 修复 gopls 打开 `admin_embed.go` / `theme_embed.go` 提示找不到包：工作区固定传 `-tags=embed`
 - 修复站点白屏且控制台报 `Cannot read properties of undefined (reading '_s')`：子工程残留的独立 `node_modules` 会让 vue / pinia 各打两份，构建时强制只解析根依赖
 - 修复本地 `go run main.go` 不显示前端：未内嵌构建时改为直接读取 `theme/dist` 产物
 - 修复安装向导可被远程抢装：`/dev/install/*` 增加一次性安装令牌，安装完成后自动作废
-- 修复新装站点默认管理员口令固定为 `admin123456`：改为安装时由用户自行填写管理员账号与密码，并校验长度与字母数字组合
 - 修复安装参数未转义写入 `database.toml`：增加 TOML 转义与地址 / 端口 / 编码校验
 - 修复 SVG 上传的存储型 XSS：默认不再允许 svg，SVG 静态响应加 CSP sandbox 与 nosniff
 - 修复普通登录无失败锁定、账号可枚举：IP + 账号双维度 15 分钟 10 次锁定，登录与找回密码文案统一

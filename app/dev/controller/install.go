@@ -1,15 +1,20 @@
 package controller
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"inis/app/facade"
 	"inis/app/model"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	mysqldriver "github.com/go-sql-driver/mysql"
 	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
 	"gorm.io/driver/mysql"
@@ -21,12 +26,11 @@ type Install struct {
 }
 
 const (
-	defaultHostPort = 3306
-	defaultCharset  = "utf8mb4"
-	defaultHostName = "localhost"
-	databaseConfigFile = "config/database.toml"
-	installLockFile    = "install.lock"
-	defaultAdminEmail   = "admin@admin.com"
+	defaultHostPort      = 3306
+	defaultCharset       = "utf8mb4"
+	defaultHostName      = "localhost"
+	databaseConfigFile   = "config/database.toml"
+	installLockFile      = "install.lock"
 	defaultAdminNickname = "系统管理员"
 	// adminPasswordMin / adminPasswordMax 管理员密码长度（安装时由用户自行填写）
 	adminPasswordMin = 8
@@ -39,7 +43,40 @@ var (
 	dbCharsetPattern = regexp.MustCompile(`^[A-Za-z0-9_]{1,32}$`)
 	// adminAccountPattern 管理员账号：与用户表 validator 的口径一致（字母数字，4-32 位）
 	adminAccountPattern = regexp.MustCompile(`^[A-Za-z0-9]{4,32}$`)
+	// adminEmailPattern 管理员邮箱：安装页必填，格式宽松但必须像邮箱
+	adminEmailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 )
+
+// installMu - 安装流程串行化：并发点「初始化」时不能各建一个管理员，
+// 也不能让 connect-db / lock 与 init-db 交叉写配置和数据库。
+var installMu sync.Mutex
+
+// guardInstalled - 安装完成后禁止再次调用写安装状态的接口
+//
+// 不拦截 check / INDEX：安装页自身需要它们显示「已安装」状态。
+func (this *Install) guardInstalled(ctx *gin.Context) bool {
+	if facade.Installed() {
+		this.json(ctx, nil, facade.Lang(ctx, "系统已安装，如需重装请先删除配置"), DefaultErrorCode)
+		return true
+	}
+	return false
+}
+
+// hasUnsafeChar - TOML / DSN 里都不能静默丢弃的字符
+//
+// 控制字符会被 tomlSafe 丢掉，导致用户填的密码与最终写入的不一致；
+// "${" 会触发 utils.Replace 的二次替换。两类都直接拒绝，给出明确提示。
+func hasUnsafeChar(value string) bool {
+	if strings.Contains(value, "${") {
+		return true
+	}
+	for _, char := range value {
+		if char < 0x20 || char == 0x7f {
+			return true
+		}
+	}
+	return false
+}
 
 // tomlSafe - TOML 基本字符串转义
 //
@@ -131,6 +168,12 @@ func (this *Install) INDEX(ctx *gin.Context) {
 
 // connectDB - 连接数据库
 func (this *Install) connectDB(ctx *gin.Context) {
+	installMu.Lock()
+	defer installMu.Unlock()
+	if this.guardInstalled(ctx) {
+		return
+	}
+
 	params := this.params(ctx, map[string]any{
 		"hostport": defaultHostPort,
 		"charset":  defaultCharset,
@@ -167,33 +210,52 @@ func (this *Install) connectDB(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "数据库连接信息过长！"), DefaultErrorCode)
 		return
 	}
-
-	// 构建 DSN
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=%s&parseTime=True&loc=Local",
-		username, password, hostname, hostport, database, charset)
-
-	// 连接数据库
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
-	if err != nil {
-		this.json(ctx, nil, fmt.Sprintf("数据库连接失败：%v", err.Error()), DefaultErrorCode)
+	if hasUnsafeChar(username) || hasUnsafeChar(database) || hasUnsafeChar(password) {
+		this.json(ctx, nil, facade.Lang(ctx, "数据库连接信息包含不可用字符（控制字符或 ${ 占位符）！"), DefaultErrorCode)
 		return
 	}
 
-	// 测试连接并关闭
+	// 用驱动构造器生成 DSN：@ : / ? ( 等字符由驱动转义，不能再手拼
+	driverConfig := mysqldriver.Config{
+		User:                 username,
+		Passwd:               password,
+		Net:                  "tcp",
+		Addr:                 net.JoinHostPort(hostname, hostport),
+		DBName:               database,
+		Params:               map[string]string{"charset": charset},
+		ParseTime:            true,
+		Loc:                  time.Local,
+		AllowNativePasswords: true,
+	}
+
+	// gorm.Open 是懒连接，必须显式 Ping 才是真的「测试连接」
+	db, err := gorm.Open(mysql.New(mysql.Config{DSN: driverConfig.FormatDSN()}), &gorm.Config{})
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "数据库连接失败：%v", err.Error()), DefaultErrorCode)
+		return
+	}
+
 	sqlDB, err := db.DB()
 	if err != nil {
-		this.json(ctx, nil, fmt.Sprintf("数据库连接失败：%v", err.Error()), DefaultErrorCode)
+		this.json(ctx, nil, facade.Lang(ctx, "数据库连接失败：%v", err.Error()), DefaultErrorCode)
 		return
 	}
 	defer func(sqlDB *sql.DB) {
 		_ = sqlDB.Close()
 	}(sqlDB)
 
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := sqlDB.PingContext(pingCtx); err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "数据库连接失败：%v", err.Error()), DefaultErrorCode)
+		return
+	}
+
 	// 创建配置文件
 	//
 	// 所有用户输入都走 tomlSafe：TOML 基本字符串里的引号 / 反斜杠 / 换行必须转义，
 	// 否则一个带换行的密码就能往 database.toml 里注入额外配置行。
-	utils.File().Save(strings.NewReader(utils.Replace(facade.TempDatabase, map[string]any{
+	item := utils.File().Save(strings.NewReader(utils.Replace(facade.TempDatabase, map[string]any{
 		"${mysql.hostname}": tomlSafe(hostname),
 		"${mysql.hostport}": tomlSafe(hostport),
 		"${mysql.username}": tomlSafe(username),
@@ -202,12 +264,26 @@ func (this *Install) connectDB(ctx *gin.Context) {
 		"${mysql.charset}":  tomlSafe(charset),
 		"${mysql.migrate}":  "true",
 	})), databaseConfigFile)
+	if item.Error != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "写入数据库配置失败：%v", item.Error.Error()), DefaultErrorCode)
+		return
+	}
 
 	this.json(ctx, nil, facade.Lang(ctx, defaultResponseMsg), DefaultSuccessCode)
 }
 
 // initDB - 初始化数据库
 func (this *Install) initDB(ctx *gin.Context) {
+	installMu.Lock()
+	defer installMu.Unlock()
+	if this.guardInstalled(ctx) {
+		return
+	}
+	if !utils.File().Exist(databaseConfigFile) {
+		this.json(ctx, nil, facade.Lang(ctx, "请先完成数据库配置！"), DefaultErrorCode)
+		return
+	}
+
 	defer func() {
 		if err := recover(); err != nil {
 			this.json(ctx, nil, fmt.Sprintf("数据库初始化失败：%v", err), DefaultInternalServerErrorCode)
@@ -215,14 +291,31 @@ func (this *Install) initDB(ctx *gin.Context) {
 		}
 	}()
 
-	// 管理员账号与密码由安装页填写
+	// 管理员账号 / 密码 / 邮箱 / 昵称由安装页填写
 	params := this.params(ctx)
 	account := strings.TrimSpace(cast.ToString(params["admin_account"]))
 	password := cast.ToString(params["admin_password"])
+	email := strings.TrimSpace(cast.ToString(params["admin_email"]))
+	nickname := strings.TrimSpace(cast.ToString(params["admin_nickname"]))
+	if nickname == "" {
+		nickname = defaultAdminNickname
+	}
 
 	// 先校验参数再建表：否则表建完了却发现账号不合规，会留下「装了半个」的库
 	if !adminAccountPattern.MatchString(account) {
 		this.json(ctx, nil, "管理员账号需为 4-32 位字母或数字！", DefaultErrorCode)
+		return
+	}
+	if email == "" {
+		this.json(ctx, nil, "管理员邮箱不能为空！", DefaultErrorCode)
+		return
+	}
+	if len([]rune(email)) > 128 || !adminEmailPattern.MatchString(email) {
+		this.json(ctx, nil, "管理员邮箱格式不正确或超过 128 字符！", DefaultErrorCode)
+		return
+	}
+	if len([]rune(nickname)) > 32 {
+		this.json(ctx, nil, "管理员昵称不能超过 32 字符！", DefaultErrorCode)
 		return
 	}
 	if msg := validateAdminPassword(password); msg != "" {
@@ -237,7 +330,7 @@ func (this *Install) initDB(ctx *gin.Context) {
 	model.InitTable()
 
 	// 创建安装页指定的超级管理员
-	if err := this.createAdmin(account, password); err != nil {
+	if err := this.createAdmin(account, password, email, nickname); err != nil {
 		this.json(ctx, nil, err.Error(), DefaultErrorCode)
 		return
 	}
@@ -245,6 +338,8 @@ func (this *Install) initDB(ctx *gin.Context) {
 	fmt.Printf("\n[inis] ============================================\n")
 	fmt.Printf("[inis] 超级管理员账号已创建\n")
 	fmt.Printf("[inis]   账号：%s\n", account)
+	fmt.Printf("[inis]   邮箱：%s\n", email)
+	fmt.Printf("[inis]   昵称：%s\n", nickname)
 	fmt.Printf("[inis]   密码：安装时自行填写，仅安装者本人知道\n")
 	fmt.Printf("[inis] 如忘记密码，可到数据库重置或重新安装。\n")
 	fmt.Printf("[inis] ============================================\n\n")
@@ -252,10 +347,10 @@ func (this *Install) initDB(ctx *gin.Context) {
 	this.json(ctx, map[string]any{"admin_account": account}, facade.Lang(ctx, defaultResponseMsg), DefaultSuccessCode)
 }
 
-// createAdmin - 按安装页填写的账号与密码创建超级管理员
+// createAdmin - 按安装页填写的账号 / 密码 / 邮箱 / 昵称创建超级管理员
 //
 // 只建账号，不返回明文密码：密码是用户自己填的，服务端不需要回显。
-func (this *Install) createAdmin(account, password string) (err error) {
+func (this *Install) createAdmin(account, password, email, nickname string) (err error) {
 	defer func() {
 		if item := recover(); item != nil {
 			err = fmt.Errorf("创建管理员失败：%v", item)
@@ -263,19 +358,26 @@ func (this *Install) createAdmin(account, password string) (err error) {
 	}()
 
 	table := model.Users{}
-	if row, _ := facade.DB.Model(&model.Users{}).WithTrashed().Where("account", account).Find(); row != nil {
-		// 重试 / 重复初始化：账号已经是超级管理员就直接算成功，否则提示换一个，
-		// 避免把库里已有的普通用户意外提权，也避免刷新页面后卡在第三步。
+	if row, _ := facade.DB.Model(&model.Users{}).WithTrashed().Where("account", account).Find(); !utils.Is.Empty(row) {
+		// 重试 / 重复初始化：账号已经是超级管理员时同步更新本页填写的信息再算成功，
+		// 否则提示换一个，避免把库里已有的普通用户意外提权。
 		if uid := cast.ToInt(row["id"]); uid > 0 && model.IsRootAdmin(uid) {
+			if _, updateErr := facade.DB.Model(&model.Users{}).Where("id", uid).Update(map[string]any{
+				"email":    email,
+				"nickname": nickname,
+				"password": utils.Password.Create(password),
+			}); updateErr != nil {
+				return fmt.Errorf("更新管理员信息失败：%v", updateErr)
+			}
 			return nil
 		}
 		return fmt.Errorf("账号 %s 已存在，请更换一个！", account)
 	}
 
 	table.Account = account
-	table.Email = defaultAdminEmail
+	table.Email = email
 	table.Password = utils.Password.Create(password)
-	table.Nickname = defaultAdminNickname
+	table.Nickname = nickname
 
 	if _, createErr := facade.DB.Model(&table).Create(&table); createErr != nil {
 		facade.Log.Error(map[string]any{
@@ -302,8 +404,32 @@ func (this *Install) createAdmin(account, password string) (err error) {
 // 安装状态现在写在 config/app.toml 的 [app] installed 开关里（见 facade.Installed），
 // 不再依赖根目录那个空的 install.lock。这里只改配置，不改数据库。
 func (this *Install) lock(ctx *gin.Context) {
+	installMu.Lock()
+	defer installMu.Unlock()
+	if this.guardInstalled(ctx) {
+		return
+	}
 	if ok := utils.File().Exist(databaseConfigFile); !ok {
 		this.json(ctx, nil, facade.Lang(ctx, "请先完成数据库配置！"), DefaultErrorCode)
+		return
+	}
+
+	// 不能只凭 database.toml 存在就标记已安装：必须真的有超级管理员，否则装完谁都登不进去
+	facade.WatchDB(false)
+	users, err := facade.DB.Model(&model.Users{}).Select()
+	if err != nil || len(users) == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "未找到任何用户，请先完成管理员初始化！"), DefaultErrorCode)
+		return
+	}
+	hasRootAdmin := false
+	for _, row := range users {
+		if model.IsRootAdmin(cast.ToInt(row["id"])) {
+			hasRootAdmin = true
+			break
+		}
+	}
+	if !hasRootAdmin {
+		this.json(ctx, nil, facade.Lang(ctx, "未找到超级管理员，请先完成管理员初始化！"), DefaultErrorCode)
 		return
 	}
 

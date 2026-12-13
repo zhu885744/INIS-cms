@@ -22,18 +22,19 @@ const pick = (key, buildTime) => {
 const trimEnd = (url) => url.replace(/\/+$/, '')
 
 /**
- * 是否运行在后台产物里（后端把后台固定托管在 /admin）
+ * 是否运行在 admin 产物提供的系统页里
  *
- * 后台永远由后端自己托管，所以接口默认同源；打包时的 VITE_API_URI 是给
- * 「站点静态托管在别处」用的，后台照抄会变成跨域：CORS 拦掉 check-token / admin-check 后，
- * 守卫会判定「没有后台会话」并直接回首页，用户连密码框都看不到。
- * 运行时配置里显式写了 apiUri / socketUri 仍以它为准（后台反代到别的后端时用）。
+ * admin 产物不只服务 /admin，还服务 /auth/*（统一认证页）与 /install（安装向导）。
+ * 这些页面都由当前后端托管，接口必须默认同源；否则打包时的 VITE_API_URI 会把
+ * 新部署站点（如 bbs.zhuxu.asia）的请求打回旧域名，触发 CORS / Network Error。
+ * 运行时配置里显式写了 apiUri / socketUri 仍以它为准（反代到别的后端时用）。
  */
-const IS_ADMIN_PANEL = typeof window !== 'undefined' && /^\/admin(\/|$)/.test(window.location.pathname)
+const IS_SYSTEM_PAGE =
+  typeof window !== 'undefined' && /^\/(admin|auth|install)(\/|$)/.test(window.location.pathname)
 
 /** 后端根地址，空字符串表示与当前站点同源 */
 export const API_URI = trimEnd(
-  pick('apiUri', IS_ADMIN_PANEL ? '' : import.meta.env.VITE_API_URI)
+  pick('apiUri', IS_SYSTEM_PAGE ? '' : import.meta.env.VITE_API_URI)
 )
 
 /** 接口基址（统一 /api 前缀），空 API_URI 时退化为同源相对路径 */
@@ -45,7 +46,7 @@ export const API_ROOT_URL = API_URI
 /** socket 地址，空字符串表示同源（后台与接口同样默认同源） */
 export const SOCKET_URI = pick(
   'socketUri',
-  IS_ADMIN_PANEL ? '' : import.meta.env.VITE_SOCKET
+  IS_SYSTEM_PAGE ? '' : import.meta.env.VITE_SOCKET
 )
 
 /**

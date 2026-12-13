@@ -5,7 +5,7 @@ import { cache } from '@/utils/cache'
 import { toast } from '@/utils/toast'
 import { useSiteStore } from '@/stores/site'
 import { useNotificationStore } from '@/stores/notification'
-import { logoutState } from '@/utils/authFlow'
+import { adminUnlockState, logoutState } from '@/utils/authFlow'
 import { getAppRouter } from '@/router/registry'
 
 const TOKEN_KEY = 'blog_user'
@@ -212,7 +212,8 @@ export const useUserStore = defineStore('user', () => {
         return true
       }
       clear()
-      if (!silent) toast.error('登录已过期，请重新登录')
+      // 后台会话过期时会走密码弹窗重签，check-token 的 401 是流程的一部分，不再重复提示
+      if (!silent && !adminUnlockState.active) toast.error('登录已过期，请重新登录')
       return false
     } catch {
       return false

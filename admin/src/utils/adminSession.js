@@ -15,6 +15,8 @@
  *     本模块只做状态与流程，不 import 任何组件，避免与 request.js 形成循环依赖。
  */
 
+import { adminUnlockState } from './authFlow'
+
 // 并发保护：同时有多个请求拿到 401 时只弹一次密码框
 let unlockPromise = null
 
@@ -40,11 +42,13 @@ export function unlockAdminSession(message) {
   if (unlockPromise) return unlockPromise
   if (typeof unlockHandler !== 'function') return Promise.resolve(false)
 
+  adminUnlockState.active = true
   unlockPromise = Promise.resolve(unlockHandler(message))
     .then((ok) => !!ok)
     .catch(() => false)
     .finally(() => {
       unlockPromise = null
+      adminUnlockState.active = false
     })
 
   return unlockPromise

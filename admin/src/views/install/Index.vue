@@ -135,7 +135,7 @@
           <!-- 3. 初始化数据 + 创建管理员 -->
           <section v-else-if="current === 3" class="install-step">
             <p class="install-desc">
-              接下来会创建全部数据表，并按你填写的账号密码创建超级管理员。账号密码请务必记住，系统不会再次显示。
+              接下来会创建全部数据表，并按你填写的账号密码创建超级管理员；邮箱必填，昵称可选。账号密码请务必记住，系统不会再次显示。
             </p>
 
             <form class="install-form" @submit.prevent="initDB">
@@ -147,6 +147,25 @@
                   required
                   autocomplete="off"
                   placeholder="4-32 位字母或数字" />
+              </label>
+              <label class="form-item">
+                <span class="form-label">管理员昵称（可选）</span>
+                <FormInput
+                  v-model="admin.nickname"
+                  type="text"
+                  maxlength="32"
+                  autocomplete="off"
+                  placeholder="留空默认「系统管理员」" />
+              </label>
+              <label class="form-item">
+                <span class="form-label">管理员邮箱 *</span>
+                <FormInput
+                  v-model="admin.email"
+                  type="email"
+                  required
+                  maxlength="128"
+                  autocomplete="off"
+                  placeholder="请输入管理员邮箱" />
               </label>
               <label class="form-item">
                 <span class="form-label">管理员密码</span>
@@ -227,6 +246,15 @@ import FormInput from '@/components/form/FormInput.vue'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { installCheck, installConnectDB, installInfo, installInitDB, installLock } from '@/api/install'
+import { useUserStore } from '@/stores/user'
+import { clearLocalAuthData } from '@/utils/authDialog'
+
+// 新站点安装前后可能是同一浏览器：本地残留旧站的 token 会在装完第一次进首页时
+// 被 check-token 判成「登录态异常」，弹 require manual clear 的框。安装完成即清掉。
+function clearStaleSession() {
+  useUserStore().clear()
+  clearLocalAuthData()
+}
 
 const steps = [
   { step: 1, label: '环境检查' },
@@ -250,7 +278,7 @@ const locked = ref(false)
 // installToken：安装令牌（服务端启动日志里打印，安装页必填）
 const installToken = ref('')
 // admin：安装时由用户自行创建的管理员账号与密码（不随机生成、不回显）
-const admin = reactive({ account: '', password: '', confirm: '' })
+const admin = reactive({ account: '', nickname: '', email: '', password: '', confirm: '' })
 
 const form = reactive({
   hostname: 'localhost',
@@ -332,6 +360,7 @@ async function check(manual = false) {
     }
 
     if (res?.data) {
+      clearStaleSession()
       installed.value = true
       showMessage('系统已完成安装', 'success')
       return
@@ -377,6 +406,20 @@ async function initDB() {
     showMessage('管理员账号需为 4-32 位字母或数字', 'danger')
     return
   }
+  const nickname = admin.nickname.trim() || '系统管理员'
+  if (nickname.length > 32) {
+    showMessage('管理员昵称不能超过 32 字符', 'danger')
+    return
+  }
+  const email = admin.email.trim()
+  if (!email) {
+    showMessage('请填写管理员邮箱', 'danger')
+    return
+  }
+  if (email.length > 128 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showMessage('管理员邮箱格式不正确或超过 128 字符', 'danger')
+    return
+  }
   if (admin.password.length < 8 || admin.password.length > 32) {
     showMessage('管理员密码长度需为 8-32 位', 'danger')
     return
@@ -394,7 +437,12 @@ async function initDB() {
   showMessage('正在初始化，请稍候…', 'info')
   try {
     const res = await installInitDB(
-      { admin_account: account, admin_password: admin.password },
+      {
+        admin_account: account,
+        admin_password: admin.password,
+        admin_email: email,
+        admin_nickname: nickname
+      },
       installToken.value
     )
     if (res?.code === 200) {
@@ -419,6 +467,7 @@ async function lock() {
   try {
     const res = await installLock(installToken.value)
     if (res?.code === 200) {
+      clearStaleSession()
       locked.value = true
       showMessage('安装完成', 'success')
       return

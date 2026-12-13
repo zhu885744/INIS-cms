@@ -20,4 +20,14 @@ export const logoutState = {
   active: false
 }
 
+/**
+ * 后台管理会话重新验证期间置位。
+ *
+ * 这时 check-token 仍可能拿到 401，属于「后台会话过期」流程的一部分，
+ * 不该再弹「登录已过期，请重新登录」把用户赶走（password 弹窗已经在等输入）。
+ */
+export const adminUnlockState = {
+  active: false
+}
+
 export default logoutState
