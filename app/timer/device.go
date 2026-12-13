@@ -2,9 +2,10 @@ package timer
 
 import (
 	"inis/app/facade"
+	"time"
 )
 
-type DeviceStruct struct {}
+type DeviceStruct struct{}
 
 var Device *DeviceStruct
 
@@ -14,5 +15,5 @@ func (this *DeviceStruct) Run() {
 	go facade.Comm.Device()
 
 	// 每30分钟执行一次
-	_ = Timer.Every(30).Minutes().Do(facade.Comm.Device)
+	every("device", 30*time.Minute, func() { _ = facade.Comm.Device() })
 }

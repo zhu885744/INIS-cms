@@ -15,7 +15,7 @@ var Notification *NotificationStruct
 func (this *NotificationStruct) Run() {
 	// 每天凌晨 04:00:00 执行一次通知过期清理。
 	// 多实例下抢锁执行：清理是幂等的，但没必要让每个实例都扫一遍全表。
-	_ = Timer.Every(1).Day().At("04:00:00").Do(func() {
+	dailyAt("notification-clean", "0 0 4 * * *", func() {
 		if !tryLock("notification-clean", 10*time.Minute) {
 			return
 		}

@@ -1,53 +1,60 @@
 <template>
   <article class="docs-projects">
-    <h1 class="docs-title">文档</h1>
-    <p class="docs-lead">选择一个文档项目开始阅读，每个项目都是一套独立的内容。</p>
+    <header class="docs-landing-head">
+      <span class="docs-eyebrow">DOCUMENTATION</span>
+      <h1 class="docs-title">文档中心</h1>
+      <p class="docs-lead">选择一个文档项目开始阅读，每个项目都是一套独立的内容。</p>
+    </header>
 
-    <div v-if="projects.length" class="docs-grid">
-      <RouterLink
-        v-for="item in projects"
-        :key="item.id"
-        :to="item.path"
-        class="docs-card"
-      >
-        <span class="docs-card-icon" aria-hidden="true">
-          <i :class="iconOf(item)" />
-        </span>
-
-        <span class="docs-card-body">
-          <span class="docs-card-title">{{ item.name }}</span>
-          <span v-if="item.description" class="docs-card-desc">{{ item.description }}</span>
-          <span class="docs-card-meta">
-            共 {{ item.docs_count || 0 }} 篇文档
-            <template v-if="!item.comment_enabled"> · 评论已关闭</template>
-          </span>
-        </span>
-
-        <i class="bi bi-arrow-right docs-card-arrow" aria-hidden="true" />
-      </RouterLink>
-    </div>
-
-    <p v-else-if="!loading" class="docs-empty">
-      还没有可访问的文档项目，请先在后台「文档库」中创建并启用。
-    </p>
-
-    <!-- 最近更新：跨项目，按更新时间倒序 -->
-    <section v-if="recent.length" class="docs-recent">
-      <h2 class="docs-recent-title">
-        <i class="bi bi-clock-history" aria-hidden="true" /> 最近更新
-      </h2>
-      <ul class="docs-recent-list">
-        <li v-for="item in recent" :key="item.id">
-          <RouterLink :to="item.path" class="docs-recent-item">
-            <span class="docs-recent-name">{{ item.title }}</span>
-            <span class="docs-recent-meta">
-              <span class="docs-recent-project">{{ projectName(item.version) }}</span>
-              <span>{{ fromNow(item.update_time) }}</span>
+    <div class="docs-landing-grid">
+      <section class="docs-project-list">
+        <div v-if="projects.length" class="docs-grid">
+          <RouterLink
+            v-for="item in projects"
+            :key="item.id"
+            :to="item.path"
+            class="docs-card"
+          >
+            <span class="docs-card-icon" aria-hidden="true">
+              <i :class="iconOf(item)" />
             </span>
+
+            <span class="docs-card-body">
+              <span class="docs-card-title">{{ item.name }}</span>
+              <span v-if="item.description" class="docs-card-desc">{{ item.description }}</span>
+              <span class="docs-card-meta">
+                共 {{ item.docs_count || 0 }} 篇文档
+                <template v-if="!item.comment_enabled"> · 评论已关闭</template>
+              </span>
+            </span>
+
+            <i class="bi bi-arrow-right docs-card-arrow" aria-hidden="true" />
           </RouterLink>
-        </li>
-      </ul>
-    </section>
+        </div>
+
+        <p v-else-if="!loading" class="docs-empty">
+          还没有可访问的文档项目，请先在后台「文档库」中创建并启用。
+        </p>
+      </section>
+
+      <!-- 最近更新：跨项目，按更新时间倒序 -->
+      <aside v-if="recent.length" class="docs-recent">
+        <h2 class="docs-recent-title">
+          <i class="bi bi-clock-history" aria-hidden="true" /> 最近更新
+        </h2>
+        <ul class="docs-recent-list">
+          <li v-for="item in recent" :key="item.id">
+            <RouterLink :to="item.path" class="docs-recent-item">
+              <span class="docs-recent-name">{{ item.title }}</span>
+              <span class="docs-recent-meta">
+                <span class="docs-recent-project">{{ projectName(item.version) }}</span>
+                <span>{{ fromNow(item.update_time) }}</span>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+      </aside>
+    </div>
   </article>
 </template>
 
@@ -94,6 +101,30 @@ onMounted(load)
 </script>
 
 <style scoped>
+.docs-landing-head {
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.docs-eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--primary);
+}
+.docs-landing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .docs-landing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .docs-title {
   margin: 0;
   font-family: var(--font-serif);

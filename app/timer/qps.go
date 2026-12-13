@@ -20,7 +20,7 @@ var QpsWarnClean *QpsWarnCleanStruct
 // 表会随站点访问量无限增长；而这张表是限流封禁的事后排查依据，
 // 保留最近 7 天足够定位问题，更早的没有保留价值。
 func (this *QpsWarnCleanStruct) Run() {
-	_ = Timer.Every(1).Hour().Do(func() {
+	every("qps-warn-clean", time.Hour, func() {
 		if !tryLock("qps-warn-clean", 50*time.Minute) {
 			return
 		}

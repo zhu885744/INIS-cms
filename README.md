@@ -63,13 +63,13 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 | 语言 | Go | 1.27.4 | 后端服务主语言 |
 | Web 框架 | Gin | v1.12.0 | HTTP 路由与中间件 |
 | ORM | GORM | v1.31.2 | 参数化查询 + `soft_delete` 回收站 |
-| 数据库 | MySQL | 5.7+ / 8.x | 驱动 `go-sql-driver/mysql` v1.10.0 |
-| 缓存 | Redis / BigCache / 本地 / 文件 | go-redis v9.21.0、BigCache v3.1.0 | 四驱动，`cache.toml` 切换 |
+| 数据库 | MySQL | 5.7+ / 8.x | 驱动 `go-sql-driver/mysql` v1.10.1 |
+| 缓存 | Redis / BigCache / 本地 / 文件 | go-redis v9.24.1、BigCache v3.1.0 | 四驱动，`cache.toml` 切换 |
 | 鉴权 | 服务端会话 | - | Cookie / `Authorization`，权限规则走 `auth_rules` |
 | WebSocket | gorilla/websocket | v1.5.4-0.20240701034025-d67f41855da4 | `/socket` 实时通道（上游修复 GO-2026-6278 的提交，暂无正式版） |
 | HTTP/3 | quic-go（间接） | v0.61.0 | Gin 的 QUIC 支持 |
 | 安全 | bluemonday / unrolled/secure | v1.0.27 / v1.17.0 | XSS 过滤、安全响应头 |
-| 定时任务 | gocron | v0.0.1 | 封禁解封、装扮到期、日志清理等 |
+| 定时任务 | go-co-op/gocron/v2 | v2.23.2 | 封禁解封、装扮到期、日志清理等 |
 | 配置 | Viper + TOML + fsnotify | v1.21.0 / v1.10.1 | 配置热更新 |
 | 日志 | Zap + lumberjack | v1.28.0 / v2.0.0 | 结构化日志与轮转 |
 | 存储 | 本地 / 腾讯云 COS | cos-go-sdk-v5 v0.7.75 | 上传与附件 |

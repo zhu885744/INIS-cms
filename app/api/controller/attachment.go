@@ -50,6 +50,13 @@ type Attachment struct{ base }
 var attachmentAllowFieldsSlice = []any{"original_name", "target_type", "target_id"}
 var attachmentAllowQuerySlice = []any{"id", "uuid"}
 
+// 匿名 / 普通用户读取 attachment/one 时只暴露这些字段。
+// save_path / storage_driver / uploader_id 等内部结构不应通过公开接口外泄。
+var attachmentPublicFieldsSlice = []any{
+	"id", "uuid", "original_name", "full_url", "file_size",
+	"mime_type", "file_ext", "target_type", "target_id", "create_time",
+}
+
 func (this *Attachment) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {
 	return query.
 		IWhere(params["where"]).
@@ -522,7 +529,26 @@ func (this *Attachment) one(ctx *gin.Context) {
 		}
 	}
 
-	cacheName := this.cache.name(ctx)
+	// 非管理员只允许读取公开字段；未指定 field 时也要显式限定，避免整行返回。
+	if !this.meta.root(ctx) {
+		fields := []any{}
+		for _, field := range utils.Unity.Keys(params["field"]) {
+			if utils.In.Array(field, attachmentPublicFieldsSlice) {
+				fields = append(fields, field)
+			}
+		}
+		if len(fields) == 0 {
+			fields = attachmentPublicFieldsSlice
+		}
+		parts := make([]string, 0, len(fields))
+		for _, field := range fields {
+			parts = append(parts, cast.ToString(field))
+		}
+		params["field"] = strings.Join(parts, ",")
+	}
+
+	// 缓存键带 uid：防止不同用户以相同参数命中同一条缓存。
+	cacheName := fmt.Sprintf("%s&uid=%v", this.cache.name(ctx), this.meta.user(ctx).Id)
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
 		data = cached
@@ -903,7 +929,7 @@ func (this *Attachment) aggregateQuery(ctx *gin.Context, aggFunc func(query *fac
 		return nil, ""
 	}
 
-	cacheName := this.cache.name(ctx)
+	cacheName := fmt.Sprintf("%s&uid=%v", this.cache.name(ctx), this.meta.user(ctx).Id)
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
 		data = cached
@@ -992,7 +1018,7 @@ func (this *Attachment) column(ctx *gin.Context) {
 		query = query.Limit(100)
 	}
 
-	cacheName := this.cache.name(ctx)
+	cacheName := fmt.Sprintf("%s&uid=%v", this.cache.name(ctx), this.meta.user(ctx).Id)
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
 		data = cached

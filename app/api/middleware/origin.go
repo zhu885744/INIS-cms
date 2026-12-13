@@ -49,11 +49,13 @@ func sameOriginRequest(ctx *gin.Context) bool {
 	return sameSiteHost(parsed.Hostname(), requestHost)
 }
 
-// sameSiteHost - 是否同站（同 host 或互为子域）
+// sameSiteHost - 是否同源请求
 //
 // 只比主机名：反代常用 $host（不带端口），Origin 在非默认端口时会带端口。
-// 允许子域：后台页面与接口可能分属 www / api 等不同子域（多域名部署），
-// 严格按 host 相等会把这些正常请求误判成跨站；真正的第三方域名仍然会被拒。
+//
+// 这里必须 Host 全等，不能放宽到父子域：SameSite=Strict 对同站子域仍会携带 cookie，
+// 若 evil.example.com 能拿到 example.com 的后台会话，子域放宽就等同于 CSRF 防线失效。
+// 当前系统页（/admin、/auth、/install）与 API 默认同源部署，不需要子域豁免。
 func sameSiteHost(originHost, requestHost string) bool {
 
 	originHost = strings.ToLower(strings.TrimSpace(originHost))
@@ -62,10 +64,5 @@ func sameSiteHost(originHost, requestHost string) bool {
 	if originHost == "" || requestHost == "" {
 		return false
 	}
-	if originHost == requestHost {
-		return true
-	}
-
-	return strings.HasSuffix(originHost, "."+requestHost) ||
-		strings.HasSuffix(requestHost, "."+originHost)
+	return originHost == requestHost
 }

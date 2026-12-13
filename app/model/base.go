@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jasonlvhit/gocron"
 	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
 )
@@ -25,8 +24,6 @@ func task() {
 		return
 	}
 
-	gocron.Remove(task)
-
 	facade.WatchDB(true)
 	if cast.ToBool(facade.NewToml(facade.TomlDb).Get("mysql.migrate")) {
 		go InitTable()
@@ -35,7 +32,7 @@ func task() {
 
 // initTableMutex - 初始化数据库表的进程内串行锁
 //
-// 有两路会触发初始化：包 init()（已安装时随启动即跑）与 gocron 的 task()（安装完成那一刻跑）。
+// 有两路会触发初始化：包 init()（已安装时随启动即跑）与 watchInstall() 的 task()（安装完成那一刻跑）。
 // 两者可能在同一秒内先后触发，而各表的数据初始化都是「先查数量、再插入」的形式，
 // 并发执行会插出重复的默认数据（典型症状：后台出现两条一模一样的「默认分类」）。
 // 这里把整轮初始化串起来，第二个调用者会等前一轮跑完，从而看到刚插进去的数据。
@@ -167,11 +164,24 @@ func InitTable() {
 	}
 }
 
-func init() {
-	if err := gocron.Every(1).Second().Do(task); err != nil {
+// watchInstall - 安装完成前每秒轮询一次，完成后接管数据库初始化。
+//
+// 这里不再占用 gocron 的全局调度器：这一逻辑只需要在安装完成那一刻执行一次，
+// 用独立 ticker 更直接，也避免 model 包反向依赖 timer 包形成循环引用。
+func watchInstall() {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		if !facade.Installed() {
+			continue
+		}
+		task()
 		return
 	}
-	gocron.Start()
+}
+
+func init() {
+	go watchInstall()
 
 	// 尚未完成安装时跳过数据库初始化，避免空 DSN 直接 panic（连安装向导都打不开）。
 	// 判定口径见 facade.Installed：installed 为 true 且数据库配置已生成才算装好。

@@ -91,7 +91,7 @@
           :key="item.id"
           :href="`#${item.id}`"
           class="docs-toc-link"
-          :class="`is-lv${item.level}`"
+          :class="[`is-lv${item.level}`, { 'is-active': activeTocId === item.id }]"
         >{{ item.text }}</a>
       </aside>
     </div>
@@ -119,7 +119,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { call } from '@/api/request'
 import CommentTree from '@/components/CommentTree.vue'
@@ -141,6 +141,7 @@ const feedbackDone = ref(false)
 
 const contentRef = ref(null)
 const toc = ref([])
+const activeTocId = ref('')
 
 // 访问密码：后端返回 need_password 时，正文不渲染，先展示解锁卡片
 const needPassword = ref(null)
@@ -253,7 +254,27 @@ async function afterRender() {
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
   })
+  nextTick(updateActiveToc)
 }
+
+/** 本页目录高亮：按滚动位置找到当前标题 */
+function updateActiveToc() {
+  if (!toc.value.length) return
+  const y = window.scrollY + 140
+  let current = toc.value[0]?.id || ''
+  for (const item of toc.value) {
+    const el = document.getElementById(item.id)
+    if (el && el.offsetTop <= y) current = item.id
+  }
+  activeTocId.value = current
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', updateActiveToc, { passive: true })
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', updateActiveToc)
+})
 
 /**
  * 点击正文里的图片打开灯箱
@@ -420,8 +441,13 @@ watch(
   text-decoration: none;
   transition: color 0.2s;
 }
-.docs-toc-link:hover {
+.docs-toc-link:hover,
+.docs-toc-link.is-active {
   color: var(--primary);
+}
+.docs-toc-link.is-active {
+  font-weight: 600;
+  box-shadow: -2px 0 0 var(--primary);
 }
 .docs-toc-link.is-lv3 {
   padding-left: 12px;

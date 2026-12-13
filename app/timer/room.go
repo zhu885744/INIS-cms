@@ -23,7 +23,7 @@ var Room *RoomStruct
 // 依据持久化的 last_time 自动补上错过的清理。
 func (this *RoomStruct) Run() {
 
-	_ = Timer.Every(1).Hour().Do(func() {
+	every("room-auto-clear", time.Hour, func() {
 		// 多实例抢锁：清空是全表删除，绝不能让 N 个实例同时执行
 		if !tryLock("room-auto-clear", 55*time.Minute) {
 			return

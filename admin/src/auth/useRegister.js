@@ -4,6 +4,7 @@ import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { finishPendingBind } from '@/utils/oauth'
 import { adminEntryUrl, isAdminPath } from './paths.js'
+import { isInternalPath } from '@/utils/url'
 
 function resolveRedirect(value) {
   if (typeof value === 'function') return value()
@@ -101,8 +102,9 @@ export function useRegister(options = {}) {
           onSuccess(data)
           return
         }
-        // 整页加载，确保后端按当前启用主题下发站点资源
-        const target = resolveRedirect(redirect) || '/'
+        // 整页加载，确保后端按当前启用主题下发站点资源；只接受站内路径
+        const requested = resolveRedirect(redirect) || '/'
+        const target = isInternalPath(requested) ? requested : '/'
         window.location.assign(isAdminPath(target) ? adminEntryUrl(target) : target)
       }
     } catch {

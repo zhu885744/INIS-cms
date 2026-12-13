@@ -19,7 +19,7 @@ var Badge *BadgeStruct
 //
 // 多实例下抢锁：发放本身是幂等的，但每条都要写库，没必要 N 个实例同时扫。
 func (this *BadgeStruct) Run() {
-	_ = Timer.Every(1).Hour().Do(func() {
+	every("badge-scan", time.Hour, func() {
 		if !tryLock("badge-scan", 55*time.Minute) {
 			return
 		}
@@ -28,7 +28,7 @@ func (this *BadgeStruct) Run() {
 
 	// 限定勋章到期提醒：每小时看一眼「N 天内要过期」的记录，
 	// UserBadge.ExpireNotified 保证同一条只提醒一次
-	_ = Timer.Every(1).Hour().Do(func() {
+	every("badge-expire-warn", time.Hour, func() {
 		if !tryLock("badge-expire-warn", 55*time.Minute) {
 			return
 		}

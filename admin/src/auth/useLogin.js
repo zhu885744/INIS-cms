@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { finishPendingBind } from '@/utils/oauth'
 import { adminEntryUrl, isAdminPath } from './paths.js'
+import { isInternalPath } from '@/utils/url'
 
 // LOGIN_TABS - 登录方式切换项（页面 / 弹层共用同一套文案）
 export const LOGIN_TABS = [
@@ -75,10 +76,12 @@ export function useLogin(options = {}) {
       return
     }
 
-    const target =
+    const requested =
       resolveRedirect(redirect) ||
       (typeof route?.query?.redirect === 'string' ? route.query.redirect : '') ||
       '/'
+    // 只接受站内路径，杜绝 /auth/login?redirect=https://evil.com 这类开放重定向
+    const target = isInternalPath(requested) ? requested : '/'
     // 认证页由系统产物提供，登录后的目标属于另一个 bundle（后台或当前启用主题），
     // 必须整页加载：否则 SPA 内继续渲染认证页自带的主题资源，会短暂显示默认主题。
     window.location.assign(isAdminPath(target) ? adminEntryUrl(target) : target)

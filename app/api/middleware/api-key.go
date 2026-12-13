@@ -4,7 +4,6 @@ import (
 	"inis/app/facade"
 	"inis/app/model"
 	"net"
-	"net/url"
 	"strings"
 	"time"
 
@@ -93,49 +92,18 @@ func isPublicPath(path string) bool {
 // isLocalRequest - 请求是否来自「本站自己」
 //
 // 用途：开启密钥校验后，内嵌在二进制里的前端（站点 + 后台）**不带 i-api-key**，
-// 若不区分来源，开关一开浏览器端会全部 403（连后台都进不去）。命中任一即视为本站来源：
+// 若不区分来源，开关一开浏览器端会全部 403（连后台都进不去）。
 //
-//  1. TCP 对端为本机 / 内网（127.0.0.1、::1、10.x、172.16-31.x、192.168.x）——
-//     后端只监听内网端口 + 反代转发时这条**可靠**（源 IP 伪造不了）；
-//  2. Sec-Fetch-Site: same-origin（现代浏览器的同源指示）；
-//  3. Origin / Referer 的 host 与本次请求的 Host 相同（浏览器同源请求）。
+// 只认 TCP 对端为本机 / 内网（127.0.0.1、::1、10.x、172.16-31.x、192.168.x）。
+// 这要求后端只监听内网端口 + 反代转发，源 IP 由内核提供，客户端伪造不了。
 //
-// ⚠️ 2、3 两条能被脚本伪造（curl -H 'Origin: …'），它们挡的是扫描器与无脑爬虫，
-// **不是安全边界**。需要强边界时请让后端只监听内网端口，由反代注入 i-api-key。
+// Sec-Fetch-Site / Origin / Referer 都是客户端可控头，已移除，避免
+// curl -H 'Sec-Fetch-Site: same-origin' 之类请求绕过 API Key。
 //
 // 这里用 RemoteAddr 而不是 ctx.ClientIP()：后者会采用 X-Forwarded-For，
 // 在直连暴露的部署里可以被伪造成 127.0.0.1 从而绕过校验。
 func isLocalRequest(ctx *gin.Context) bool {
-	if localAddress(hostOnly(ctx.Request.RemoteAddr)) {
-		return true
-	}
-
-	if strings.EqualFold(strings.TrimSpace(ctx.Request.Header.Get("Sec-Fetch-Site")), "same-origin") {
-		return true
-	}
-
-	host := hostOnly(ctx.Request.Host)
-	if utils.Is.Empty(host) {
-		return false
-	}
-
-	for _, raw := range []string{
-		ctx.Request.Header.Get("Origin"),
-		ctx.Request.Header.Get("Referer"),
-	} {
-		if utils.Is.Empty(raw) {
-			continue
-		}
-		parsed, err := url.Parse(raw)
-		if err != nil {
-			continue
-		}
-		if strings.EqualFold(hostOnly(parsed.Host), host) {
-			return true
-		}
-	}
-
-	return false
+	return localAddress(hostOnly(ctx.Request.RemoteAddr))
 }
 
 // hostOnly - 去掉 host 里的端口，兼容 IPv6 的 [::1]:8080

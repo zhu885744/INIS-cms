@@ -289,9 +289,9 @@ onMounted(loadProjects)
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  width: 260px;
+  width: 252px;
   height: 100vh;
-  padding: 18px 12px 12px;
+  padding: 16px 12px 12px;
   background: var(--bg-card);
   border-right: 1px solid var(--border-soft);
 }
@@ -302,11 +302,10 @@ onMounted(loadProjects)
   padding: 2px 8px 14px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--border-soft);
-  font-family: var(--font-serif);
-  font-size: 17px;
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
-  letter-spacing: 1px;
 }
 .docs-brand i {
   font-size: 18px;
@@ -381,6 +380,7 @@ onMounted(loadProjects)
   color: var(--text-light);
   overflow: hidden;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .docs-search mark {
@@ -489,9 +489,9 @@ onMounted(loadProjects)
 .docs-content {
   flex: 1;
   width: 100%;
-  max-width: 980px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 24px 28px 64px;
 }
 
 /* ---------- 响应式 ---------- */

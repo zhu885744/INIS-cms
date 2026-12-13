@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jasonlvhit/gocron"
+	gocron "github.com/go-co-op/gocron/v2"
 )
 
-var Timer *gocron.Scheduler
+var Timer gocron.Scheduler
 
 // runOnce 保证定时任务只注册一次
 //
@@ -20,7 +20,37 @@ var Timer *gocron.Scheduler
 var runOnce sync.Once
 
 func init() {
-	Timer = gocron.NewScheduler()
+	var err error
+	Timer, err = gocron.NewScheduler(gocron.WithLocation(time.Local))
+	if err != nil {
+		Timer = nil
+		fmt.Printf("初始化定时任务失败：%v\n", err)
+	}
+}
+
+// schedule - 注册一个带名称与 panic 兜底的定时任务
+func schedule(name string, definition gocron.JobDefinition, fn func()) {
+	if Timer == nil {
+		return
+	}
+	_, err := Timer.NewJob(
+		definition,
+		gocron.NewTask(func() { runSafely(name, fn) }),
+		gocron.WithName(name),
+	)
+	if err != nil {
+		facade.Log.Error(map[string]any{"task": name, "error": err.Error()}, "注册定时任务失败")
+	}
+}
+
+// every - 固定间隔任务
+func every(name string, d time.Duration, fn func()) {
+	schedule(name, gocron.DurationJob(d), fn)
+}
+
+// dailyAt - 每天指定时间执行（6 段 cron：秒 分 时 日 月 周）
+func dailyAt(name, spec string, fn func()) {
+	schedule(name, gocron.CronJob(spec, true), fn)
 }
 
 func Run() {
@@ -97,7 +127,7 @@ func start() {
 	QpsWarnClean.Run()
 	Room.Run()
 
-	go func() {
-		<-Timer.Start()
-	}()
+	if Timer != nil {
+		Timer.Start()
+	}
 }
