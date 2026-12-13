@@ -1,19 +1,20 @@
 <template>
   <div class="badge-hall">
-    <!-- 头部：全站统计 + 入口 -->
-    <section class="card card-pad hall-head">
-      <div>
-        <h1 class="hall-title">勋章馆</h1>
-        <p class="hall-sub">
-          共 {{ stats.badges || 0 }} 枚勋章 · 全站已点亮 {{ stats.held || 0 }} 次 · 正在佩戴
-          {{ stats.wearers || 0 }} 人次
-        </p>
-      </div>
-      <router-link v-if="isLogged" to="/user/badges" class="btn btn-primary btn-sm">
-        <i class="bi bi-bag-check" /> 我的勋章
-      </router-link>
-    </section>
+    <SectionTitle title="勋章馆">
+      <template #extra>
+        <div class="hall-extra">
+          <span class="hall-sub">
+            共 {{ stats.badges || 0 }} 枚 · 已点亮 {{ stats.held || 0 }} 次 · 正在佩戴
+            {{ stats.wearers || 0 }} 人次
+          </span>
+          <router-link v-if="isLogged" to="/user/badges" class="btn btn-primary btn-sm">
+            <i class="bi bi-bag-check" /> 我的勋章
+          </router-link>
+        </div>
+      </template>
+    </SectionTitle>
 
+    <section class="badge-showcase">
     <!-- 分类 -->
     <div v-if="categories.length" class="category-tabs">
       <button type="button" class="category-tab" :class="{ 'is-active': activeCat === null }" @click="activeCat = null">
@@ -40,7 +41,12 @@
 
     <!-- 按稀有度分组的荣誉墙 -->
     <template v-else>
-      <section v-for="group in rarityGroups" :key="group.key" class="rarity-group">
+      <section
+        v-for="group in rarityGroups"
+        :key="group.key"
+        class="rarity-group"
+        :class="`rarity-${group.key}`"
+      >
         <header class="rarity-head">
           <span class="rarity-dot" :class="`is-${group.key}`" />
           <h2 class="rarity-title">{{ group.name }}</h2>
@@ -96,11 +102,13 @@
         <p>这个分类下还没有勋章</p>
       </div>
     </template>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import SectionTitle from '@/components/SectionTitle.vue'
 import { getBadgeWall } from '@/api/badge'
 import { useUserStore } from '@/stores/user'
 
@@ -170,20 +178,19 @@ onMounted(load)
   gap: 16px;
 }
 
-.hall-head {
+/* 收藏展柜：去掉“卡片套卡片”，只靠标题和间距分组 */
+.badge-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.hall-extra {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
-.hall-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-}
 .hall-sub {
-  margin: 4px 0 0;
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -230,15 +237,20 @@ onMounted(load)
   color: var(--primary-deep);
 }
 
-/* 稀有度分组 */
-.rarity-group + .rarity-group {
-  margin-top: 18px;
+/* 稀有度分组：不做额外橱窗框，避免模板化的“大框套小卡” */
+.rarity-group {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .rarity-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
 }
 .rarity-dot {
   width: 8px;
@@ -248,15 +260,12 @@ onMounted(load)
 }
 .rarity-dot.is-rare {
   background: #4f9dff;
-  box-shadow: 0 0 6px rgba(79, 157, 255, 0.6);
 }
 .rarity-dot.is-epic {
   background: #a06bff;
-  box-shadow: 0 0 6px rgba(160, 107, 255, 0.6);
 }
 .rarity-dot.is-legendary {
   background: #f0b429;
-  box-shadow: 0 0 8px rgba(240, 180, 41, 0.75);
 }
 .rarity-title {
   margin: 0;
@@ -269,13 +278,12 @@ onMounted(load)
   color: var(--text-light);
 }
 
-/* 卡片：两列（窄屏一列） */
 .badge-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
 }
-@media (max-width: 720px) {
+@media (max-width: 640px) {
   .badge-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -284,27 +292,27 @@ onMounted(load)
 .badge-card {
   display: flex;
   gap: 12px;
-  padding: 14px;
+  min-height: 104px;
+  padding: 12px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: var(--radius-lg);
-  transition: border-color 0.15s, transform 0.15s;
+  border-radius: var(--radius);
+  transition: border-color 0.15s;
 }
 .badge-card:hover {
-  border-color: var(--border);
-  transform: translateY(-1px);
+  border-color: var(--primary-soft);
 }
 .badge-card.is-held {
-  border-color: var(--primary);
+  border-color: var(--primary-soft);
 }
 .badge-card.rarity-rare {
-  box-shadow: inset 0 0 0 1px rgba(79, 157, 255, 0.25);
+  border-left: 3px solid #4f9dff;
 }
 .badge-card.rarity-epic {
-  box-shadow: inset 0 0 0 1px rgba(160, 107, 255, 0.3);
+  border-left: 3px solid #a06bff;
 }
 .badge-card.rarity-legendary {
-  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.4), 0 0 14px rgba(240, 180, 41, 0.12);
+  border-left: 3px solid #f0b429;
 }
 
 .badge-orb {
@@ -312,11 +320,11 @@ onMounted(load)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  font-size: 22px;
+  font-size: 24px;
   overflow: hidden;
 }
 .badge-orb img {
@@ -349,6 +357,7 @@ onMounted(load)
   color: var(--text-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -407,5 +416,14 @@ onMounted(load)
 .hall-empty p {
   margin: 0;
   font-size: 13px;
+}
+@media (max-width: 640px) {
+  .rarity-group {
+    padding: 12px;
+  }
+  .hall-extra {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 </style>

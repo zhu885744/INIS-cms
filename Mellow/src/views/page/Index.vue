@@ -1,16 +1,31 @@
 <template>
-  <div v-if="page" class="page-detail">
+  <div v-if="page" class="article-detail">
     <h1 class="title">
       <EmojiText :text="page.title" :size="24" />
     </h1>
     <div class="meta">
+      <!-- 作者入口：与文章详情页保持一致的头像 + 昵称 -->
+      <component
+        :is="authorLink ? 'router-link' : 'span'"
+        :to="authorLink || undefined"
+        class="meta-author"
+        :class="{ 'is-link': !!authorLink }"
+      >
+        <img :src="author?.avatar || defaultAvatar" class="meta-author-avatar" alt="" loading="lazy" />
+        <span class="meta-author-name">{{ author?.nickname || '匿名' }}</span>
+      </component>
+      <span class="dot">·</span>
       <span>{{ formatDate(page.publish_time || page.create_time) }}</span>
       <span class="dot">·</span>
       <span>{{ page.views || 0 }} 次阅读</span>
       <template v-if="commentShow">
-        <span class="dot">·</span>
-        <span>{{ commentsCount }} 评论</span>
+        <span class="dot meta-secondary">·</span>
+        <span class="meta-secondary">{{ commentsCount }} 评论</span>
       </template>
+    </div>
+
+    <div v-if="abstractText" class="abstract">
+      <EmojiText :text="abstractText" :size="18" />
     </div>
 
     <!-- 审核状态提示：只有作者本人 / 管理员能看到未审核页面，这里说明可见范围 -->
@@ -56,34 +71,21 @@
       >#{{ t.name }}</router-link>
     </div>
 
-    <div class="page-actions">
-      <button ref="likeBtn" class="btn btn-sm like-btn" @click="toggleLike">
-        <i ref="likeIcon" class="bi" :class="liked ? 'bi-star-fill' : 'bi-star'" /> 点赞 <span v-if="likeCount">({{ likeCount }})</span>
+    <!-- 操作区：与文章详情页一致的布局，窄屏自动变成图标在上、文字在下 -->
+    <div class="article-actions">
+      <button ref="likeBtn" class="btn btn-sm action-btn" :class="{ 'is-on': liked }" @click="toggleLike">
+        <i ref="likeIcon" class="bi" :class="liked ? 'bi-star-fill' : 'bi-star'" />
+        <span class="action-text">点赞<em v-if="likeCount" class="action-count">{{ likeCount }}</em></span>
       </button>
-      <button class="btn btn-sm" @click="toggleCollect">
-        <i class="bi" :class="collected ? 'bi-bookmark-fill' : 'bi-bookmark'" /> {{ collected ? '已收藏' : '收藏' }}
-        <span v-if="collectCount">({{ collectCount }})</span>
+      <button ref="collectIcon" class="btn btn-sm action-btn" :class="{ 'is-on': collected }" @click="toggleCollect">
+        <i class="bi" :class="collected ? 'bi-bookmark-fill' : 'bi-bookmark'" />
+        <span class="action-text">{{ collected ? '已收藏' : '收藏' }}<em v-if="collectCount" class="action-count">{{ collectCount }}</em></span>
       </button>
-      <button class="btn btn-sm like-btn" @click="shareOpen = true">
-        <i class="bi bi-share" /> 分享
+      <button class="btn btn-sm action-btn" @click="shareOpen = true">
+        <i class="bi bi-share" />
+        <span class="action-text">分享</span>
       </button>
     </div>
-
-    <!-- 作者（点击进入作者主页） -->
-    <component
-      :is="authorLink ? 'router-link' : 'div'"
-      v-if="author"
-      :to="authorLink || undefined"
-      class="author-card card card-pad"
-      :class="{ 'is-link': !!authorLink }"
-    >
-      <img :src="author.avatar || defaultAvatar" class="author-avatar" loading="lazy" />
-      <div class="author-info">
-        <div class="author-name">{{ author.nickname }}</div>
-        <div class="author-desc">{{ author.description || '' }}</div>
-      </div>
-      <i v-if="authorLink" class="bi bi-chevron-right author-arrow" />
-    </component>
 
     <!-- 评论（json.comment：show 1 显示 / 2 隐藏；allow 1 允许 / 2 禁止，禁止时仅隐藏输入框） -->
     <template v-if="commentShow">
@@ -142,6 +144,7 @@ import {
 } from '@/api/tags'
 import { useUserStore } from '@/stores/user'
 import { formatDate } from '@/utils/time'
+import { stripArticleMarkup } from '@/utils/helper'
 import { authorPath } from '@/utils/author'
 import { renderMarkdown } from '@/utils/markdown'
 import { toast } from '@/utils/toast'
@@ -171,8 +174,10 @@ const commentsCount = ref(0)
 const contentRef = ref(null)
 const likeBtn = ref(null)
 const likeIcon = ref(null)
+const collectIcon = ref(null)
 
 const contentHtml = computed(() => renderMarkdown(page.value?.content || ''))
+const abstractText = computed(() => stripArticleMarkup(page.value?.remark || ''))
 
 // 可见范围：scope_state 为 login / pay 时说明后端已按可见范围清空正文
 const pageLocked = computed(() => {
@@ -370,8 +375,13 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page-detail {
-  padding: 8px 0;
+/* 与文章详情页共用同一张阅读卡片 */
+.article-detail {
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  margin-bottom: 16px;
 }
 /* 自主声明 */
 .declaration-line {
@@ -408,6 +418,44 @@ onMounted(load)
 .meta .dot {
   color: var(--border);
 }
+.meta-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.meta-author.is-link {
+  cursor: pointer;
+}
+.meta-author.is-link:hover {
+  color: var(--primary);
+}
+.meta-author-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-muted);
+}
+.meta-author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12em;
+}
+.abstract {
+  padding: 16px 20px;
+  background: var(--bg-muted);
+  border-left: 3px solid var(--primary);
+  font-size: 13px;
+  color: var(--text-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-bottom: 24px;
+}
 /* 审核状态提示条（待审核 / 未通过） */
 .audit-banner {
   display: flex;
@@ -437,16 +485,36 @@ onMounted(load)
   gap: 6px;
   margin: 24px 0 16px;
 }
-.page-actions {
+.article-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: center;
   padding: 16px 0;
   border-top: 1px dashed var(--border-soft);
   border-bottom: 1px dashed var(--border-soft);
 }
-.like-btn {
+.action-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.action-count {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.action-btn {
   position: relative;
+}
+.action-btn.is-on {
+  color: var(--primary);
+  border-color: var(--primary-soft);
+}
+.action-btn.is-on .action-count {
+  color: inherit;
+  opacity: 0.75;
 }
 .author-card {
   display: flex;
@@ -512,6 +580,48 @@ onMounted(load)
   padding: 64px;
   text-align: center;
   color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .article-detail {
+    padding: 16px;
+  }
+  .meta-secondary {
+    display: none;
+  }
+  .article-actions {
+    gap: 0;
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+  .article-actions .action-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 2px;
+    font-size: 11px;
+    line-height: 1.2;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .article-actions .action-btn i {
+    font-size: 19px;
+    line-height: 1;
+  }
+  .article-actions .action-text {
+    justify-content: center;
+    font-size: 11px;
+  }
+  .article-actions .action-count {
+    font-size: 10px;
+  }
+  .article-actions .action-btn.is-on {
+    color: var(--primary);
+  }
 }
 
 /* Markdown 排版样式统一使用全局 styles.css 中的 .markdown-body */

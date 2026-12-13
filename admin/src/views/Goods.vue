@@ -353,6 +353,9 @@
               <button class="btn btn-ghost btn-sm" title="查看发货内容" aria-label="查看发货内容" @click="viewDeliver(order)">
                 <i class="bi bi-eye" />
               </button>
+              <button class="btn btn-ghost btn-sm" title="订单详情" aria-label="订单详情" @click="openOrderDetail(order)">
+                <i class="bi bi-receipt" />
+              </button>
             </div>
           </li>
         </ul>
@@ -559,6 +562,37 @@
       <p class="dialog-text">{{ deliver.content || '该订单暂无发货内容' }}</p>
     </AdminFormDialog>
 
+    <!-- 订单详情 -->
+    <AdminFormDialog
+      v-model:visible="orderDetailDialog.visible"
+      title="订单详情"
+      icon="bi bi-receipt"
+      confirm-text="关闭"
+      :loading="orderDetailDialog.loading"
+      @confirm="orderDetailDialog.visible = false"
+    >
+      <div v-if="orderDetailDialog.data" class="order-detail-panel">
+        <div class="order-detail-head">
+          <div>
+            <h4>{{ orderGoodsTitle(orderDetailDialog.data) }}</h4>
+            <p>{{ orderDetailDialog.data.order_no || `#${orderDetailDialog.data.id}` }} · {{ orderUserText(orderDetailDialog.data) }}</p>
+            <span class="state-chip">{{ orderStatusLabel(orderDetailDialog.data.status) }}</span>
+          </div>
+        </div>
+        <dl class="order-detail-list">
+          <div><dt>成交积分</dt><dd>{{ orderDetailDialog.data.price }} 积分</dd></div>
+          <div><dt>下单时间</dt><dd>{{ formatTime(orderDetailDialog.data.create_time) }}</dd></div>
+          <div v-if="orderDetailDialog.data.finish_time"><dt>完成时间</dt><dd>{{ formatTime(orderDetailDialog.data.finish_time) }}</dd></div>
+          <div v-if="orderDetailDialog.data.cancel_time"><dt>取消时间</dt><dd>{{ formatTime(orderDetailDialog.data.cancel_time) }}</dd></div>
+          <div v-if="orderDetailDialog.data.refund"><dt>退还积分</dt><dd>{{ orderDetailDialog.data.refund }} 积分</dd></div>
+          <div v-if="orderAddress(orderDetailDialog.data)"><dt>收货信息</dt><dd>{{ [orderAddress(orderDetailDialog.data).name, orderAddress(orderDetailDialog.data).phone, orderAddress(orderDetailDialog.data).address].filter(Boolean).join(' · ') }}</dd></div>
+          <div v-if="orderDetailDialog.data.logistics"><dt>物流信息</dt><dd>{{ orderDetailDialog.data.logistics }}</dd></div>
+          <div v-if="orderDetailDialog.data.deliver_content"><dt>发货内容</dt><dd class="is-prewrap">{{ orderDetailDialog.data.deliver_content }}</dd></div>
+        </dl>
+      </div>
+      <EmptyState v-else text="订单不存在或已删除" />
+    </AdminFormDialog>
+
     <!-- 操作确认 -->
     <ConfirmDialog
       v-model:visible="confirm.visible"
@@ -606,6 +640,7 @@ import {
   getGoodsCategories,
   getGoodsStats,
   listOrdersAdmin,
+  getOrderOne,
   setOrderStatus
 } from '@/api/goods'
 import { uploadAttachments } from '@/api/attachment'
@@ -750,6 +785,12 @@ const deliver = reactive({
   visible: false,
   orderNo: '',
   content: ''
+})
+
+const orderDetailDialog = reactive({
+  visible: false,
+  loading: false,
+  data: null
 })
 
 const confirm = reactive({
@@ -1383,6 +1424,20 @@ function viewDeliver(order) {
   deliver.visible = true
 }
 
+async function openOrderDetail(order) {
+  orderDetailDialog.visible = true
+  orderDetailDialog.loading = true
+  orderDetailDialog.data = null
+  try {
+    const res = await getOrderOne(order.id)
+    orderDetailDialog.data = res.data || null
+  } catch {
+    orderDetailDialog.data = null
+  } finally {
+    orderDetailDialog.loading = false
+  }
+}
+
 onMounted(() => {
   loadStats()
   loadCategories()
@@ -1929,6 +1984,51 @@ onMounted(() => {
   word-break: break-all;
   background: var(--bg-muted);
   border-radius: var(--radius);
+}
+
+.order-detail-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.order-detail-head h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.order-detail-head p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.state-chip {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 11px;
+}
+.order-detail-list {
+  margin: 12px 0 0;
+}
+.order-detail-list > div {
+  display: flex;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-soft);
+  font-size: 13px;
+}
+.order-detail-list dt {
+  width: 76px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.order-detail-list dd {
+  margin: 0;
+  flex: 1;
+  word-break: break-all;
+}
+.order-detail-list dd.is-prewrap {
+  white-space: pre-wrap;
 }
 
 .cover-row {

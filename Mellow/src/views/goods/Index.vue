@@ -94,6 +94,21 @@
       </button>
     </div>
 
+    <!-- 搜索与排序：后端 all 已支持 keyword / order 白名单 -->
+    <div class="goods-filter-bar">
+      <div class="goods-search-wrap">
+        <FormInput
+          v-model="keyword"
+          type="search"
+          placeholder="搜索商品名称"
+          @input="onFilterChange"
+        />
+      </div>
+      <div class="goods-sort-wrap">
+        <FormSelect v-model="sort" :options="SORT_OPTIONS" @change="onFilterChange" />
+      </div>
+    </div>
+
     <!-- 商品列表 -->
     <div v-if="loading" class="is-loading"><span class="spinner" /> 加载中...</div>
     <div v-else-if="!goodsList.length" class="card card-pad">
@@ -224,7 +239,10 @@
               <span v-else>订单已取消，已退还 {{ o.refund || o.price }} 积分</span>
             </div>
             <!-- 订单操作 -->
-            <div v-if="o.status === 0 || o.status === 1" class="order-card-actions">
+            <div class="order-card-actions">
+              <button type="button" class="btn btn-sm btn-ghost" @click="openOrderDetail(o)">
+                <i class="bi bi-receipt" /> 详情
+              </button>
               <button
                 v-if="o.status === 0"
                 type="button"
@@ -341,6 +359,44 @@
       </Transition>
     </Teleport>
 
+    <!-- 订单详情：goods/order-one，商品改名后仍以订单快照为准 -->
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div v-if="showOrderDetail" class="modal-overlay" @click.self="showOrderDetail = false">
+          <div class="modal-card order-detail-modal">
+            <div class="modal-header">
+              <span class="modal-title">订单详情</span>
+              <button class="btn btn-icon btn-sm btn-round" @click="showOrderDetail = false"><i class="bi bi-x-lg" /></button>
+            </div>
+            <div class="modal-body">
+              <div v-if="orderDetailLoading" class="is-loading"><span class="spinner" /> 加载中...</div>
+              <template v-else-if="orderDetail">
+                <div class="order-detail-head">
+                  <img :src="orderDetail.result?.goods?.cover || orderDetail.goods_cover || defaultCover" class="order-detail-cover" alt="" @error="onCoverError" />
+                  <div>
+                    <h4>{{ orderDetail.result?.goods?.title || orderDetail.goods_title || `商品 #${orderDetail.goods_id}` }}</h4>
+                    <p>订单号 {{ orderDetail.order_no || `#${orderDetail.id}` }}</p>
+                    <span class="state-chip" :class="`is-${orderStatusKey(orderDetail.status)}`">{{ statusText(orderDetail.status) }}</span>
+                  </div>
+                </div>
+                <dl class="order-detail-list">
+                  <div><dt>成交积分</dt><dd>{{ orderDetail.price }} 积分</dd></div>
+                  <div><dt>下单时间</dt><dd>{{ formatTime(orderDetail.create_time) }}</dd></div>
+                  <div v-if="orderDetail.finish_time"><dt>完成时间</dt><dd>{{ formatTime(orderDetail.finish_time) }}</dd></div>
+                  <div v-if="orderDetail.cancel_time"><dt>取消时间</dt><dd>{{ formatTime(orderDetail.cancel_time) }}</dd></div>
+                  <div v-if="orderDetail.refund"><dt>退还积分</dt><dd>{{ orderDetail.refund }} 积分</dd></div>
+                  <div v-if="orderDetail.result?.address || orderDetail.address"><dt>收货信息</dt><dd>{{ formatAddress(orderDetail.result?.address || orderDetail.address) }}</dd></div>
+                  <div v-if="orderDetail.logistics"><dt>物流信息</dt><dd>{{ orderDetail.logistics }}</dd></div>
+                  <div v-if="orderDetail.deliver_content"><dt>发货内容</dt><dd class="is-prewrap">{{ orderDetail.deliver_content }}</dd></div>
+                </dl>
+              </template>
+              <EmptyState v-else text="订单不存在或已删除" />
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- 商品详情弹窗：列表卡片与「查看详情」都打开它，兑换入口也在里面 -->
     <GoodsDetailDialog
       v-model:visible="showDetail"
@@ -373,6 +429,7 @@
 <script setup>
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
+import FormSelect from '@/components/form/FormSelect.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
@@ -381,6 +438,7 @@ import {
   getGoods,
   buyGoods,
   getOrders,
+  getOrderOne,
   getIntegral,
   getGoodsCategories,
   getMyGoodsStats,
@@ -419,6 +477,24 @@ const hasMore = computed(() => goodsList.value.length < total.value)
 const categories = ref([])
 const activeCategory = ref('')
 
+// 搜索与排序：复用后端 goods/all 的 keyword / order 白名单
+const SORT_OPTIONS = [
+  { value: 'sort desc, id desc', label: '默认排序' },
+  { value: 'price asc', label: '积分从低到高' },
+  { value: 'price desc', label: '积分从高到低' },
+  { value: 'sold desc', label: '兑换最多' },
+  { value: 'stock desc', label: '库存最多' },
+  { value: 'create_time desc', label: '最新上架' }
+]
+const keyword = ref('')
+const sort = ref(SORT_OPTIONS[0].value)
+let filterTimer = null
+
+function onFilterChange() {
+  clearTimeout(filterTimer)
+  filterTimer = setTimeout(() => loadGoods(), 250)
+}
+
 // 我的兑换统计
 const myStats = ref({ pending: 0, shipped: 0, completed: 0, canceled: 0, integral_spent: 0 })
 
@@ -435,6 +511,23 @@ const confirmGoods = ref(null)
 const showDeliver = ref(false)
 const deliverContent = ref('')
 const deliverGoods = ref(null)
+const showOrderDetail = ref(false)
+const orderDetail = ref(null)
+const orderDetailLoading = ref(false)
+
+async function openOrderDetail(order) {
+  showOrderDetail.value = true
+  orderDetail.value = null
+  orderDetailLoading.value = true
+  try {
+    const res = await getOrderOne(order.id)
+    orderDetail.value = res.data || null
+  } catch {
+    orderDetail.value = null
+  } finally {
+    orderDetailLoading.value = false
+  }
+}
 
 const defaultCover = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="28" fill="%238a8a82" font-family="serif">兑</text></svg>'
 
@@ -448,6 +541,27 @@ function onCoverError(e) {
 function statusText(s) {
   const map = { 0: '待发货', 1: '已发货', 2: '已完成', 3: '已取消' }
   return map[s] ?? '未知'
+}
+
+function orderStatusKey(s) {
+  const map = { 0: 'pending', 1: 'shipped', 2: 'done', 3: 'canceled' }
+  return map[s] || 'unknown'
+}
+
+function formatAddress(value) {
+  if (!value) return '-'
+  if (typeof value === 'object') {
+    return [value.name, value.phone, value.address].filter(Boolean).join(' · ') || '-'
+  }
+  try {
+    const parsed = JSON.parse(value)
+    if (parsed && typeof parsed === 'object') {
+      return [parsed.name, parsed.phone, parsed.address].filter(Boolean).join(' · ') || '-'
+    }
+  } catch {
+    // 旧数据的 address 本身就是纯文本
+  }
+  return String(value)
 }
 
 function formatTime(t) {
@@ -527,7 +641,10 @@ watch(
   { immediate: true }
 )
 
-onUnmounted(stopTimer)
+onUnmounted(() => {
+  stopTimer()
+  clearTimeout(filterTimer)
+})
 
 // silent = true 时不显示整页 loading（用于倒计时结束后的静默刷新）
 // append = true 时追加下一页（「加载更多」）
@@ -535,8 +652,13 @@ async function loadGoods(silent = false, append = false) {
   if (append) loadingMore.value = true
   else if (!silent) loading.value = true
   try {
-    const params = { page: append ? page.value + 1 : 1, limit: LIST_LIMIT }
+    const params = {
+      page: append ? page.value + 1 : 1,
+      limit: LIST_LIMIT,
+      order: sort.value
+    }
     if (activeCategory.value) params.category = activeCategory.value
+    if (keyword.value.trim()) params.keyword = keyword.value.trim()
 
     const res = await getGoods(params)
     const rows = res.data?.data || []
@@ -953,6 +1075,41 @@ onMounted(() => {
   color: var(--primary-deep);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* 搜索与排序 */
+.goods-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.goods-search-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.goods-search-wrap .input {
+  width: 100%;
+}
+.goods-sort-wrap {
+  flex: 0 0 160px;
+  width: 160px;
+  min-width: 0;
+}
+.goods-sort-wrap :deep(.select-menu),
+.goods-sort-wrap :deep(.select-trigger) {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 640px) {
+  .goods-filter-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .goods-sort-wrap {
+    flex-basis: auto;
+    width: 100%;
+  }
 }
 
 /* 商品分类 */
@@ -1416,6 +1573,75 @@ onMounted(() => {
 }
 .modal-body {
   padding: 20px;
+}
+.order-detail-modal {
+  max-width: 480px;
+}
+.order-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.order-detail-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--bg-muted);
+}
+.order-detail-head h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.order-detail-head p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.state-chip {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.state-chip.is-shipped {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+}
+.state-chip.is-done {
+  background: var(--success-soft, var(--primary-soft));
+  color: var(--success, var(--primary-deep));
+}
+.state-chip.is-canceled {
+  opacity: 0.7;
+}
+.order-detail-list {
+  margin: 14px 0 0;
+}
+.order-detail-list > div {
+  display: flex;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-soft);
+  font-size: 13px;
+}
+.order-detail-list dt {
+  width: 76px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.order-detail-list dd {
+  margin: 0;
+  flex: 1;
+  color: var(--text);
+  word-break: break-all;
+}
+.order-detail-list dd.is-prewrap {
+  white-space: pre-wrap;
 }
 .modal-footer {
   display: flex;

@@ -8,7 +8,7 @@
 
     <template v-else>
       <!-- 话题头部：封面 / 简介 / 数据 / 关注 -->
-      <header class="topic-hero card card-pad">
+      <header class="topic-hero">
         <img
           v-if="topic.avatar"
           :src="topic.avatar"
@@ -18,6 +18,7 @@
           loading="lazy"
         />
         <div class="topic-main">
+          <span class="topic-eyebrow">TOPIC</span>
           <h1 class="topic-title">#{{ topic.name }}#</h1>
           <p class="topic-desc">{{ topic.description || '这个话题还没有简介' }}</p>
           <div class="topic-meta">
@@ -48,6 +49,7 @@
         </div>
       </header>
 
+      <section class="topic-panel">
       <!-- 内容切换：动态 / 文章 + 排序 -->
       <div class="topic-bar">
         <div class="topic-tabs">
@@ -132,6 +134,7 @@
         :page-size="limit"
         @update:current="(p) => { page = p; loadContent() }"
       />
+      </section>
     </template>
 
     <!-- 主持人编辑：简介 / 封面 -->
@@ -547,12 +550,29 @@ onMounted(init)
 }
 
 /* ---------- 头部 ---------- */
+/* 话题社区主页：顶部用栏目 banner，内容区保持开放，不套阅读卡片 */
 .topic-hero {
   display: flex;
   align-items: flex-start;
   gap: 20px;
   margin-bottom: 20px;
-  background: linear-gradient(135deg, var(--accent-wash), var(--bg-card));
+  padding: 24px;
+  border: 1px solid var(--primary-soft);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 90% 10%, var(--accent-wash), transparent 42%),
+    linear-gradient(135deg, var(--accent-wash), var(--bg-card));
+}
+.topic-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--primary);
+}
+.topic-panel {
+  padding: 0;
 }
 .topic-cover {
   width: 88px;
@@ -616,27 +636,27 @@ onMounted(init)
 }
 .topic-tabs {
   display: flex;
-  gap: 6px;
+  gap: 20px;
+  border-bottom: 1px solid var(--border-soft);
 }
 .topic-tab {
-  padding: 7px 16px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-soft);
+  padding: 0 0 9px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
   font-size: 13px;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.18s;
+  transition: color 0.18s, border-color 0.18s;
 }
 .topic-tab:hover {
-  border-color: var(--primary-soft);
   color: var(--text);
 }
 .topic-tab.is-active {
-  background: var(--accent-soft);
-  border-color: var(--primary-soft);
   color: var(--primary);
+  border-bottom-color: var(--primary);
   font-weight: 600;
 }
 .topic-sort {
@@ -667,6 +687,7 @@ onMounted(init)
 }
 .topic-item {
   position: relative;
+  margin-bottom: 16px;
 }
 /* 主持人操作条：贴在内容卡片上方，轻量、不抢正文 */
 .topic-item-bar {
@@ -779,10 +800,22 @@ onMounted(init)
 
 @media (max-width: 640px) {
   .topic-hero {
+    padding: 18px;
     flex-direction: column;
   }
   .topic-actions {
     flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .topic-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .topic-sort {
+    gap: 16px;
+  }
+  .topic-item {
+    margin-bottom: 12px;
   }
 }
 </style>

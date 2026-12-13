@@ -32,6 +32,8 @@
 
 ## API 地址
 
+主题调用后端 API 的统一规范见 `docs/主题API规范.md`：禁止硬编码域名，统一走运行时配置 + request 封装 + `{code,data,msg}` 响应约定。
+
 前端运行时 API 地址由各工程 `src/utils/runtimeConfig.js` 解析：
 
 1. `window.__INIS_CONFIG__.apiUri` 运行时覆盖；
