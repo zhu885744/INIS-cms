@@ -56,7 +56,7 @@
       <!-- 回收站提示 -->
       <div v-if="trash" class="trash-bar">
         <span><i class="bi bi-trash3" /> 回收站内的公告不会在前台展示，可恢复或彻底删除</span>
-        <button class="btn btn-sm btn-danger" :disabled="busy || !list.length" @click="askClearRecycle()">
+        <button class="btn btn-sm btn-danger" :disabled="busy || !total" @click="askClearRecycle()">
           清空回收站
         </button>
       </div>

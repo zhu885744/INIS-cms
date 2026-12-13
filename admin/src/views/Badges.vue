@@ -114,7 +114,7 @@
 
       <div v-if="trash" class="trash-bar">
         <span><i class="bi bi-trash3" /> 回收站内的勋章不再参与自动发放，可恢复或彻底删除</span>
-        <button class="btn btn-sm btn-danger" :disabled="busy || !list.length" @click="askClear">
+        <button class="btn btn-sm btn-danger" :disabled="busy || !total" @click="askClear">
           清空回收站
         </button>
       </div>

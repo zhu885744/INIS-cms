@@ -961,9 +961,15 @@ func (this *Notification) clear(ctx *gin.Context) {
 		return
 	}
 
-	// 管理员清空回收站时同时清理广播通知（uid=0），普通用户仅限自己的通知
+	params := this.params(ctx)
+	root := this.meta.root(ctx)
+
+	// 普通用户只清自己的回收站；管理员默认清「自己 + 广播」。
+	// 管理后台的记录视图带 scope=admin：此时清全站所有回收站通知。
 	item := facade.DB.Model(&model.Notification{}).OnlyTrashed()
-	if this.meta.root(ctx) {
+	if root && cast.ToString(params["scope"]) == "admin" {
+		// 不加 uid 条件：全站记录视图里的所有软删除通知
+	} else if root {
 		item = item.Where("uid", "IN", []any{0, uid})
 	} else {
 		item = item.Where("uid", uid)

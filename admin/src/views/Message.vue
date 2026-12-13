@@ -153,11 +153,11 @@
             </button>
             <button class="btn btn-sm btn-ghost" :disabled="busy" @click="clearSelection">取消选择</button>
           </template>
-          <!-- 清空回收站是「自己 + 广播」范围，只在群发短消息视图提供；全站记录请用批量彻底删除 -->
+          <!-- 两个视图的回收站都支持一键清空：短消息清自己 + 广播，全部通知清全站记录 -->
           <button
-            v-else-if="view === 'broadcast'"
+            v-else
             class="btn btn-sm btn-danger"
-            :disabled="busy || !list.length"
+            :disabled="busy || !total"
             @click="askClearRecycle()"
           >
             清空回收站
@@ -1032,13 +1032,16 @@ function askBatchForceDelete() {
 
 // 清空回收站（后端范围 = 自己 + 广播，只在群发短消息视图使用）
 function askClearRecycle() {
+  const allScope = view.value !== 'broadcast'
   openConfirm({
     title: '清空回收站',
-    message: '确定清空回收站吗？其中所有群发短消息将被彻底删除，不可恢复！',
+    message: allScope
+      ? '确定清空回收站吗？全站所有回收站通知将被彻底删除，不可恢复！'
+      : '确定清空回收站吗？其中所有群发短消息将被彻底删除，不可恢复！',
     confirmText: '清空',
     danger: true,
     action: async () => {
-      await clearNotificationRecycle()
+      await clearNotificationRecycle(allScope ? ADMIN : {})
       toast.success('回收站已清空')
       page.value = 1
       clearSelection()

@@ -100,9 +100,9 @@ export const forceDeleteNotifications = (ids, params = {}) =>
 export const restoreNotifications = (ids, params = {}) =>
   call('notification', 'restore', { method: 'PUT', data: { ids: toIdsArray(ids), ...params } })
 
-// 清空回收站（root 同时清理广播）
-export const clearNotificationRecycle = () =>
-  call('notification', 'clear', { method: 'DELETE' })
+// 清空回收站（root 默认清「自己 + 广播」，传 scope=admin 清全站记录）
+export const clearNotificationRecycle = (params = {}) =>
+  call('notification', 'clear', { method: 'DELETE', params })
 
 /**
  * 清空当前用户的消息（可按 type 过滤；is_read=1 时只清空已读）

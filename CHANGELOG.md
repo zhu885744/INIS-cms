@@ -1,5 +1,14 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.1.6
+
+### 新增
+
+- admin所有有回收站的管理列表均增加选项「一键清空」
+
+### 优化
+### 修复
+
 ## INIS-cms v1.1.5
 
 ### 新增

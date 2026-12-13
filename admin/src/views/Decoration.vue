@@ -110,7 +110,7 @@
 
         <div v-if="trash" class="trash-bar">
           <span><i class="bi bi-trash3" /> 回收站内的装扮不在前台展示，关联商品已自动下架</span>
-          <button class="btn btn-sm btn-danger" :disabled="busy || !list.length" @click="askClearRecycle()">
+          <button class="btn btn-sm btn-danger" :disabled="busy || !total" @click="askClearRecycle()">
             清空回收站
           </button>
         </div>
