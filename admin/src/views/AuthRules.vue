@@ -236,7 +236,7 @@
         </table>
       </template>
 
-      <!-- 按模块分组的本页规则：与普通管理员的授权视角保持一致 -->
+      <!-- 按模块分组的全部规则：与普通管理员的授权视角保持一致 -->
       <div v-else class="module-groups">
         <div class="module-toolbar">
           <span>
@@ -246,6 +246,10 @@
             <button type="button" class="btn btn-sm btn-ghost" @click="expandAllModules">展开全部</button>
             <button type="button" class="btn btn-sm btn-ghost" @click="collapseAllModules">收起全部</button>
           </div>
+        </div>
+
+        <div v-if="!moduleLoading && !moduleGroups?.length" class="empty-row">
+          <EmptyState icon="bi bi-shield-check" :text="emptyText" />
         </div>
 
         <section v-for="group in moduleGroups || []" :key="group.key" class="module-card">
@@ -563,8 +567,12 @@ function buildListParams(p, limit) {
   return params
 }
 
-// 分组视图要展示完整数据：按固定大小翻页拉完，再交给前端按模块归类
+// 分组视图要展示完整数据：按固定大小翻页拉完，再交给前端按模块归类。
+// 快速切换筛选 / 视图时用序号丢弃过期结果，避免旧请求覆盖新数据。
+let moduleLoadSeq = 0
+
 async function loadAllModuleRules() {
+  const seq = ++moduleLoadSeq
   moduleLoading.value = true
   try {
     const limit = 200
@@ -576,14 +584,17 @@ async function loadAllModuleRules() {
       const count = Number(res.data?.count || 0)
       if (batch.length < limit || rows.length >= count) break
     }
-    moduleList.value = rows
+    if (seq === moduleLoadSeq) moduleList.value = rows
   } catch {
-    moduleList.value = []
+    if (seq === moduleLoadSeq) moduleList.value = []
   } finally {
+    if (seq !== moduleLoadSeq) return
     moduleLoading.value = false
-    if (!expandedModules.value.length && moduleGroups.value.length) {
-      expandedModules.value = [moduleGroups.value[0].key]
-    }
+    // 清理失效的展开状态，保证换筛选后至少有一个模块可见
+    const valid = new Set(moduleGroups.value.map((group) => group.key))
+    const next = expandedModules.value.filter((key) => valid.has(key))
+    if (!next.length && moduleGroups.value.length) next.push(moduleGroups.value[0].key)
+    expandedModules.value = next
   }
 }
 
