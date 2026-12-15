@@ -1,5 +1,6 @@
 <template>
   <textarea
+    ref="textareaEl"
     class="textarea"
     :class="{ 'is-invalid': invalid }"
     :value="current"
@@ -23,7 +24,7 @@
  * 与 FormInput 同一套约定：视觉走 .textarea，原生属性 / 事件透传，
  * 支持 v-model 的 .number / .trim 修饰符。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -40,6 +41,13 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const current = computed(() => (props.modelValue === null || props.modelValue === undefined ? '' : props.modelValue))
+
+const textareaEl = ref(null)
+defineExpose({
+  el: textareaEl,
+  focus: () => textareaEl.value?.focus(),
+  select: () => textareaEl.value?.select()
+})
 
 function onInput(event) {
   let value = event.target.value

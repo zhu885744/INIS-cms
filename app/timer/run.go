@@ -127,6 +127,9 @@ func start() {
 	QpsWarnClean.Run()
 	Room.Run()
 
+	// 定时系统通知任务：每分钟检查一次到期的预约推送
+	every("notification-jobs", time.Minute, func() { model.ProcessPendingNotificationJobs() })
+
 	if Timer != nil {
 		Timer.Start()
 	}

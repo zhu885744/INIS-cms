@@ -18,6 +18,15 @@
       <div class="notice-head-actions">
         <button
           type="button"
+          class="notice-act is-settings"
+          :title="showPrefs ? '收起通知设置' : '通知设置'"
+          aria-label="通知设置"
+          @click="showPrefs = !showPrefs"
+        >
+          <i class="bi bi-sliders" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           class="notice-act"
           :disabled="!canReadAll || readAllLoading"
           :title="readAllLoading ? '处理中' : '全部已读'"
@@ -109,6 +118,22 @@
         @change="reload" />
     </div>
 
+    <!-- 用户通知偏好：关闭后该类通知不再出现在列表与未读计数中 -->
+    <div v-if="showPrefs" class="notice-prefs">
+      <div class="notice-prefs-head">
+        <strong>接收以下类型的通知</strong>
+        <small>关闭后，后台投递时会记录为跳过，不会写入站内信</small>
+      </div>
+      <div class="notice-prefs-grid">
+        <label v-for="opt in prefOptions" :key="opt.value" class="notice-pref-item">
+          <FormCheckbox
+            :model-value="prefs[opt.value] !== false"
+            @change="setPreference(opt.value, $event)" />
+          <span>{{ opt.label }}</span>
+        </label>
+      </div>
+    </div>
+
     <!-- 骨架 -->
     <div v-if="loading" class="notice-group">
       <div class="notice-list">
@@ -187,11 +212,12 @@
 import FormSelect from '@/components/form/FormSelect.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import Pagination from '@/components/Pagination.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { listNotifications, readNotification } from '@/api/tags'
 // remove-all 单次有数量上限，用 @/api/notification 的封装循环清理到清空
-import { clearAllNotifications } from '@/api/notification'
+import { clearAllNotifications, getNotificationPreferences, saveNotificationPreference } from '@/api/notification'
 import { useNotificationStore } from '@/stores/notification'
 import { useChatStore } from '@/stores/chat'
 import { useRouter } from 'vue-router'
@@ -217,6 +243,9 @@ const filter = ref({
   is_read: ''
 })
 
+const showPrefs = ref(false)
+const prefs = ref({})
+
 const typeOptions = [
   { value: '', label: '全部类型' },
   { value: 'comment', label: '评论' },
@@ -237,6 +266,8 @@ const typeOptions = [
   { value: 'tip', label: '打赏' },
   { value: 'system', label: '系统' }
 ]
+
+const prefOptions = typeOptions.filter((opt) => opt.value !== '')
 
 const readOptions = [
   { value: '', label: '全部' },
@@ -512,6 +543,26 @@ function onVisible() {
 
 // socket 可用时通知走推送（见 stores/chat.js），不需要轮询；
 // 只有被管理员关闭实时连接时才退回 60 秒兜底
+async function loadPreferences() {
+  try {
+    const res = await getNotificationPreferences()
+    prefs.value = res?.data || {}
+  } catch { prefs.value = {} }
+}
+
+async function setPreference(type, enabled) {
+  const value = typeof enabled === 'boolean' ? (enabled ? 1 : 0) : Number(enabled)
+  prefs.value = { ...prefs.value, [type]: value === 1 }
+  try {
+    await saveNotificationPreference({ type, enabled: value })
+    toast.success('通知设置已保存')
+    await load()
+    notif.refresh()
+  } catch {
+    await loadPreferences()
+  }
+}
+
 function syncPolling() {
   if (chat.available) stopPolling()
   else startPolling()
@@ -527,6 +578,7 @@ onMounted(() => {
   // 站内通知的全局未读数同理：进页面先对齐一次
   notif.refresh()
   load()
+  loadPreferences()
   syncPolling()
   document.addEventListener('visibilitychange', onVisible)
 
@@ -555,6 +607,34 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   width: 100%;
+}
+
+/* ---------- 通知偏好 ---------- */
+.notice-prefs {
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+.notice-prefs-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.notice-prefs-head small {
+  color: var(--text-light);
+}
+.notice-prefs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 14px;
+}
+.notice-pref-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
 }
 
 /* ---------- 页头 ---------- */
@@ -627,6 +707,21 @@ onBeforeUnmount(() => {
 .notice-act.is-ghost:hover:not(:disabled) {
   color: var(--danger);
   background: var(--bg-muted);
+}
+.notice-act.is-settings {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--text-soft);
+  background: var(--bg-muted);
+}
+.notice-act.is-settings:hover:not(:disabled) {
+  color: var(--primary-deep);
+  background: var(--accent-wash);
+}
+.notice-act span {
+  white-space: nowrap;
 }
 .notice-act:disabled {
   opacity: 0.4;

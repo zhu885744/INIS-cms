@@ -47,6 +47,82 @@
       </div>
     </section>
 
+    <!-- 通知增强：定时任务 / 模板 / 回执 / 偏好统计 -->
+    <section class="card card-pad panel">
+      <header class="panel-head">
+        <div>
+          <h2 class="block-title">通知增强</h2>
+          <p class="block-desc">定时发送、消息模板、送达回执与用户偏好统计</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-sm" @click="loadEnhanced"><i class="bi bi-arrow-clockwise" /> 刷新</button>
+          <button class="btn btn-sm" @click="openTemplate"><i class="bi bi-file-earmark-plus" /> 新建模板</button>
+        </div>
+      </header>
+
+      <div class="enhance-grid">
+        <div class="enhance-card">
+          <h3><i class="bi bi-clock-history" /> 概览</h3>
+          <ul class="enhance-stats">
+            <li><span>通知总数</span><b>{{ enhanceStats.total || 0 }}</b></li>
+            <li><span>已读</span><b>{{ enhanceStats.read || 0 }}</b></li>
+            <li><span>广播</span><b>{{ enhanceStats.broadcast || 0 }}</b></li>
+            <li><span>近 7 天</span><b>{{ enhanceStats.last_7_days || 0 }}</b></li>
+            <li><span>待发送</span><b>{{ enhanceStats.pending_jobs || 0 }}</b></li>
+          </ul>
+        </div>
+
+        <div class="enhance-card">
+          <h3><i class="bi bi-alarm" /> 定时任务</h3>
+          <div v-if="!jobs.length" class="enhance-empty">暂无定时通知</div>
+          <ul v-else class="enhance-list">
+            <li v-for="job in jobs" :key="job.id">
+              <div><b>#{{ job.id }}</b> {{ job.title }}</div>
+              <small>{{ job.target_type }} · {{ fromNow(job.send_at) }} · {{ job.status }}</small>
+              <button v-if="job.status === 'pending'" class="btn btn-sm" @click="cancelJob(job.id)">取消</button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="enhance-card">
+          <h3><i class="bi bi-file-earmark-text" /> 消息模板</h3>
+          <div v-if="!templates.length" class="enhance-empty">暂无模板</div>
+          <ul v-else class="enhance-list">
+            <li v-for="tpl in templates" :key="tpl.id">
+              <div><b>{{ tpl.name }}</b></div>
+              <small>{{ tpl.title }}</small>
+              <button class="btn btn-sm" @click="editTemplate(tpl)">编辑</button>
+              <button class="btn btn-sm danger" @click="removeTemplate(tpl.id)">删除</button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="enhance-card">
+          <h3><i class="bi bi-arrow-return-left" /> 撤回通知</h3>
+          <div class="inline-fields">
+            <FormInput v-model="recallId" type="number" placeholder="通知 ID" />
+            <button class="btn btn-sm danger" @click="doRecall">撤回</button>
+          </div>
+          <p class="form-hint">广播撤回后全体不可见；操作不可自助恢复。</p>
+        </div>
+
+        <div class="enhance-card">
+          <h3><i class="bi bi-card-checklist" /> 发送回执</h3>
+          <div class="inline-fields">
+            <FormInput v-model="logJobId" type="number" placeholder="任务 ID（0=立即发送）" />
+            <button class="btn btn-sm" @click="loadSendLogs">查询</button>
+          </div>
+          <div v-if="!sendLogs.length" class="enhance-empty">暂无回执</div>
+          <ul v-else class="enhance-list">
+            <li v-for="log in sendLogs" :key="log.id">
+              <div>用户 {{ log.target_uid }} · {{ log.status }}</div>
+              <small>{{ log.error || '—' }} · {{ fromNow(log.create_time) }}</small>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <div class="card card-pad">
       <!-- ============ 视图切换 ============
            群发短消息：uid=0 的广播（全站只存一条记录，撤回对全体生效）
@@ -270,9 +346,26 @@
       :title="send.title"
       icon="bi bi-send"
       :loading="send.loading"
-      :confirm-text="send.target === 'all' ? '发送给全体' : '发送'"
+      :confirm-text="send.mode === 'schedule' ? '创建定时任务' : (send.target === 'all' ? '发送给全体' : '发送')"
       @confirm="submitSend"
     >
+      <div class="form-grid">
+        <div class="form-item">
+          <label class="form-label">发送方式</label>
+          <FormSelect v-model="send.mode" :options="sendModes" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">使用模板</label>
+          <FormSelect v-model="send.templateId" :options="templateSelectOptions" />
+        </div>
+      </div>
+
+      <div v-if="send.mode === 'schedule'" class="form-item">
+        <label class="form-label">发送时间</label>
+        <FormInput v-model="send.scheduleAt" type="datetime-local" />
+        <p class="form-hint">最多可预约 30 天内；定时器每分钟扫描一次到期任务</p>
+      </div>
+
       <div class="form-item">
         <label class="form-label">发送目标</label>
         <FormSelect v-model="send.target" :options="targetOptions" />
@@ -287,14 +380,43 @@
         <p class="form-hint">请输入接收消息的用户 ID（可在「用户管理」中查看）</p>
       </div>
 
+      <template v-if="send.target === 'filter'">
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-label">权限组 key</label>
+            <FormInput v-model="send.filters.groupKey" type="text" placeholder="如 editor，留空不限" />
+          </div>
+          <div class="form-item">
+            <label class="form-label">经验范围</label>
+            <div class="inline-fields">
+              <FormInput v-model="send.filters.expMin" type="number" placeholder="最小" />
+              <span>—</span>
+              <FormInput v-model="send.filters.expMax" type="number" placeholder="最大" />
+            </div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-label">注册开始</label>
+            <FormInput v-model="send.filters.createdAfter" type="date" />
+          </div>
+          <div class="form-item">
+            <label class="form-label">注册结束</label>
+            <FormInput v-model="send.filters.createdBefore" type="date" />
+          </div>
+        </div>
+        <p class="form-hint">按条件筛选最多推送 200 人；与用户 ID 同时填写时取交集</p>
+      </template>
+
       <div class="form-item">
         <label class="form-label">通知标题</label>
-        <FormInput v-model="send.titleText" type="text" maxlength="128" placeholder="必填" />
+        <FormInput v-model="send.titleText" type="text" maxlength="120" placeholder="必填" />
       </div>
 
       <div class="form-item">
         <label class="form-label">通知内容</label>
         <FormTextarea v-model="send.content" rows="4" placeholder="必填" />
+        <p class="form-hint">支持变量：{site} 站点名、{sender} 发送人、{date} 当天日期</p>
       </div>
 
       <div class="form-item">
@@ -327,6 +449,55 @@
       <div class="form-item">
         <label class="form-label">通知内容</label>
         <FormTextarea v-model="edit.content" rows="4" placeholder="必填" />
+      </div>
+    </AdminFormDialog>
+
+    <!-- 通知模板 -->
+    <AdminFormDialog
+      v-model:visible="tplDialog.visible"
+      :title="tplDialog.id ? `编辑模板 #${tplDialog.id}` : '新建通知模板'"
+      icon="bi bi-file-earmark-text"
+      :loading="tplDialog.loading"
+      confirm-text="保存"
+      @confirm="submitTemplate"
+    >
+      <div class="form-grid">
+        <div class="form-item">
+          <label class="form-label">模板名称</label>
+          <FormInput v-model="tplDialog.name" type="text" placeholder="如「系统维护通知」" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">备注</label>
+          <FormInput v-model="tplDialog.remark" type="text" placeholder="可选" />
+        </div>
+      </div>
+      <div class="form-item">
+        <label class="form-label">标题模板</label>
+        <FormInput ref="tplTitleRef" v-model="tplDialog.title" type="text" placeholder="支持 {site} / {sender} / {date}" />
+        <div class="variable-bar">
+          <span>插入变量</span>
+          <button
+            v-for="v in templateVariables"
+            :key="`title-${v.key}`"
+            type="button"
+            :title="`插入${v.label}：{${v.key}}`"
+            @click="insertVariable('title', v.key)"
+          >{{ '{' + v.key + '}' }} <small>{{ v.label }}</small></button>
+        </div>
+      </div>
+      <div class="form-item">
+        <label class="form-label">正文模板</label>
+        <FormTextarea ref="tplContentRef" v-model="tplDialog.content" rows="4" placeholder="支持 {site} / {sender} / {date}" />
+        <div class="variable-bar">
+          <span>插入变量</span>
+          <button
+            v-for="v in templateVariables"
+            :key="`content-${v.key}`"
+            type="button"
+            :title="`插入${v.label}：{${v.key}}`"
+            @click="insertVariable('content', v.key)"
+          >{{ '{' + v.key + '}' }} <small>{{ v.label }}</small></button>
+        </div>
       </div>
     </AdminFormDialog>
 
@@ -377,7 +548,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 批量上限 notificationBatchLimit=200（remove / read-batch），超量请分批；
  * - clear（清空回收站）范围是「自己 + 广播」，因此只在群发短消息视图提供。
  */
-import { ref, reactive, computed, watchEffect, onMounted } from 'vue'
+import { ref, reactive, computed, watchEffect, onMounted, nextTick } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
 import Pagination from '@/components/Pagination.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -387,6 +558,15 @@ import {
   listManagedNotifications,
   countNotifications,
   sendSystemMessage,
+  scheduleNotification,
+  listNotificationJobs,
+  cancelNotificationJob,
+  recallNotification,
+  listNotificationTemplates,
+  saveNotificationTemplate,
+  removeNotificationTemplate,
+  listNotificationSendLogs,
+  getNotificationStats,
   updateNotification,
   removeNotifications,
   forceDeleteNotifications,
@@ -451,7 +631,13 @@ const typeOptions = [
 
 const targetOptions = [
   { value: 'all', label: '全体用户（广播）' },
-  { value: 'partial', label: '指定用户' }
+  { value: 'partial', label: '指定用户' },
+  { value: 'single', label: '单个用户' },
+  { value: 'filter', label: '按条件筛选' }
+]
+const sendModes = [
+  { value: 'now', label: '立即发送' },
+  { value: 'schedule', label: '定时发送' }
 ]
 
 // ===== 列表状态（两个视图共用一套）=====
@@ -556,14 +742,42 @@ const userMap = reactive({})
 const send = reactive({
   visible: false,
   loading: false,
+  mode: 'now',
   target: 'all',
   title: '发送短消息',
   titleText: '',
   content: '',
   userIds: '',
+  scheduleAt: '',
+  templateId: 0,
+  filters: { groupKey: '', expMin: '', expMax: '', createdAfter: '', createdBefore: '' },
   asSystem: true,
   sendEmail: false
 })
+
+const templates = ref([])
+const jobs = ref([])
+const sendLogs = ref([])
+const enhanceStats = ref({})
+const logJobId = ref(0)
+const recallId = ref(0)
+
+const tplDialog = reactive({
+  visible: false, loading: false, id: 0, name: '', title: '', content: '', remark: ''
+})
+
+const tplTitleRef = ref(null)
+const tplContentRef = ref(null)
+const templateVariables = [
+  { key: 'site', label: '站点名' },
+  { key: 'sender', label: '发送人' },
+  { key: 'date', label: '当天日期' }
+]
+
+const templateSelectOptions = computed(() => [
+  { value: 0, label: '不使用模板' },
+  ...templates.value.map((t) => ({ value: t.id, label: t.name }))
+])
 
 const edit = reactive({
   visible: false,
@@ -826,19 +1040,24 @@ function clearSelection() {
 // ---------- 发送短消息 ----------
 // 默认发给全体（本页的常用场景是群发），对话框里可切换为指定用户
 function openSend(target = 'all') {
+  send.mode = 'now'
   send.target = target
   send.title = '发送短消息'
   send.titleText = ''
   send.content = ''
   send.userIds = ''
+  send.scheduleAt = ''
+  send.templateId = 0
+  send.filters = { groupKey: '', expMin: '', expMax: '', createdAfter: '', createdBefore: '' }
   send.asSystem = true
   send.sendEmail = false
   send.visible = true
 }
 
 async function submitSend() {
-  const title = send.titleText.trim()
-  const content = send.content.trim()
+  const tpl = templates.value.find((item) => item.id === Number(send.templateId))
+  const title = (tpl?.title || send.titleText || '').trim()
+  const content = (tpl?.content || send.content || '').trim()
   if (!title) {
     toast.warning('请输入通知标题')
     return
@@ -848,9 +1067,29 @@ async function submitSend() {
     return
   }
 
-  const payload = { title, content, as_system: send.asSystem }
+  const payload = { title, content, as_system: send.asSystem ? 1 : 0 }
+
   if (send.target === 'all') {
     payload.target_type = 'all'
+  } else if (send.target === 'filter') {
+    payload.target_type = 'filter'
+    const ids = String(send.userIds || '')
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0)
+    if (ids.length) payload.user_ids = ids
+    if (send.filters.groupKey.trim()) payload.group_key = send.filters.groupKey.trim()
+    if (send.filters.expMin !== '') payload.exp_min = Number(send.filters.expMin)
+    if (send.filters.expMax !== '') payload.exp_max = Number(send.filters.expMax)
+    const after = dateToUnix(send.filters.createdAfter)
+    const before = dateToUnix(send.filters.createdBefore, true)
+    if (after) payload.created_after = after
+    if (before) payload.created_before = before
+    if (Object.keys(payload).every((key) => !['group_key', 'exp_min', 'exp_max', 'created_after', 'created_before', 'user_ids'].includes(key))) {
+      toast.warning('请填写用户 ID 或至少一项筛选条件')
+      return
+    }
+    payload.send_email = send.sendEmail ? 1 : 0
   } else {
     const ids = String(send.userIds || '')
       .split(',')
@@ -860,23 +1099,147 @@ async function submitSend() {
       toast.warning('请输入有效的用户 ID')
       return
     }
-    payload.target_type = ids.length === 1 ? 'single' : 'partial'
+    payload.target_type = send.target
     payload.user_ids = ids
-    payload.send_email = send.sendEmail
+    payload.send_email = send.sendEmail ? 1 : 0
   }
 
   send.loading = true
   try {
+    if (send.mode === 'schedule') {
+      const sendAt = send.scheduleAt ? new Date(send.scheduleAt).getTime() / 1000 : 0
+      if (!sendAt || sendAt <= Date.now() / 1000) {
+        toast.warning('请选择晚于当前时间的发送时间')
+        return
+      }
+      payload.send_at = Math.floor(sendAt)
+      payload.template_id = Number(send.templateId) || 0
+      await scheduleNotification(payload)
+      toast.success('定时通知已创建')
+      send.visible = false
+      await loadEnhanced()
+      return
+    }
+
+    if (tpl) payload.template_id = 0
     const res = await sendSystemMessage(payload)
     toast.success(send.target === 'all' ? '短消息已发送，全体用户可见' : `推送完成：成功 ${res?.data?.success || 0} 个`)
     send.visible = false
-    // 发送后切到对应视图，方便立刻核对刚发出的记录
+    await loadEnhanced()
     await switchView(send.target === 'all' ? 'broadcast' : 'all')
   } catch {
     // 失败提示由请求拦截器统一给出（如无权限）
   } finally {
     send.loading = false
   }
+}
+
+function dateToUnix(value, endOfDay = false) {
+  if (!value) return 0
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 0
+  if (endOfDay) date.setHours(23, 59, 59, 999)
+  return Math.floor(date.getTime() / 1000)
+}
+
+// ---------- 通知增强 ----------
+async function loadEnhanced() {
+  const [statsRes, jobsRes, templatesRes] = await Promise.allSettled([
+    getNotificationStats(), listNotificationJobs(), listNotificationTemplates()
+  ])
+  if (statsRes.status === 'fulfilled') enhanceStats.value = statsRes.value?.data || {}
+  if (jobsRes.status === 'fulfilled') jobs.value = jobsRes.value?.data || []
+  if (templatesRes.status === 'fulfilled') templates.value = templatesRes.value?.data || []
+  await loadSendLogs()
+}
+
+async function loadSendLogs() {
+  try {
+    const res = await listNotificationSendLogs({ job_id: Number(logJobId.value) || 0, limit: 50 })
+    sendLogs.value = res?.data || []
+  } catch { sendLogs.value = [] }
+}
+
+async function cancelJob(id) {
+  try {
+    await cancelNotificationJob(id)
+    toast.success('任务已取消')
+    await loadEnhanced()
+  } catch { /* 拦截器统一提示 */ }
+}
+
+async function doRecall() {
+  const id = Number(recallId.value)
+  if (!id) return toast.warning('请输入通知 ID')
+  if (!window.confirm(`确定撤回通知 #${id} 吗？该操作不可自助恢复。`)) return
+  try {
+    await recallNotification(id)
+    toast.success('通知已撤回')
+    recallId.value = 0
+    await loadStats()
+    await load()
+  } catch { /* 拦截器统一提示 */ }
+}
+
+function openTemplate() {
+  Object.assign(tplDialog, { visible: true, loading: false, id: 0, name: '', title: '', content: '', remark: '' })
+}
+
+function editTemplate(tpl) {
+  Object.assign(tplDialog, {
+    visible: true, loading: false,
+    id: Number(tpl.id), name: tpl.name || '', title: tpl.title || '',
+    content: tpl.content || '', remark: tpl.remark || ''
+  })
+}
+
+function insertVariable(field, key) {
+  const token = `{${key}}`
+  const target = field === 'title' ? tplTitleRef.value : tplContentRef.value
+  const el = target?.el?.value
+  const value = String(tplDialog[field] || '')
+
+  if (!el) {
+    tplDialog[field] = value + token
+    return
+  }
+
+  const start = typeof el.selectionStart === 'number' ? el.selectionStart : value.length
+  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : value.length
+  tplDialog[field] = value.slice(0, start) + token + value.slice(end)
+
+  nextTick(() => {
+    el.focus()
+    const cursor = start + token.length
+    el.setSelectionRange(cursor, cursor)
+  })
+}
+
+async function submitTemplate() {
+  if (!tplDialog.name.trim() || !tplDialog.title.trim() || !tplDialog.content.trim()) {
+    toast.warning('模板名称 / 标题 / 内容不能为空')
+    return
+  }
+  tplDialog.loading = true
+  try {
+    await saveNotificationTemplate({
+      id: tplDialog.id || undefined,
+      name: tplDialog.name.trim(), title: tplDialog.title.trim(),
+      content: tplDialog.content.trim(), remark: tplDialog.remark.trim()
+    })
+    toast.success('模板已保存')
+    tplDialog.visible = false
+    await loadEnhanced()
+  } catch { /* 拦截器统一提示 */ } finally { tplDialog.loading = false }
+}
+
+async function removeTemplate(id) {
+  if (!window.confirm(`确定删除模板 #${id} 吗？`)) return
+  try {
+    await removeNotificationTemplate(id)
+    toast.success('模板已删除')
+    await loadEnhanced()
+  } catch { /* 拦截器统一提示 */ }
 }
 
 // ---------- 编辑 ----------
@@ -1051,7 +1414,7 @@ function askClearRecycle() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadList(), loadStats()])
+  await Promise.all([loadList(), loadStats(), loadEnhanced()])
 })
 </script>
 
@@ -1060,6 +1423,95 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ---------- 通知增强 ---------- */
+.enhance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.enhance-card {
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-muted);
+}
+.enhance-card h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.enhance-stats,
+.enhance-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.enhance-stats li,
+.enhance-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.enhance-stats li b {
+  margin-left: auto;
+}
+.enhance-list li {
+  flex-wrap: wrap;
+}
+.enhance-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+.enhance-list li small {
+  width: 100%;
+  color: var(--text-light);
+}
+.enhance-empty {
+  color: var(--text-light);
+  font-size: 12px;
+}
+.inline-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.variable-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.variable-bar span {
+  font-size: 11px;
+  color: var(--text-light);
+}
+.variable-bar button {
+  padding: 2px 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--bg-muted);
+  color: var(--primary-deep);
+  font-size: 11px;
+  cursor: pointer;
+}
+.variable-bar button:hover {
+  border-color: var(--primary-soft);
+  background: var(--accent-soft);
+}
+.variable-bar button small {
+  margin-left: 3px;
+  color: var(--text-light);
+  font-size: 10px;
+}
+@media (max-width: 1100px) {
+  .enhance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .enhance-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- 概览 ---------- */

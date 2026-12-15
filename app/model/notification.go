@@ -90,6 +90,9 @@ func InitNotification() {
 		"CREATE INDEX idx_notifications_uid_is_read ON inis_notification(uid, is_read)")
 	EnsureIndex("inis_notification", "idx_notifications_type_create",
 		"CREATE INDEX idx_notifications_type_create ON inis_notification(type, create_time)")
+
+	// 定时发送 / 回执 / 模板 / 用户偏好
+	InitNotificationExtras()
 }
 
 // NotificationRead 广播通知的用户状态表
@@ -626,7 +629,12 @@ func (this *Notification) GetUnreadCount(uid int) int64 {
 		"WHERE (n.uid = ? OR n.uid = 0)" + broadcastAlive +
 		" AND ((n.uid != 0 AND n.is_read = 0)" +
 		" OR (n.uid = 0 AND (nr.id IS NULL OR (nr.is_read = 0 AND nr.is_deleted = 0))))"
-	facade.DB.Drive().Raw(sql, uid, uid).Scan(&count)
+	args := []any{uid, uid}
+	if clause, extra := DisabledTypeClause(uid); clause != "" {
+		sql += clause
+		args = append(args, extra...)
+	}
+	facade.DB.Drive().Raw(sql, args...).Scan(&count)
 	return count
 }
 
@@ -769,6 +777,12 @@ func (this *Notification) GetNotifications(uid int, typ string, isRead int, page
 		"LEFT JOIN inis_notification_read nr ON nr.notification_id = n.id AND nr.uid = ? " +
 		"WHERE (n.uid = ? OR n.uid = 0)" + broadcastAlive +
 		" AND (n.uid != 0 OR nr.id IS NULL OR nr.is_deleted = 0)"
+
+	// 用户关闭的类型不展示、也不计入未读
+	if clause, extra := DisabledTypeClause(uid); clause != "" {
+		where += clause
+		args = append(args, extra...)
+	}
 
 	// 统计总数
 	var count int64

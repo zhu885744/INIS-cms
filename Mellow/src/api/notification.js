@@ -72,6 +72,36 @@ export const getUnreadCount = () =>
 export const sendSystemMessage = (data) =>
   call('notification', 'send-system', { method: 'POST', data })
 
+// 定时通知（仅 root）
+export const scheduleNotification = (data) =>
+  call('notification', 'schedule', { method: 'POST', data })
+export const listNotificationJobs = () =>
+  call('notification', 'jobs', { method: 'GET' })
+export const cancelNotificationJob = (id) =>
+  call('notification', 'job-cancel', { method: 'PUT', data: { id: Number(id) } })
+export const recallNotification = (id) =>
+  call('notification', 'recall', { method: 'POST', data: { id: Number(id) } })
+
+// 通知模板（仅 root）
+export const listNotificationTemplates = () =>
+  call('notification', 'templates', { method: 'GET' })
+export const saveNotificationTemplate = (data) =>
+  call('notification', 'template-save', { method: 'POST', data })
+export const removeNotificationTemplate = (id) =>
+  call('notification', 'template-remove', { method: 'DELETE', params: { id: Number(id) } })
+
+// 发送回执与统计（仅 root）
+export const listNotificationSendLogs = (params = {}) =>
+  call('notification', 'send-logs', { method: 'GET', params })
+export const getNotificationStats = () =>
+  call('notification', 'stats', { method: 'GET' })
+
+// 用户通知偏好
+export const getNotificationPreferences = () =>
+  call('notification', 'preferences', { method: 'GET' })
+export const saveNotificationPreference = (data) =>
+  call('notification', 'preference-save', { method: 'PUT', data })
+
 // 更新消息（PUT notification/update，需 id；允许字段见后端 allowFields）
 export const updateNotification = (data) =>
   call('notification', 'update', { method: 'PUT', data })

@@ -557,11 +557,14 @@ const res = await request.get('/api/notification/unread-count')
 | 参数名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `target_type` | string | 否 | `all`（广播，默认）/ `partial` / `single` |
-| `user_ids` | array/string | 条件必填 | 目标用户 ID 列表，`target_type != all` 时必填 |
-| `title` | string | **是** | 通知标题 |
-| `content` | string | **是** | 通知内容 |
+| `user_ids` | array/string | 条件必填 | 目标用户 ID 列表，`target_type != all` 时必填；最多 200 个，`single` 必须恰好 1 个，重复与不存在的 ID 会被忽略 |
+| `title` | string | **是** | 通知标题，最多 120 字符 |
+| `content` | string | **是** | 通知内容，最多 2000 字符 |
 | `send_email` | bool | 否 | 是否同时发邮件（仅指定用户时生效，广播不支持邮件） |
 | `as_system` | bool | 否 | 是否以「系统」身份发送：`true` 标题加 `【短消息】` 前缀；`false` 正文前缀为「{管理员昵称} 发送了一条短消息：…」，昵称为空时回退「管理员」 |
+
+- 同一管理员连续推送有 5 秒冷却时间，冷却期内返回 `429`。
+- `target_type` 只接受 `all` / `partial` / `single`，其它值返回 `400`。
 
 **成功响应** (200)：
 
@@ -1129,5 +1132,45 @@ const list = await request.get('/api/notification/list', {
 
 > 说明：`/socket`（`app/socket`）是独立的实时通道，目前仅用于后台系统状态推送与通用消息转发，
 > 与通知模块无关；通知的投递、已读、隐藏完全由上面的查询接口决定。
+
+## 增强接口
+
+除基础通知读写外，还提供以下能力：
+
+| 场景 | 接口 | 权限 |
+| :--- | :--- | :--- |
+| 创建定时通知 | `POST /api/notification/schedule` | root |
+| 定时任务列表 | `GET /api/notification/jobs` | root |
+| 取消定时任务 | `PUT /api/notification/job-cancel` | root |
+| 撤回通知（含广播） | `POST /api/notification/recall` | root |
+| 模板列表 | `GET /api/notification/templates` | root |
+| 保存模板 | `POST /api/notification/template-save` | root |
+| 删除模板 | `DELETE /api/notification/template-remove` | root |
+| 发送回执 | `GET /api/notification/send-logs` | root |
+| 通知统计 | `GET /api/notification/stats` | root |
+| 用户通知偏好 | `GET /api/notification/preferences` | 登录 |
+| 保存用户偏好 | `PUT /api/notification/preference-save` | 登录 |
+
+### 定时发送
+
+`POST /api/notification/schedule` 参数与 `send-system` 基本一致，额外支持：
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `send_at` | int | **是** | Unix 秒，必须晚于当前时间，最多预约 30 天 |
+| `target_type` | string | 否 | `all` / `partial` / `single` / `filter` |
+| `group_key` | string | 否 | 权限组 key，`target_type=filter` 时生效 |
+| `exp_min` / `exp_max` | int | 否 | 经验范围 |
+| `created_after` / `created_before` | int | 否 | 注册时间范围（Unix 秒） |
+| `template_id` | int | 否 | 使用模板填充标题与正文 |
+
+定时器每分钟扫描到期任务，执行结果写入 `status`（pending / sent / failed / cancelled）、
+`success`、`failed`，逐用户结果写入 `send-logs`。同一任务由缓存锁保证多实例只执行一次。
+
+### 撤回与偏好
+
+- `recall`：管理员撤回任意通知，广播通知撤回后全体不可见。
+- `preferences`：用户可按通知类型关闭接收；关闭后列表与未读数都会过滤，系统消息投递时也会记 `skipped` 回执。
+- `stats`：返回总数、已读数、广播数、近 7 天数量与待发送任务数。
 
 ---

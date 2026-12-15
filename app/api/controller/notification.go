@@ -20,15 +20,21 @@ package controller
  * - read-batch / remove 直接校验入参数量
  * - remove-all 单次处理上限，返回 { cleared, remaining }，前端按 remaining 继续清理
  *
+ * 系统消息（send-system）：
+ * - 仅 root 可调用；target_type 限定 all / partial / single，定向推送最多 200 人且校验目标存在
+ * - 标题 / 正文有长度上限并清洗控制字符；同一管理员有 5 秒冷却，防止刷屏
+ *
  * 缓存：GET 接口按「方法 + 路径 + 参数 + uid」缓存（cacheKey），并按标签 [GET]notification 失效
  */
 
 import (
+	"encoding/json"
 	"fmt"
 	"inis/app/facade"
 	"inis/app/model"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
@@ -47,10 +53,55 @@ const (
 	// read-batch 直接限制入参数量；remove-all 单次最多清理这么多条，
 	// 返回 cleared / remaining，前端可提示用户再次点击（避免一条请求构造超长 IN 子句）。
 	notificationBatchLimit = 200
+
+	// notificationSendLimit 系统通知单次批量发送的接收人上限
+	notificationSendLimit = 200
+	// 标题 / 正文长度上限，防止超长内容写库、撑爆邮件模板
+	notificationTitleMax   = 120
+	notificationContentMax = 2000
+	// 管理员发系统通知的冷却时间，避免误触 / 脚本刷屏
+	notificationSendCooldown = 5 * time.Second
 )
 
 var notificationAllowFieldsSlice = []any{"uid", "from_uid", "type", "title", "content", "bind_id", "bind_type", "is_read"}
 var notificationAllowQuerySlice = []any{"id", "uid", "from_uid", "type", "bind_id", "bind_type", "is_read"}
+
+// 普通用户自行创建 / 修改通知时允许的类型：不能伪造 system 类系统通知
+var notificationUserTypes = []any{
+	model.NotificationTypeComment, model.NotificationTypeLike, model.NotificationTypeCollect,
+	model.NotificationTypeFollow, model.NotificationTypeMoments, model.NotificationTypeArticle,
+	model.NotificationTypePage, model.NotificationTypeLinks, model.NotificationTypeMention,
+	model.NotificationTypeUnlock, model.NotificationTypeTip, model.NotificationTypeDecoration,
+	model.NotificationTypeBadge,
+}
+
+var notificationAllTypes = append(append([]any{}, notificationUserTypes...), model.NotificationTypeSystem)
+
+// cleanNoticeText - 去掉控制字符（保留换行 / 制表）、压缩首尾空白并截断到指定长度
+func cleanNoticeText(value string, max int) string {
+	clean := strings.Map(func(r rune) rune {
+		if r < 32 && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, value)
+	clean = strings.TrimSpace(clean)
+	runes := []rune(clean)
+	if len(runes) > max {
+		return string(runes[:max])
+	}
+	return clean
+}
+
+// invalidNoticeLength - 标题 / 正文超过上限时写入错误响应
+func (this *Notification) invalidNoticeLength(ctx *gin.Context, params map[string]any) bool {
+	if len([]rune(cleanNoticeText(cast.ToString(params["title"]), notificationTitleMax+1))) > notificationTitleMax ||
+		len([]rune(cleanNoticeText(cast.ToString(params["content"]), notificationContentMax+1))) > notificationContentMax {
+		this.json(ctx, nil, facade.Lang(ctx, "通知标题或内容过长！"), 400)
+		return true
+	}
+	return false
+}
 
 func (this *Notification) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {
 	return query.
@@ -99,6 +150,11 @@ func (this *Notification) IGET(ctx *gin.Context) {
 		"column":       this.column,
 		"unread-count": this.unreadCount,
 		"list":         this.list,
+		"jobs":         this.jobs,
+		"templates":    this.templates,
+		"send-logs":    this.sendLogs,
+		"preferences":  this.preferences,
+		"stats":        this.stats,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -112,9 +168,12 @@ func (this *Notification) IPOST(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"save":        this.save,
-		"create":      this.create,
-		"send-system": this.sendSystem,
+		"save":          this.save,
+		"create":        this.create,
+		"send-system":   this.sendSystem,
+		"schedule":      this.schedule,
+		"recall":        this.recall,
+		"template-save": this.saveTemplate,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -130,11 +189,13 @@ func (this *Notification) IPUT(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"update":     this.update,
-		"restore":    this.restore,
-		"read":       this.read,
-		"read-all":   this.readAll,
-		"read-batch": this.readBatch,
+		"update":          this.update,
+		"restore":         this.restore,
+		"read":            this.read,
+		"read-all":        this.readAll,
+		"read-batch":      this.readBatch,
+		"job-cancel":      this.cancelJob,
+		"preference-save": this.savePreference,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -150,10 +211,11 @@ func (this *Notification) IDEL(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"remove":     this.remove,
-		"delete":     this.delete,
-		"clear":      this.clear,
-		"remove-all": this.removeAll,
+		"remove":          this.remove,
+		"delete":          this.delete,
+		"clear":           this.clear,
+		"remove-all":      this.removeAll,
+		"template-remove": this.removeTemplate,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -490,8 +552,17 @@ func (this *Notification) create(ctx *gin.Context) {
 	}
 
 	root := this.meta.root(ctx)
-	table := model.Notification{}
+	if this.invalidNoticeLength(ctx, params) {
+		return
+	}
+	if !root {
+		if typ := cast.ToString(params["type"]); !utils.Is.Empty(typ) && !utils.In.Array(typ, notificationUserTypes) {
+			this.json(ctx, nil, facade.Lang(ctx, "通知类型不合法！"), 400)
+			return
+		}
+	}
 
+	table := model.Notification{}
 	for key, val := range params {
 		if !utils.In.Array(key, notificationAllowFieldsSlice) {
 			continue
@@ -499,6 +570,12 @@ func (this *Notification) create(ctx *gin.Context) {
 		// 非管理员：忽略投递对象字段，只能给自己创建
 		if !root && (key == "uid" || key == "from_uid") {
 			continue
+		}
+		if key == "title" {
+			val = cleanNoticeText(cast.ToString(val), notificationTitleMax)
+		}
+		if key == "content" {
+			val = cleanNoticeText(cast.ToString(val), notificationContentMax)
 		}
 		utils.Struct.Set(&table, key, val)
 	}
@@ -543,9 +620,18 @@ func (this *Notification) update(ctx *gin.Context) {
 	}
 
 	root := this.meta.root(ctx)
+	if this.invalidNoticeLength(ctx, params) {
+		return
+	}
+	if !root {
+		if typ := cast.ToString(params["type"]); !utils.Is.Empty(typ) && !utils.In.Array(typ, notificationUserTypes) {
+			this.json(ctx, nil, facade.Lang(ctx, "通知类型不合法！"), 400)
+			return
+		}
+	}
+
 	table := model.Notification{}
 	async := utils.Async[map[string]any]()
-
 	for key, val := range params {
 		if !utils.In.Array(key, notificationAllowFieldsSlice) {
 			continue
@@ -553,6 +639,12 @@ func (this *Notification) update(ctx *gin.Context) {
 		// 非管理员：不允许改投递对象
 		if !root && (key == "uid" || key == "from_uid") {
 			continue
+		}
+		if key == "title" {
+			val = cleanNoticeText(cast.ToString(val), notificationTitleMax)
+		}
+		if key == "content" {
+			val = cleanNoticeText(cast.ToString(val), notificationContentMax)
 		}
 		async.Set(key, val)
 	}
@@ -1038,6 +1130,275 @@ func (this *Notification) restore(ctx *gin.Context) {
 }
 
 // sendSystem 系统消息推送 - 管理员向指定用户发送系统通知
+// requireRoot - 管理端接口统一 root 校验
+func (this *Notification) requireRoot(ctx *gin.Context) bool {
+	if this.meta.root(ctx) {
+		return true
+	}
+	this.json(ctx, nil, facade.Lang(ctx, "无操作权限！"), 403)
+	return false
+}
+
+// noticeVars - 模板变量：{site} / {sender} / {date}
+func (this *Notification) noticeVars(uid int) map[string]string {
+	site := cast.ToString(facade.AppToml.Get("app.name", "inis"))
+	sender := "管理员"
+	info, _ := facade.DB.Model(&model.Users{}).Where("id", uid).Find()
+	if nickname := strings.TrimSpace(cast.ToString(cast.ToStringMap(info)["nickname"])); nickname != "" {
+		sender = nickname
+	}
+	return map[string]string{
+		"site":   site,
+		"sender": sender,
+		"date":   time.Now().Format("2006-01-02"),
+	}
+}
+
+// applyTemplate - 指定 template_id 时用模板覆盖标题与正文
+func (this *Notification) applyTemplate(params map[string]any) {
+	id := cast.ToInt(params["template_id"])
+	if id <= 0 {
+		return
+	}
+	row := model.NotificationTemplate{}
+	_, err := facade.DB.Model(&row).Where("id", id).Find()
+	if err == nil && row.Id > 0 {
+		params["title"] = row.Title
+		params["content"] = row.Content
+	}
+}
+
+// jobs - 定时任务列表
+func (this *Notification) jobs(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	rows, _ := facade.DB.Model(&[]model.NotificationJob{}).Order("id desc").Limit(200).Select()
+	this.json(ctx, rows, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// schedule - 创建定时发送任务
+func (this *Notification) schedule(ctx *gin.Context) {
+	uid := this.meta.user(ctx).Id
+	if uid == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+	if !this.requireRoot(ctx) {
+		return
+	}
+
+	params := this.params(ctx)
+	sendAt := cast.ToInt64(params["send_at"])
+	now := time.Now().Unix()
+	if sendAt <= now {
+		this.json(ctx, nil, facade.Lang(ctx, "发送时间必须晚于当前时间！"), 400)
+		return
+	}
+	if sendAt > now+30*86400 {
+		this.json(ctx, nil, facade.Lang(ctx, "最多支持预约 30 天内的通知！"), 400)
+		return
+	}
+
+	this.applyTemplate(params)
+	if this.invalidNoticeLength(ctx, params) {
+		return
+	}
+	title := cleanNoticeText(cast.ToString(params["title"]), notificationTitleMax)
+	content := cleanNoticeText(cast.ToString(params["content"]), notificationContentMax)
+	if utils.Is.Empty(title) || utils.Is.Empty(content) {
+		this.json(ctx, nil, facade.Lang(ctx, "通知标题与内容不能为空！"), 400)
+		return
+	}
+	vars := this.noticeVars(uid)
+	title = model.ExpandVariables(title, vars)
+	content = model.ExpandVariables(content, vars)
+
+	targetType := strings.ToLower(strings.TrimSpace(cast.ToString(params["target_type"])))
+	if utils.Is.Empty(targetType) {
+		targetType = "all"
+	}
+	if !utils.In.Array(targetType, []any{"all", "partial", "single", "filter"}) {
+		this.json(ctx, nil, facade.Lang(ctx, "推送目标类型不合法！"), 400)
+		return
+	}
+
+	ids := utils.Unity.Ids(params["user_ids"])
+	if targetType != "all" && targetType != "filter" && (utils.Is.Empty(ids) || len(ids) > notificationSendLimit) {
+		this.json(ctx, nil, facade.Lang(ctx, "一次最多推送 %v 个用户！", notificationSendLimit), 400)
+		return
+	}
+	if targetType == "single" && len(ids) != 1 {
+		this.json(ctx, nil, facade.Lang(ctx, "指定用户推送只能选择 1 个用户！"), 400)
+		return
+	}
+
+	filters := map[string]any{}
+	for _, key := range []string{"group_key", "exp_min", "exp_max", "created_after", "created_before"} {
+		if !utils.Is.Empty(params[key]) {
+			filters[key] = params[key]
+		}
+	}
+	if targetType == "filter" && len(filters) == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "筛选条件不能为空！"), 400)
+		return
+	}
+
+	idsJSON, _ := json.Marshal(ids)
+	filtersJSON, _ := json.Marshal(filters)
+	job := &model.NotificationJob{
+		Uid: uid, TargetType: targetType, UserIds: string(idsJSON), Filters: string(filtersJSON),
+		Title: title, Content: content,
+		SendEmail: cast.ToInt(params["send_email"]), AsSystem: cast.ToInt(params["as_system"]),
+		SendAt: sendAt, Status: "pending",
+	}
+	if err := job.CreateJob(); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+	this.json(ctx, gin.H{"id": job.Id, "send_at": sendAt}, facade.Lang(ctx, "定时通知已创建！"), 200)
+}
+
+// cancelJob - 取消尚未发送的定时任务
+func (this *Notification) cancelJob(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	params := this.params(ctx)
+	if cast.ToInt(params["id"]) <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "id"), 400)
+		return
+	}
+	if !(&model.NotificationJob{}).Cancel(cast.ToInt(params["id"])) {
+		this.json(ctx, nil, facade.Lang(ctx, "任务不存在或已发送！"), 204)
+		return
+	}
+	this.json(ctx, gin.H{"id": params["id"]}, facade.Lang(ctx, "任务已取消！"), 200)
+}
+
+// recall - 管理员撤回通知（含广播）
+func (this *Notification) recall(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	params := this.params(ctx)
+	id := cast.ToInt(params["id"])
+	if id <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "id"), 400)
+		return
+	}
+	if _, err := facade.DB.Model(&model.Notification{}).Where("id", id).Delete(id); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+	this.json(ctx, gin.H{"id": id}, facade.Lang(ctx, "通知已撤回！"), 200)
+}
+
+// templates - 模板列表
+func (this *Notification) templates(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	this.json(ctx, (&model.NotificationTemplate{}).Templates(), facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// saveTemplate - 新建 / 更新模板
+func (this *Notification) saveTemplate(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	params := this.params(ctx)
+	row := &model.NotificationTemplate{
+		Id: cast.ToInt(params["id"]), Name: strings.TrimSpace(cast.ToString(params["name"])),
+		Title:   cleanNoticeText(cast.ToString(params["title"]), notificationTitleMax),
+		Content: cleanNoticeText(cast.ToString(params["content"]), notificationContentMax),
+		Remark:  cast.ToString(params["remark"]),
+	}
+	if row.Name == "" || row.Title == "" || row.Content == "" {
+		this.json(ctx, nil, facade.Lang(ctx, "模板名称 / 标题 / 内容不能为空！"), 400)
+		return
+	}
+	if err := row.SaveTemplate(); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+	this.json(ctx, gin.H{"id": row.Id}, facade.Lang(ctx, "模板已保存！"), 200)
+}
+
+// removeTemplate - 删除模板
+func (this *Notification) removeTemplate(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	params := this.params(ctx)
+	id := cast.ToInt(params["id"])
+	if id <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "id"), 400)
+		return
+	}
+	if _, err := facade.DB.Model(&model.NotificationTemplate{}).Where("id", id).Delete(id); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+	this.json(ctx, gin.H{"id": id}, facade.Lang(ctx, "模板已删除！"), 200)
+}
+
+// sendLogs - 发送回执
+func (this *Notification) sendLogs(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	params := this.params(ctx)
+	rows := (&model.NotificationSendLog{}).SendLogs(cast.ToInt(params["job_id"]), this.meta.limit(ctx))
+	this.json(ctx, rows, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// preferences - 用户通知偏好
+func (this *Notification) preferences(ctx *gin.Context) {
+	uid := this.meta.user(ctx).Id
+	if uid == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+	this.json(ctx, model.Preferences(uid), facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// savePreference - 设置某类通知是否接收
+func (this *Notification) savePreference(ctx *gin.Context) {
+	uid := this.meta.user(ctx).Id
+	if uid == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+	params := this.params(ctx)
+	typ := cast.ToString(params["type"])
+	if !utils.In.Array(typ, notificationAllTypes) {
+		this.json(ctx, nil, facade.Lang(ctx, "通知类型不合法！"), 400)
+		return
+	}
+	enabled := 1
+	if raw, ok := params["enabled"]; ok && !utils.Is.Empty(raw) {
+		enabled = cast.ToInt(raw)
+		if enabled != 0 && enabled != 1 {
+			this.json(ctx, nil, facade.Lang(ctx, "参数不合法！"), 400)
+			return
+		}
+	}
+	if err := model.SetPreference(uid, typ, enabled); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+	this.json(ctx, gin.H{"type": typ, "enabled": enabled}, facade.Lang(ctx, "设置成功！"), 200)
+}
+
+// stats - 后台通知统计
+func (this *Notification) stats(ctx *gin.Context) {
+	if !this.requireRoot(ctx) {
+		return
+	}
+	this.json(ctx, model.NotificationStats(), facade.Lang(ctx, "查询成功！"), 200)
+}
+
 func (this *Notification) sendSystem(ctx *gin.Context) {
 	uid := this.meta.user(ctx).Id
 	if uid == 0 {
@@ -1051,11 +1412,24 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 		return
 	}
 
-	params := this.params(ctx)
+	// 冷却窗口：避免误触 / 脚本连续刷系统通知
+	if facade.Cache != nil {
+		key := fmt.Sprintf("notify:send:%d", uid)
+		if !facade.Cache.SetNX(key, time.Now().Unix(), notificationSendCooldown) {
+			this.json(ctx, nil, facade.Lang(ctx, "操作过于频繁，请稍后再试！"), 429)
+			return
+		}
+	}
 
-	targetType := cast.ToString(params["target_type"]) // all | partial | single
-	title := cast.ToString(params["title"])
-	content := cast.ToString(params["content"])
+	params := this.params(ctx)
+	this.applyTemplate(params)
+
+	targetType := strings.ToLower(strings.TrimSpace(cast.ToString(params["target_type"]))) // all | partial | single | filter
+	title := cleanNoticeText(cast.ToString(params["title"]), notificationTitleMax)
+	content := cleanNoticeText(cast.ToString(params["content"]), notificationContentMax)
+	vars := this.noticeVars(uid)
+	title = model.ExpandVariables(title, vars)
+	content = model.ExpandVariables(content, vars)
 	sendEmail := cast.ToBool(params["send_email"])
 	asSystem := cast.ToBool(params["as_system"])
 	userIds := utils.Unity.Ids(params["user_ids"])
@@ -1071,6 +1445,31 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 	}
 	if utils.Is.Empty(targetType) {
 		targetType = "all"
+	}
+	if !utils.In.Array(targetType, []any{"all", "partial", "single", "filter"}) {
+		this.json(ctx, nil, facade.Lang(ctx, "推送目标类型不合法！"), 400)
+		return
+	}
+	if targetType != "all" && targetType != "filter" {
+		if utils.Is.Empty(userIds) || len(userIds) > notificationSendLimit {
+			this.json(ctx, nil, facade.Lang(ctx, "一次最多推送 %v 个用户！", notificationSendLimit), 400)
+			return
+		}
+		if targetType == "single" && len(userIds) != 1 {
+			this.json(ctx, nil, facade.Lang(ctx, "指定用户推送只能选择 1 个用户！"), 400)
+			return
+		}
+	}
+
+	filters := map[string]any{}
+	for _, key := range []string{"group_key", "exp_min", "exp_max", "created_after", "created_before"} {
+		if !utils.Is.Empty(params[key]) {
+			filters[key] = params[key]
+		}
+	}
+	if targetType == "filter" && len(filters) == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "筛选条件不能为空！"), 400)
+		return
 	}
 
 	// 构造通知标题和内容
@@ -1100,6 +1499,7 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 		}
 		// 发送人（管理员）自己标记为已读，避免后台角标出现未读
 		_ = (&model.Notification{}).MarkBroadcastRead(broadcast.Id, uid)
+		model.AddSendLog(0, 0, "success", fmt.Sprintf("broadcast:%d", broadcast.Id))
 
 		this.json(ctx, gin.H{
 			"broadcast": true,
@@ -1110,18 +1510,30 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 		return
 	}
 
-	// 部分用户 / 单个用户：正常为每个用户创建记录
-	if utils.Is.Empty(userIds) {
-		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "目标用户"), 400)
+	// 显式 ID + 筛选条件统一解析，去重并核对目标是否存在
+	explicit := make([]int, 0, len(userIds))
+	for _, raw := range cast.ToSlice(userIds) {
+		if id := cast.ToInt(raw); id > 0 {
+			explicit = append(explicit, id)
+		}
+	}
+	idArgs := model.ResolveTargets(filters, explicit)
+	if targetType == "filter" && len(idArgs) > notificationSendLimit {
+		this.json(ctx, nil, facade.Lang(ctx, "筛选结果超过 %v 人，请缩小范围！", notificationSendLimit), 400)
+		return
+	}
+	if utils.Is.Empty(idArgs) {
+		this.json(ctx, nil, facade.Lang(ctx, "目标用户不存在！"), 400)
 		return
 	}
 
 	// 批量发送通知
 	successCount := 0
-
-	for _, targetUid := range cast.ToSlice(userIds) {
-		targetId := cast.ToInt(targetUid)
-		if targetId <= 0 {
+	failedCount := 0
+	for _, targetId := range idArgs {
+		// 尊重用户通知偏好：关闭了 system 类通知的用户只记 skipped，不写库不发邮件
+		if !model.TypeEnabled(targetId, model.NotificationTypeSystem) {
+			model.AddSendLog(0, targetId, "skipped", "用户已关闭该类通知")
 			continue
 		}
 
@@ -1137,10 +1549,13 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 
 		if err != nil {
 			facade.Log.Error(map[string]any{"error": err, "uid": targetId}, "系统消息推送失败")
+			model.AddSendLog(0, targetId, "failed", err.Error())
+			failedCount++
 			continue
 		}
 
 		successCount++
+		model.AddSendLog(0, targetId, "success", "")
 
 		// 如果需要发送邮件
 		if sendEmail {
@@ -1185,7 +1600,8 @@ func (this *Notification) sendSystem(ctx *gin.Context) {
 	}
 
 	this.json(ctx, gin.H{
-		"total":   len(cast.ToSlice(userIds)),
+		"total":   len(idArgs),
 		"success": successCount,
+		"failed":  failedCount,
 	}, facade.Lang(ctx, "推送完成！"), 200)
 }
