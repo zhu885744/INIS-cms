@@ -5,6 +5,11 @@
       <AvatarFrame
         :src="author.avatar"
         :name="author.nickname"
+        :frame="frameRender.frame"
+        :frame-hole="frameRender.hole"
+        :frame-offset-x="frameRender.offsetX"
+        :frame-offset-y="frameRender.offsetY"
+        :animated="frameRender.animated"
         :fallback="defaultAvatar"
         :verified="author.cert"
         alt="评论者头像"
@@ -233,6 +238,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatDate } from '@/utils/time'
+import { resolveFrameRender } from '@/utils/frameRender'
 import { useUserStore } from '@/stores/user'
 import { isAdmin, pickCommentAuthor, getTitleColorClass, pickUserTitlePayload } from '@/utils/helper'
 import { authorPath } from '@/utils/author'
@@ -285,6 +291,8 @@ const rawAuthor = computed(
   () => props.comment?.result?.author || props.comment?.author || props.comment?.user || null
 )
 const author = computed(() => pickCommentAuthor(props.comment))
+// 与动态 / 文章 / 作者主页统一：评论作者也渲染佩戴中的头像框
+const frameRender = computed(() => resolveFrameRender(author.value?.json))
 const renderedContent = computed(() => renderEmojiWithBreaks(props.comment.content))
 
 // 仅作者可见：后端把正文清空，只回传 scope_state = 'author'

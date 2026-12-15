@@ -145,7 +145,7 @@
 import FormInput from '@/components/form/FormInput.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { oauthBindAccount, oauthRegisterByTicket, oauthSignIn } from '@/api/oauth'
+import { createOauthRelayTicket, oauthBindAccount, oauthRegisterByTicket, oauthSignIn } from '@/api/oauth'
 // 邮箱验证码复用常规注册的发码接口（后端缓存键同为 [register][email=xxx]）
 import { registerSendCode } from '@/api/comm'
 import { useUserStore } from '@/stores/user'
@@ -185,16 +185,37 @@ function fail(text) {
 }
 
 // 登录 / 注册成功后的统一收尾（与密码登录一致）
-function afterSignIn(data, context) {
+async function afterSignIn(data, context) {
   const validTime = Number(data.valid_time) > 0 ? Number(data.valid_time) : 15 * 24 * 60 * 60
+  toast.success(data.register ? '注册成功，已自动登录' : '登录成功')
+
+  // 统一回调域：登录完成后用一次性票据把登录态送回发起端，避免 token 出现在 URL
+  if (context?.relay && context.origin && data.token) {
+    try {
+      const res = await createOauthRelayTicket({
+        origin: context.origin,
+        token: data.token,
+        valid_time: validTime,
+        user: data.user,
+        redirect: context.redirect || '/'
+      })
+      const ticket = res?.data?.ticket
+      if (ticket) {
+        window.location.replace(`${context.origin}/auth/oauth/finish?ticket=${encodeURIComponent(ticket)}`)
+        return
+      }
+    } catch {
+      fail('回跳到原站点失败，请重新发起登录')
+      return
+    }
+  }
+
   if (data.token) {
     userStore.persistToken(data.token, validTime)
   }
   userStore.setUser(data.user, validTime)
-  // 用 check-token 的权威结构刷新用户信息（确保 result.auth 等字段完整）
   userStore.checkLoginState()
-  toast.success(data.register ? '注册成功，已自动登录' : '登录成功')
-  router.replace(context.redirect || '/')
+  router.replace(context?.redirect || '/')
 }
 
 // 选择页：未登录 + 未绑定，由用户决定「创建新账号」还是「绑定已有账号」
@@ -212,10 +233,10 @@ function beginChoice(data, context) {
 }
 
 /** 选择页两条路（创建新账号 / 绑定已有账号）的统一收尾 */
-function applyAuthResult(data) {
+async function applyAuthResult(data) {
   if (data.token && data.user) {
     clearBindTicket()
-    afterSignIn(data, callbackContext.value || {})
+    await afterSignIn(data, callbackContext.value || {})
     return
   }
   if (data.need_audit) {
@@ -290,7 +311,7 @@ async function doRegister() {
       code: registerForm.value.code.trim(),
       password: registerForm.value.password
     })
-    applyAuthResult(res?.data || {})
+    await applyAuthResult(res?.data || {})
   } catch {
     // 失败原因（验证码错误 / 邮箱已注册 / 密码太弱 / 票据过期等）由请求拦截器统一 toast，这里保持选择页
   } finally {
@@ -311,7 +332,7 @@ async function doBindAccount() {
       account: form.value.account.trim(),
       password: form.value.password
     })
-    applyAuthResult(res?.data || {})
+    await applyAuthResult(res?.data || {})
   } catch {
     // 密码错误 / 账户不存在 / 票据已过期等由请求拦截器统一 toast，这里停在表单上便于重试
   } finally {
@@ -321,12 +342,13 @@ async function doBindAccount() {
 
 async function handle(code, state, context) {
   try {
-    const res = await oauthSignIn(context.platform, code, state)
+    // 跨前端回跳时忽略回调域自身的登录态，避免把「登录」误判成「给当前账号绑定」
+    const res = await oauthSignIn(context.platform, code, state, context.relay ? { force_login: 1 } : {})
     const data = res?.data || {}
 
     // 1) 登录 / 注册成功：后端下发了 token
     if (data.token && data.user) {
-      afterSignIn(data, context)
+      await afterSignIn(data, context)
       return
     }
 
@@ -359,10 +381,9 @@ async function handle(code, state, context) {
 
 onMounted(() => {
   // 带走并清空发起时记录的信息（刷新页面后由于 state 已焚，会给出「请重新发起」的提示）
-  const context = takeCallbackContext()
-
   const code = String(route.query.code || '')
   const state = String(route.query.state || '')
+  const context = takeCallbackContext(state)
   const error = String(route.query.error || '')
 
   // 平台来源：URL 参数 → 发起时记录的上下文 → state 前缀。

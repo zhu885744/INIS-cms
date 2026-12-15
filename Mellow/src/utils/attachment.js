@@ -100,8 +100,11 @@ export function attachmentIcon(item) {
 /** 是否可直接用 <img> 预览（heic / tiff 浏览器解不了，按文件卡片展示） */
 export function isPreviewableImage(item) {
   const mime = String(item?.mime_type || '').toLowerCase()
-  if (mime.startsWith('image/')) return true
-  return PREVIEW_IMAGE_EXTS.includes(normalizeExt(item?.file_ext))
+  const ext = normalizeExt(item?.file_ext)
+  // heic / heif / tiff 虽然 mime 是 image/*，但浏览器 <img> 解不了，必须按文件卡片展示
+  if (['heic', 'heif', 'tif', 'tiff'].includes(ext) || /heic|heif|tiff/.test(mime)) return false
+  if (PREVIEW_IMAGE_EXTS.includes(ext)) return true
+  return !ext && mime.startsWith('image/')
 }
 
 /** 是否可直接用 <video> 预览（avi / mkv 等浏览器不支持，按文件卡片展示） */

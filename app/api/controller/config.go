@@ -158,6 +158,7 @@ func (this *Config) delCache() {
 	facade.Cache.Del(model.ExpCacheKey)
 	facade.Cache.Del(model.IntegralCacheKey)
 	facade.Cache.Del(model.CheckinCacheKey)
+	facade.Cache.Del(model.OauthCacheKey)
 }
 
 func (this *Config) one(ctx *gin.Context) {

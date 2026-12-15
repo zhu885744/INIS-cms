@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -29,6 +30,10 @@ import (
 
 // OauthConfigKey - 第三方登录配置在 config 表的键
 const OauthConfigKey = "SYSTEM_OAUTH"
+
+// OauthCacheKey - OAuth 配置缓存键（配置保存时主动清理）
+// v2：加入 allowed_origins 后换键，避免旧缓存导致白名单读不到
+const OauthCacheKey = "config[SYSTEM_OAUTH-v2]"
 
 // 平台标识（与前端 method 名、auth_rules 路由保持一致）
 const (
@@ -138,6 +143,8 @@ func defaultOauthSettings() facade.H {
 		// proxy：第三方接口请求走哪个代理（http / https / socks5），留空表示直连。
 		// 例：http://127.0.0.1:7890 —— GitHub 在部分网络环境下直连不通，需要走代理
 		"proxy": "",
+		// allowed_origins：统一回调域允许回跳的前端 origin 白名单
+		"allowed_origins": "",
 	}
 }
 
@@ -147,7 +154,7 @@ func defaultOauthSettings() facade.H {
 func OauthSettings() facade.H {
 	settings := defaultOauthSettings()
 
-	cacheName := "config[" + OauthConfigKey + "]"
+	cacheName := OauthCacheKey
 
 	if facade.Cache.Has(cacheName) {
 		if data, ok := facade.Cache.Get(cacheName).(map[string]any); ok {
@@ -179,6 +186,73 @@ func OauthPlatformConfig(platform string) facade.H {
 		return item
 	}
 	return facade.H{}
+}
+
+// OauthAllowedOrigins - 允许社交登录完成后回跳的前端域名（SYSTEM_OAUTH.allowed_origins）
+//
+// 支持逗号 / 换行分隔，也兼容 JSON 数组。只接受 http/https 的 origin（scheme://host），
+// 不允许通配或带路径的地址，避免开放重定向。
+func OauthAllowedOrigins() []string {
+	raw := OauthSettings()["allowed_origins"]
+	items := []string{}
+	switch value := raw.(type) {
+	case string:
+		for _, part := range strings.FieldsFunc(value, func(r rune) bool {
+			return r == ',' || r == '\n' || r == '\r' || r == ';'
+		}) {
+			items = append(items, part)
+		}
+	case []any:
+		for _, item := range value {
+			items = append(items, cast.ToString(item))
+		}
+	case []string:
+		items = append(items, value...)
+	}
+
+	result := make([]string, 0, len(items))
+	seen := map[string]bool{}
+	for _, item := range items {
+		origin := normalizeOauthOrigin(item)
+		if origin == "" || seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		result = append(result, origin)
+	}
+	return result
+}
+
+// OauthOriginAllowed - 校验回跳域名是否在白名单内
+func OauthOriginAllowed(origin string) bool {
+	target := normalizeOauthOrigin(origin)
+	if target == "" {
+		return false
+	}
+	for _, item := range OauthAllowedOrigins() {
+		if item == target {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeOauthOrigin(value string) string {
+	value = strings.TrimSpace(strings.TrimRight(value, "/"))
+	if value == "" {
+		return ""
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return ""
+	}
+	if parsed.Path != "" && parsed.Path != "/" {
+		return ""
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+		return ""
+	}
+	return parsed.Scheme + "://" + parsed.Host
 }
 
 // OauthAutoRegister - 是否允许用第三方账号创建新账号（SYSTEM_OAUTH.auto_register）
@@ -277,6 +351,10 @@ func mergeOauthSettings(base facade.H, override map[string]any) facade.H {
 
 	if value, ok := override["auto_register"]; ok {
 		base["auto_register"] = oauthSwitchValue(value)
+	}
+
+	if value, ok := override["allowed_origins"]; ok {
+		base["allowed_origins"] = value
 	}
 
 	return base
@@ -403,6 +481,7 @@ func UserOauthMap(uids []int) map[int][]facade.H {
 
 	return result
 }
+
 // UserOauthBoundCount - 某个用户已绑定的平台数量（判断解绑后是否还有别的登录方式）
 func UserOauthBoundCount(uid int) int {
 	return len(UserOauthList(uid))

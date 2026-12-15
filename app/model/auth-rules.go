@@ -821,6 +821,8 @@ func createAuthRules() (result []AuthRules) {
 				"path=bind-account&name=第三方绑定已有账号&type=common",
 				"path=bind&name=绑定第三方账号&type=login",
 				"path=unbind&name=解绑第三方账号&type=login",
+				"path=ticket&name=生成跨域回跳票据&type=common",
+				"path=ticket-exchange&name=兑换跨域回跳票据&type=common",
 			},
 			"PUT":    {"path=bind&name=绑定第三方账号&type=login"},
 			"DELETE": {"path=unbind&name=解绑第三方账号&type=login"},

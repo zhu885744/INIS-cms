@@ -21,13 +21,19 @@
 
         <div class="lightbox-stage" @click.stop>
           <img
-            v-show="!playing"
+            v-show="!playing && !imageFailed"
             :key="state.index"
-            :src="current.image"
+            :src="previewSrc"
             class="lightbox-img"
             alt="图片预览"
             loading="lazy"
+            @error="imageFailed = true"
           />
+          <div v-if="imageFailed && !playing" class="lightbox-error">
+            <i class="bi bi-file-earmark-image" />
+            <p>该图片格式浏览器无法直接预览</p>
+            <a :href="current.image" target="_blank" rel="noopener">打开原图</a>
+          </div>
           <!-- 实况视频：不在打开时自动播放，点了下面的按钮才挂载 -->
           <video
             v-if="playing"
@@ -78,6 +84,7 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { lightboxState, closeLightbox } from '@/utils/lightbox'
+import { previewUrl } from '@/utils/image'
 import { toast } from '@/utils/toast'
 
 const state = lightboxState
@@ -86,6 +93,8 @@ const videoRef = ref(null)
 const playing = ref(false)
 
 const current = computed(() => state.images[state.index] || { image: '', video: '' })
+const previewSrc = computed(() => previewUrl(current.value.image, 1600))
+const imageFailed = ref(false)
 
 function close() {
   closeLightbox()
@@ -113,9 +122,15 @@ function onVideoError() {
 }
 
 // 切换图片 / 关闭灯箱时停掉上一段的视频，避免串台
-watch(() => state.index, stopVideo)
+watch(() => state.index, () => {
+  stopVideo()
+  imageFailed.value = false
+})
 watch(() => state.visible, (visible) => {
-  if (!visible) stopVideo()
+  if (!visible) {
+    stopVideo()
+    imageFailed.value = false
+  }
 })
 
 function onKeydown(e) {
@@ -161,6 +176,32 @@ onUnmounted(() => {
   border-radius: 4px;
   box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
   cursor: zoom-out;
+}
+.lightbox-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 48px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.lightbox-error i {
+  font-size: 36px;
+  opacity: 0.8;
+}
+.lightbox-error p {
+  margin: 0;
+  font-size: 13px;
+}
+.lightbox-error a {
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  text-decoration: none;
+  font-size: 12px;
 }
 /* 图片 / 视频共用的舞台，播放按钮贴在它右下角 */
 .lightbox-stage {

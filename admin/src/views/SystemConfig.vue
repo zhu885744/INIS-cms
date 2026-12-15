@@ -1186,6 +1186,17 @@
                     GitHub 在部分网络环境下直连不通（报 context deadline exceeded），此时填服务器上的代理地址即可，支持 http / socks5
                   </p>
                 </div>
+                <div class="form-item">
+                  <label class="form-label">允许回跳的前端域名</label>
+                  <FormTextarea
+                    v-model="cfg.oauth.allowedOrigins"
+                    rows="3"
+                    placeholder="https://www.example.com&#10;https://admin.example.com"
+                  />
+                  <p class="form-hint">
+                    统一回调域 /auth/oauth 完成登录后，只允许回跳到这些域名；一行一个或逗号分隔，填 origin（scheme + host），不要带路径
+                  </p>
+                </div>
               </div>
 
               <template v-for="item in OAUTH_PLATFORMS" :key="item.key">
@@ -1700,6 +1711,7 @@ const cfg = reactive({
     autoRegister: '1',
     timeout: 15,
     proxy: '',
+    allowedOrigins: '',
     qq: { enable: '0', appId: '', appKey: '', redirect: '' },
     github: { enable: '0', appId: '', appKey: '', redirect: '' },
     gitee: { enable: '0', appId: '', appKey: '', redirect: '' }
@@ -1989,6 +2001,9 @@ function readOauthConfig(raw) {
   cfg.oauth.autoRegister = toText(json.auto_register, '1')
   cfg.oauth.timeout = Number(json.timeout || 15)
   cfg.oauth.proxy = toText(json.proxy, '')
+  cfg.oauth.allowedOrigins = Array.isArray(json.allowed_origins)
+    ? json.allowed_origins.join('\n')
+    : toText(json.allowed_origins, '')
 
   OAUTH_PLATFORMS.forEach((item) => {
     const platform = json[item.key] && typeof json[item.key] === 'object' ? json[item.key] : {}
@@ -2342,7 +2357,11 @@ async function saveOauth() {
   const json = {
     auto_register: Number(cfg.oauth.autoRegister) === 1 ? 1 : 0,
     timeout: Math.min(60, Math.max(3, Number(cfg.oauth.timeout) || 15)),
-    proxy: String(cfg.oauth.proxy || '').trim()
+    proxy: String(cfg.oauth.proxy || '').trim(),
+    allowed_origins: String(cfg.oauth.allowedOrigins || '')
+      .split(/[\n,;]+/)
+      .map((item) => item.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
   }
 
   OAUTH_PLATFORMS.forEach((item) => {

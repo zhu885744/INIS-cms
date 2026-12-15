@@ -337,3 +337,30 @@ AppSecret 只留在服务端；前端只负责拼授权页地址（从 `config` 
 2. 同一用户同一平台只能绑一个第三方账号（要换号请先解绑）；
 3. 解绑是软删除，重新绑定时复用同一行（因此重新绑定不会丢创建时间、也不会撞唯一索引）；
 4. **不保存 access_token / refresh_token**：登录只依赖 openid，长期留一份第三方令牌等于多一个泄露面。
+
+## 多前端统一回调域
+
+当有多个不同域名的前端共用一套账号体系时，第三方后台只登记一个固定回调地址：
+
+```text
+https://<统一回调域>/auth/oauth
+```
+
+后台 `SYSTEM_OAUTH.allowed_origins` 配置允许回跳的前端 origin（一行一个或逗号分隔），
+`GET /api/oauth/config` 会下发 `allowed_origins`。
+
+流程：
+
+1. 发起端调用 `startOauth()` 时，把来源 origin 与成功后的落地页写进 `state`；
+2. 第三方统一回调到 `/auth/oauth`；
+3. 回调页校验 `state`、用 `code` 调 `/api/oauth/{platform}` 完成登录；
+4. 若来源不是当前域，回调页调用 `POST /api/oauth/ticket` 生成一次性回跳票据；
+5. 浏览器跳回 `https://<来源前端>/auth/oauth/finish?ticket=...`；
+6. 前端调用 `POST /api/oauth/ticket-exchange` 兑换票据，写入本地登录态并跳转到落地页。
+
+票据有效期 2 分钟、一次性消费，token 不出现在 URL 上；回跳域名必须在白名单内。
+
+| 接口 | 说明 |
+| :--- | :--- |
+| `POST /api/oauth/ticket` | 签发跨域回跳票据（common） |
+| `POST /api/oauth/ticket-exchange` | 兑换回跳票据（common） |

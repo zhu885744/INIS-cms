@@ -1,6 +1,9 @@
 package controller
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -60,6 +63,10 @@ const oauthBindTicketPrefix = "oauth-bind-ticket:"
 // oauthBindTicketExpire - 票据有效期：从第三方跳回来到用户完成登录，10 分钟足够
 const oauthBindTicketExpire = 10 * time.Minute
 
+// 统一回调页跨前端回跳票据：2 分钟有效、一次性消费
+const oauthRelayTicketPrefix = "oauth-relay-ticket:"
+const oauthRelayTicketExpire = 2 * time.Minute
+
 // oauthIdentity - 第三方平台返回的身份信息
 type oauthIdentity struct {
 	Platform string
@@ -102,8 +109,10 @@ func (this *OAuth) IPOST(ctx *gin.Context) {
 		"bind":   this.bind,
 		"unbind": this.unbind,
 		// 未绑定时回调页的两个选项（都靠票据证明第三方身份，无需登录态）
-		"register":     this.register,
-		"bind-account": this.bindAccount,
+		"register":        this.register,
+		"bind-account":    this.bindAccount,
+		"ticket":          this.createRelayTicket,
+		"ticket-exchange": this.exchangeRelayTicket,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -184,8 +193,114 @@ func (this *OAuth) config(ctx *gin.Context) {
 	// 未绑定时是否允许自动注册：前端据此提示「将为你创建新账号」还是「请先登录再绑定」
 	result["auto_register"] = utils.Ternary(model.OauthAutoRegister(), 1, 0)
 	result["platforms"] = platforms
+	// 统一回调页完成登录后，只允许回跳到这些前端域名
+	result["allowed_origins"] = model.OauthAllowedOrigins()
 
 	this.json(ctx, result, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// createRelayTicket - 统一回调页登录成功后签发跨前端回跳票据
+//
+// 票据里带 token / user / redirect，TTL 很短且一次性消费；
+// 目的是避免把 token 直接放在 URL 上跨域名传递。
+func (this *OAuth) createRelayTicket(ctx *gin.Context) {
+	params := this.params(ctx)
+	origin := cast.ToString(params["origin"])
+	if !model.OauthOriginAllowed(origin) {
+		this.json(ctx, nil, facade.Lang(ctx, "回跳域名未授权！"), 403)
+		return
+	}
+	token := cast.ToString(params["token"])
+	if token == "" || utils.Is.Empty(params["user"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "票据参数不完整！"), 400)
+		return
+	}
+	if facade.Cache == nil {
+		this.json(ctx, nil, facade.Lang(ctx, "缓存服务不可用！"), 500)
+		return
+	}
+
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "生成票据失败！"), 500)
+		return
+	}
+	ticket := hex.EncodeToString(buf)
+	payload := map[string]any{
+		"token":      token,
+		"valid_time": cast.ToInt64(params["valid_time"]),
+		"user":       params["user"],
+		"redirect":   safeOauthRedirect(cast.ToString(params["redirect"])),
+		"origin":     origin,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "生成票据失败！"), 500)
+		return
+	}
+	if !facade.Cache.Set(oauthRelayTicketPrefix+ticket, string(raw), oauthRelayTicketExpire) {
+		this.json(ctx, nil, facade.Lang(ctx, "生成票据失败！"), 500)
+		return
+	}
+	this.json(ctx, gin.H{"ticket": ticket, "expire": int(oauthRelayTicketExpire.Seconds())}, facade.Lang(ctx, "生成成功！"), 200)
+}
+
+// exchangeRelayTicket - 前端回调完成页用一次性票据换取登录态
+func (this *OAuth) exchangeRelayTicket(ctx *gin.Context) {
+	params := this.params(ctx)
+	ticket := cast.ToString(params["ticket"])
+	if ticket == "" || len(ticket) != 48 {
+		this.json(ctx, nil, facade.Lang(ctx, "票据无效或已过期！"), 400)
+		return
+	}
+	if facade.Cache == nil {
+		this.json(ctx, nil, facade.Lang(ctx, "缓存服务不可用！"), 500)
+		return
+	}
+
+	key := oauthRelayTicketPrefix + ticket
+	cached := facade.Cache.Get(key)
+	facade.Cache.Del(key) // 无论后续是否成功都消费掉，防重放
+	var raw []byte
+	switch value := cached.(type) {
+	case string:
+		raw = []byte(value)
+	case []byte:
+		raw = value
+	default:
+		this.json(ctx, nil, facade.Lang(ctx, "票据无效或已过期！"), 400)
+		return
+	}
+
+	payload := map[string]any{}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, "票据无效或已过期！"), 400)
+		return
+	}
+	origin := cast.ToString(payload["origin"])
+	if !model.OauthOriginAllowed(origin) {
+		this.json(ctx, nil, facade.Lang(ctx, "回跳域名未授权！"), 403)
+		return
+	}
+	this.json(ctx, gin.H{
+		"token":      cast.ToString(payload["token"]),
+		"valid_time": cast.ToInt64(payload["valid_time"]),
+		"user":       payload["user"],
+		"redirect":   safeOauthRedirect(cast.ToString(payload["redirect"])),
+		"origin":     origin,
+	}, facade.Lang(ctx, "兑换成功！"), 200)
+}
+
+// safeOauthRedirect - 只接受本站相对路径，避免票据被改成站外地址
+func safeOauthRedirect(value string) string {
+	if value == "" || !strings.HasPrefix(value, "/") || strings.HasPrefix(value, "//") {
+		return "/"
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.IsAbs() || parsed.Host != "" {
+		return "/"
+	}
+	return value
 }
 
 // qq - QQ登录（登录 / 注册 / 绑定，见文件头说明）
@@ -540,7 +655,13 @@ func (this *OAuth) handle(ctx *gin.Context, platform string) {
 		return
 	}
 
-	uid := this.meta.user(ctx).Id
+	// 统一回调域场景：发起端在别的域名，回调域自己的登录态不应把「登录」变成「绑定」。
+	// 例如管理员正在 zhuxu.asia 后台登录着，从 api.zhuxu.asia 发起 QQ 登录，
+	// 如果这里沿用回调域的 uid，会把 QQ 绑到管理员账号并返回 bind，导致无法回跳登录。
+	uid := 0
+	if !cast.ToBool(params["force_login"]) {
+		uid = this.meta.user(ctx).Id
+	}
 
 	binding := model.FindUserOauth(platform, identity.Openid)
 	if !utils.Is.Empty(binding) && cast.ToInt(binding["delete_time"]) == 0 {
@@ -737,6 +858,7 @@ func (this *OAuth) loginResult(ctx *gin.Context, uid int, extra facade.H) bool {
 // registerContact - 校验第三方建号时填的邮箱（格式 / 域名限制 / 是否已注册 / 验证码）
 //
 // 验证码复用常规注册的缓存键 [register][email=xxx]，前端发码直接调 comm/register（不带 code）。
+//
 //	返回值：规范化后的邮箱 / 缓存键 / 错误信息（空串表示通过）
 func (this *OAuth) registerContact(ctx *gin.Context, params map[string]any) (string, string, string) {
 

@@ -18,6 +18,22 @@ const THUMB_HOST_RE = /^https?:\/\/img[\w-]*\.zhuxu\.asia\//i
  * @param {number} width 期望的取图宽度（px），建议传「显示宽度 × 2」兼顾高 DPI 屏
  * @returns {string} 处理后的地址；不满足条件时原样返回
  */
+// 浏览器 <img> 不能直接解码的格式：灯箱里改用图床转换成 JPEG 再显示
+const CONVERTIBLE_IMAGE_RE = /\.(heic|heif|tif|tiff)(?:[?#]|$)/i
+
+/**
+ * 大图预览地址：已知图床上的 HEIC / TIFF 走 imageView2 转成 JPEG，
+ * 避免缩略图（图床自动转码）能看、灯箱打开原图却破图。
+ */
+export function previewUrl(url, width = 1600) {
+  const src = String(url || '')
+  const px = Math.round(Number(width) || 0)
+  if (!src || px <= 0 || !THUMB_HOST_RE.test(src)) return src
+  if (/[?&]imageView2=/i.test(src)) return src
+  if (!CONVERTIBLE_IMAGE_RE.test(src)) return src
+  return `${src}${src.includes('?') ? '&' : '?'}imageView2/1/w/${px}/format/jpg`
+}
+
 export function thumbUrl(url, width) {
   const src = String(url || '')
   const px = Math.round(Number(width) || 0)

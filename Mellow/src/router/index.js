@@ -207,6 +207,8 @@ const routes = [
   // 小黑屋（封禁公示）：独立于前台 MainLayout 的顶级路由，页面自己撑满视口，
   // 不带左右栏 / 顶栏 / 页脚等任何布局与导航组件（与 /404 同级，路径仍是 /blackroom）
   { path: '/blackroom', name: 'blackroom', component: () => import('@/views/Blackroom.vue'), meta: { title: '小黑屋' } },
+  // 统一回调域回跳后的登录完成页：兑换一次性票据并写入本地登录态
+  { path: '/auth/oauth/finish', name: 'oauth-finish', component: () => import('@/views/auth/OAuthFinish.vue'), meta: { title: '登录完成' } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFound.vue') }
 ]
 

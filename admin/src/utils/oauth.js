@@ -49,6 +49,47 @@ export function platformFromState(state) {
   return PLATFORMS.find((item) => value.startsWith(item)) || ''
 }
 
+function base64urlEncode(value) {
+  const bytes = new TextEncoder().encode(value)
+  let binary = ''
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function base64urlDecode(value) {
+  const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  const binary = atob(padded)
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+/**
+ * state 里带上来源 origin 与成功后的落地页。
+ * 统一回调域 /auth/oauth 与发起页不同域，sessionStorage 不可用，只能靠 state 回跳。
+ * 平台用前缀保留，供旧逻辑 platformFromState 兜底。
+ */
+export function buildOauthState(platform, options = {}) {
+  const payload = {
+    o: window.location.origin,
+    r: options.redirect || '/',
+    n: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+  }
+  return `${platform}${base64urlEncode(JSON.stringify(payload))}`
+}
+
+/** 解析 state 中的来源信息；解析失败时返回空 origin 与默认落地页 */
+export function parseOauthState(state) {
+  const platform = platformFromState(state)
+  if (!platform) return { platform: '', origin: '', redirect: '/' }
+  try {
+    const payload = JSON.parse(base64urlDecode(String(state).slice(platform.length)))
+    return { platform, origin: payload.o || '', redirect: payload.r || '/' }
+  } catch {
+    return { platform, origin: '', redirect: '/' }
+  }
+}
+
 const store = {
   get(key) {
     try {
@@ -161,9 +202,8 @@ export function startOauth(item, options = {}) {
     return
   }
 
-  // state：防 CSRF，回调时比对；前缀带上平台，回调页在本地存储缺失时也能还原
-  // （全是字母数字，兼容各平台对 state 的透传）
-  const state = `${item.platform}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+  // state：前缀带平台，载荷带来源 origin 与落地页；统一回调域靠它回跳到原前端
+  const state = buildOauthState(item.platform, options)
   store.set(STATE_KEY, state)
   store.set(PLATFORM_KEY, item.platform)
   store.set(MODE_KEY, options.mode || 'login')
@@ -173,12 +213,16 @@ export function startOauth(item, options = {}) {
 }
 
 /** 带走回调信息（校验完即焚，避免刷新重复提交 code） */
-export function takeCallbackContext() {
+export function takeCallbackContext(stateFromUrl = '') {
+  const decoded = parseOauthState(stateFromUrl || store.get(STATE_KEY))
+  const origin = decoded.origin || window.location.origin
   const context = {
     state: store.get(STATE_KEY),
-    platform: store.get(PLATFORM_KEY),
+    platform: store.get(PLATFORM_KEY) || decoded.platform,
     mode: store.get(MODE_KEY) || 'login',
-    redirect: store.get(REDIRECT_KEY) || '/'
+    redirect: store.get(REDIRECT_KEY) || decoded.redirect || '/',
+    origin,
+    relay: !!decoded.origin && decoded.origin !== window.location.origin
   }
   store.del(STATE_KEY)
   store.del(PLATFORM_KEY)

@@ -15,9 +15,17 @@ import { call } from './request'
 export const getOauthConfig = (config) =>
   call('oauth', 'config', { method: 'GET', params: { cache: false }, config: { silent: true, ...config } })
 
+// 统一回调域完成登录后，签发一次性跨域回跳票据（避免 token 出现在 URL 上）
+export const createOauthRelayTicket = (data) =>
+  call('oauth', 'ticket', { method: 'POST', data, config: { dedupe: false } })
+
+// 前端 /auth/oauth/finish 兑换回跳票据
+export const exchangeOauthRelayTicket = (ticket) =>
+  call('oauth', 'ticket-exchange', { method: 'POST', data: { ticket }, config: { dedupe: false } })
+
 // 用授权码登录 / 注册 / 绑定（服务端按是否已登录自动分流）
-export const oauthSignIn = (platform, code, state = '') =>
-  call('oauth', platform, { method: 'POST', data: { code, state }, config: { dedupe: false } })
+export const oauthSignIn = (platform, code, state = '', extra = {}) =>
+  call('oauth', platform, { method: 'POST', data: { code, state, ...extra }, config: { dedupe: false } })
 
 /**
  * 未绑定时：用票据创建新账号并登录（回调页「创建新账号」）
