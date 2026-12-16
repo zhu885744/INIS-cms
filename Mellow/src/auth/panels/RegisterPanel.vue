@@ -12,17 +12,18 @@
 
     <form v-else class="auth-form" @submit.prevent="onSubmit">
       <div class="form-item">
-        <label class="form-label">邮箱 / 手机号 *</label>
+        <label class="form-label" for="register-social">邮箱 / 手机号 *</label>
         <FormInput
+          id="register-social"
           v-model="form.social"
           required
           placeholder="用于接收验证码" />
       </div>
 
       <div class="form-item">
-        <label class="form-label">验证码 *</label>
+        <label class="form-label" for="register-code">验证码 *</label>
         <div class="code-row">
-          <FormInput v-model="form.code" required maxlength="6" />
+          <FormInput id="register-code" v-model="form.code" required maxlength="6" />
           <button
             type="button"
             class="btn"
@@ -35,8 +36,9 @@
       </div>
 
       <div class="form-item">
-        <label class="form-label">密码 *</label>
+        <label class="form-label" for="register-password">密码 *</label>
         <FormInput
+          id="register-password"
           v-model="form.password"
           type="password"
           required
@@ -45,8 +47,9 @@
       </div>
 
       <div class="form-item">
-        <label class="form-label">确认密码 *</label>
+        <label class="form-label" for="register-password2">确认密码 *</label>
         <FormInput
+          id="register-password2"
           v-model="form.password2"
           type="password"
           required />
@@ -57,7 +60,7 @@
 
       <AuthAgreement v-model="agreed" ref="agreeRef" required />
 
-      <button class="btn btn-primary btn-block btn-lg register-btn" :disabled="loading" type="submit">
+      <button class="btn btn-primary btn-block btn-lg register-btn" :disabled="loading" :aria-busy="loading" type="submit">
         {{ loading ? '注册中...' : '注 册' }}
       </button>
     </form>

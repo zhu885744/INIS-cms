@@ -19,14 +19,14 @@
     <!-- 第一步：发送验证码 -->
     <form v-if="step === 1" class="auth-form" @submit.prevent="nextStep">
       <div class="form-item">
-        <label class="form-label">邮箱 / 手机号 *</label>
-        <FormInput v-model="form.social" required placeholder="已注册的邮箱或手机号" />
+        <label class="form-label" for="forgot-social">邮箱 / 手机号 *</label>
+        <FormInput id="forgot-social" v-model="form.social" required placeholder="已注册的邮箱或手机号" />
       </div>
 
       <div class="form-item">
-        <label class="form-label">验证码 *</label>
+        <label class="form-label" for="forgot-code">验证码 *</label>
         <div class="code-row">
-          <FormInput v-model="form.code" required maxlength="6" />
+          <FormInput id="forgot-code" v-model="form.code" required maxlength="6" />
           <button
             type="button"
             class="btn"
@@ -38,24 +38,26 @@
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block btn-lg" type="submit">
-        下一步
+      <button class="btn btn-primary btn-block btn-lg" :disabled="sending || loading" :aria-busy="sending || loading" type="submit">
+        {{ sending ? '发送中...' : '下一步' }}
       </button>
     </form>
 
     <!-- 第二步：重置密码 -->
     <form v-else class="auth-form" @submit.prevent="submit">
       <div class="form-item">
-        <label class="form-label">新密码 *</label>
+        <label class="form-label" for="forgot-password">新密码 *</label>
         <FormInput
+          id="forgot-password"
           v-model="form.password"
           type="password"
           minlength="6"
           required />
       </div>
       <div class="form-item">
-        <label class="form-label">确认新密码 *</label>
+        <label class="form-label" for="forgot-password2">确认新密码 *</label>
         <FormInput
+          id="forgot-password2"
           v-model="form.password2"
           type="password"
           minlength="6"
@@ -64,7 +66,7 @@
           两次密码不一致
         </p>
       </div>
-      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" type="submit">
+      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" :aria-busy="loading" type="submit">
         {{ loading ? '提交中...' : '重置密码' }}
       </button>
     </form>

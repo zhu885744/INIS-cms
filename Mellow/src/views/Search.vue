@@ -31,15 +31,14 @@
         </button>
       </form>
 
-      <div class="search-scopes" role="tablist" aria-label="搜索范围">
+      <div class="search-scopes" role="group" aria-label="搜索范围">
         <button
           v-for="item in SCOPES"
           :key="item.key"
           type="button"
           class="scope-btn"
           :class="{ 'is-active': scope === item.key }"
-          role="tab"
-          :aria-selected="scope === item.key"
+          :aria-pressed="scope === item.key"
           @click="changeScope(item.key)"
         >
           {{ item.label }}
@@ -135,14 +134,20 @@
             </h3>
             <span class="group-count">{{ group.items.length }}</span>
           </header>
-          <ul class="card result-list">
+          <ul class="card result-list" role="listbox" aria-label="搜索结果">
             <li
               v-for="item in group.items"
               :key="item.id || item._index"
               class="result-item"
               :class="{ 'is-selected': selected === item._index }"
+              role="option"
+              :aria-selected="selected === item._index ? 'true' : 'false'"
+              tabindex="0"
               @mouseenter="selected = item._index"
+              @focus="selected = item._index"
               @click="goResult(item)"
+              @keydown.enter.prevent="goResult(item)"
+              @keydown.space.prevent="goResult(item)"
             >
               <!-- 缩略图：文章封面 / 话题、用户、友链头像 / 动态首图；没有或加载失败时退回类型图标 -->
               <span class="result-thumb" :class="`is-${item._type}`">
@@ -367,6 +372,11 @@ function changeScope(key) {
 function move(step) {
   if (!results.value.length) return
   const total = results.value.length
+  // 初始 selected = -1：向上应从最后一项开始，向下从第一项开始
+  if (selected.value < 0) {
+    selected.value = step > 0 ? 0 : total - 1
+    return
+  }
   selected.value = (selected.value + step + total) % total
 }
 

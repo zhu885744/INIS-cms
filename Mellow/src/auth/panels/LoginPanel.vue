@@ -20,8 +20,9 @@
     <!-- ===== 密码登录 ===== -->
     <form v-if="loginMode === 'password'" class="auth-form" @submit.prevent="onSubmitPassword">
       <div class="form-item">
-        <label class="form-label">账号 / 邮箱 / 手机号</label>
+        <label class="form-label" for="login-account">账号 / 邮箱 / 手机号</label>
         <FormInput
+          id="login-account"
           v-model="account"
           type="text"
           autocomplete="username"
@@ -30,8 +31,9 @@
       </div>
 
       <div class="form-item">
-        <label class="form-label">密码</label>
+        <label class="form-label" for="login-password">密码</label>
         <FormInput
+          id="login-password"
           v-model="password"
           type="password"
           autocomplete="current-password"
@@ -43,7 +45,7 @@
         <button type="button" class="link link-btn" @click="emit('switch', 'forgot')">忘记密码？</button>
       </div>
 
-      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" type="submit">
+      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" :aria-busy="loading" type="submit">
         {{ loading ? '登录中...' : '登 录' }}
       </button>
 
@@ -53,8 +55,9 @@
     <!-- ===== 验证码登录（免密） ===== -->
     <form v-else class="auth-form" @submit.prevent="onSubmitCode">
       <div class="form-item">
-        <label class="form-label">邮箱 / 手机号</label>
+        <label class="form-label" for="login-code-social">邮箱 / 手机号</label>
         <FormInput
+          id="login-code-social"
           v-model="codeForm.social"
           type="text"
           autocomplete="username"
@@ -63,9 +66,10 @@
       </div>
 
       <div class="form-item">
-        <label class="form-label">验证码</label>
+        <label class="form-label" for="login-code-code">验证码</label>
         <div class="code-row">
           <FormInput
+            id="login-code-code"
             v-model="codeForm.code"
             required
             maxlength="6"
@@ -84,7 +88,7 @@
         <p class="form-hint">验证码 5 分钟内有效，仅可使用一次</p>
       </div>
 
-      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" type="submit">
+      <button class="btn btn-primary btn-block btn-lg" :disabled="loading" :aria-busy="loading" type="submit">
         {{ loading ? '登录中...' : '登 录' }}
       </button>
 

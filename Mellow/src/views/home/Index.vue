@@ -12,9 +12,11 @@
       <span class="placard-divider" aria-hidden="true" />
       <div class="placard-body">
         <transition name="placard-fade" mode="out-in">
-          <span
+          <button
             :key="current.id"
+            type="button"
             class="placard-link"
+            :aria-label="`查看公告：${current.title}`"
             @click="openPlacard(current)"
           >
             <span class="placard-dot" :style="{ background: placardTypeColor(current.type) }" />
@@ -24,15 +26,18 @@
               class="placard-content"
               v-html="current.content"
             />
-          </span>
+          </button>
         </transition>
       </div>
       <div v-if="placards.length > 1" class="placard-dots">
         <button
           v-for="(p, i) in placards"
           :key="p.id"
+          type="button"
           class="placard-dot-btn"
           :class="{ 'is-active': i === index }"
+          :aria-label="`第 ${i + 1} 条公告：${p.title}`"
+          :aria-current="i === index ? 'true' : undefined"
           @click="goTo(i)"
         />
       </div>
@@ -64,15 +69,14 @@
       <template #extra>
         <div class="feed-extra">
           <span class="feed-summary">{{ summaryText }}</span>
-          <div class="feed-filter" role="tablist" aria-label="内容类型">
+          <div class="feed-filter" role="group" aria-label="内容类型">
             <button
               v-for="item in FILTERS"
               :key="item.key"
               type="button"
-              role="tab"
               class="feed-filter-item"
               :class="{ 'is-active': filter === item.key }"
-              :aria-selected="filter === item.key"
+              :aria-pressed="filter === item.key"
               @click="switchFilter(item.key)"
             >
               {{ item.label }}
@@ -372,6 +376,8 @@ async function loadPlacards() {
     index.value = 0
     restart()
   } catch {
+    // 公告是装饰性内容，失败时静默隐藏，不打断首屏；保留日志便于排查
+    console.warn('[home] 公告加载失败')
     placards.value = []
   }
 }
@@ -618,9 +624,14 @@ onBeforeUnmount(() => {
   gap: 8px;
   flex: 1;
   min-width: 0;
+  padding: 0;
+  font: inherit;
   font-size: 13px;
   color: var(--text-soft);
   line-height: 1.6;
+  text-align: left;
+  background: none;
+  border: none;
   cursor: pointer;
 }
 .placard-link:hover .placard-name {
@@ -663,7 +674,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
 }
+/* 视觉仍是 6px/16px 短条，但命中区扩到 24px 高，移动端也点得中 */
 .placard-dot-btn {
+  position: relative;
   width: 6px;
   height: 6px;
   padding: 0;
@@ -674,6 +687,11 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: width var(--dur) var(--ease), opacity var(--dur) var(--ease),
     background var(--dur) var(--ease);
+}
+.placard-dot-btn::after {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
 }
 .placard-dot-btn:hover {
   opacity: 0.7;

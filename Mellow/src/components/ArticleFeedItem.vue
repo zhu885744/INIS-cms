@@ -19,7 +19,8 @@
       />
       <div class="feed-info">
         <div class="feed-name">
-          <span class="feed-name-link" @click="goAuthor">{{ author?.nickname || '匿名' }}</span>
+          <router-link v-if="authorLink" :to="authorLink" class="feed-name-link">{{ author?.nickname || '匿名' }}</router-link>
+          <span v-else class="feed-name-link">{{ author?.nickname || '匿名' }}</span>
           <span v-if="authorLevel" class="level-tag">Lv.{{ authorLevel }}</span>
           <TitleBadge
             v-if="authorTitle || authorTitlePayload"
@@ -57,7 +58,7 @@
     </div>
 
     <!-- 标题：文章比动态多的信息，点击进详情 -->
-    <h3 class="feed-title" @click="goDetail">{{ article.title }}</h3>
+    <h3 class="feed-title"><router-link :to="`/archives/${article.id}`">{{ article.title }}</router-link></h3>
 
     <!-- 正文片段：只展示前面一部分，超出给「查看更多」入口 -->
     <p v-if="previewText" class="feed-body">
@@ -470,9 +471,10 @@ watch(
   color: var(--text);
 }
 .feed-name-link {
+  color: inherit;
   cursor: pointer;
 }
-.feed-name-link:hover {
+a.feed-name-link:hover {
   color: var(--primary);
 }
 /* 等级 / 头衔：与 MomentItem 完全一致（scoped 样式不会跨组件生效，这里必须复制一份） */
@@ -549,9 +551,11 @@ watch(
   font-weight: 600;
   line-height: 1.45;
   color: var(--text);
-  cursor: pointer;
 }
-.feed-title:hover {
+.feed-title a {
+  color: inherit;
+}
+.feed-title a:hover {
   color: var(--primary);
 }
 

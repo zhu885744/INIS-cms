@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="confirm-fade">
       <div v-if="visible" class="confirm-mask" @click.self="onCancel">
-        <div class="confirm-box card card-pad" role="dialog" aria-modal="true" :aria-label="title">
+        <div ref="dialogRef" class="confirm-box card card-pad" role="dialog" aria-modal="true" :aria-label="title">
           <h3 class="confirm-title">
             <i v-if="danger" class="bi bi-exclamation-triangle-fill confirm-title-icon" aria-hidden="true" />
             {{ title }}
@@ -17,11 +17,11 @@
               {{ cancelText }}
             </button>
             <button
-              ref="confirmBtn"
               type="button"
-              class="btn"
+              class="btn confirm-ok"
               :class="danger ? 'btn-danger' : 'btn-primary'"
               :disabled="loading"
+              :aria-busy="loading"
               @click="onConfirm"
             >
               {{ loading ? loadingText : confirmText }}
@@ -34,7 +34,8 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue'
+import { ref } from 'vue'
+import { useDialogFocus } from '@/composables/useDialogFocus'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -51,7 +52,15 @@ const props = defineProps({
 
 const emit = defineEmits(['update:visible', 'confirm', 'cancel'])
 
-const confirmBtn = ref(null)
+const dialogRef = ref(null)
+
+// 焦点陷阱 / ESC 关闭 / 关闭后恢复焦点 / 锁背景滚动
+useDialogFocus({
+  visible: () => props.visible,
+  container: dialogRef,
+  onClose: onCancel,
+  initialSelector: '.confirm-ok'
+})
 
 function close() {
   emit('update:visible', false)
@@ -68,16 +77,6 @@ function onCancel() {
   close()
   emit('cancel')
 }
-
-// 打开时聚焦确认按钮，便于键盘操作
-watch(
-  () => props.visible,
-  async (val) => {
-    if (!val) return
-    await nextTick()
-    confirmBtn.value?.focus()
-  }
-)
 </script>
 
 <style scoped>

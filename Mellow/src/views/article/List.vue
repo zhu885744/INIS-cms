@@ -28,7 +28,13 @@
         <ArticleSkeleton v-for="i in pageSize" :key="'sk-' + i" :cover="i % 2 === 1" />
       </template>
       <ArticleCard v-for="a in articles" :key="a.id" :article="a" :abstract-limit="50" />
-      <EmptyState v-if="!loading && !articles.length" text="没有找到文章" />
+      <EmptyState
+        v-if="!loading && !articles.length"
+        :icon="error ? 'bi bi-exclamation-circle' : '∅'"
+        :text="error ? '文章加载失败，请稍后重试' : '没有找到文章'"
+        :action-text="error ? '重新加载' : ''"
+        @action="load"
+      />
     </div>
 
     <Pagination
@@ -55,6 +61,7 @@ const route = useRoute()
 const articles = ref([])
 const total = ref(0)
 const loading = ref(false)
+const error = ref(false)
 const page = ref(1)
 const pageSize = 10
 
@@ -80,6 +87,7 @@ function setFilter(f) {
 
 async function load() {
   loading.value = true
+  error.value = false
   try {
     const params = {
       page: page.value,
@@ -101,6 +109,7 @@ async function load() {
   } catch {
     articles.value = []
     total.value = 0
+    error.value = true
   } finally {
     loading.value = false
   }

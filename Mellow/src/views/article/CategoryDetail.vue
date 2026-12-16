@@ -1,11 +1,8 @@
 <template>
   <div>
-    <div v-if="loading" class="is-loading">
-      <span class="spinner" /> 加载中...
-    </div>
-    <EmptyState v-else-if="error" :text="errorMsg" />
-    <div v-else>
-      <div class="category-info card card-pad">
+    <EmptyState v-if="error" :text="errorMsg" />
+    <template v-else>
+      <div v-if="categoryInfo.name" class="category-info card card-pad">
         <img
           v-if="categoryInfo.avatar"
           :src="categoryInfo.avatar"
@@ -22,15 +19,26 @@
         </div>
       </div>
 
-      <SectionTitle :title="categoryInfo.name">
+      <SectionTitle v-if="categoryInfo.name" :title="categoryInfo.name">
         <template #extra>
           <span class="text-muted">共 {{ total }} 篇</span>
         </template>
       </SectionTitle>
 
-      <div class="article-list">
-        <ArticleCard v-for="a in articles" :key="a.id" :article="a" :abstract-limit="50" />
-        <EmptyState v-if="!articles.length" text="该分类下暂无文章" />
+      <!-- 文章列表与首页「发现」流同款：作者头部 + 标题 + 正文片段 + 互动栏 -->
+      <div class="feed">
+        <template v-if="loading || listLoading">
+          <ArticleSkeleton v-for="i in limit" :key="'sk-' + i" :cover="false" />
+        </template>
+        <template v-else>
+          <ArticleFeedItem
+            v-for="a in articles"
+            :key="a.id"
+            :article="a"
+            :like-state="articleLikeStates[a.id]"
+          />
+          <EmptyState v-if="!articles.length" text="该分类下暂无文章" />
+        </template>
       </div>
 
       <Pagination
@@ -39,22 +47,25 @@
         :page-size="limit"
         @update:current="(p) => { page = p; loadArticles() }"
       />
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SectionTitle from '@/components/SectionTitle.vue'
-import ArticleCard from '@/components/ArticleCard.vue'
+import ArticleFeedItem from '@/components/ArticleFeedItem.vue'
+import ArticleSkeleton from '@/components/ArticleSkeleton.vue'
 import Pagination from '@/components/Pagination.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { call } from '@/api/request'
+import { likeStates } from '@/api/tags'
 
 const route = useRoute()
 
 const loading = ref(true)
+const listLoading = ref(false)
 const error = ref(false)
 const errorMsg = ref('')
 const categoryInfo = ref({})
@@ -62,6 +73,24 @@ const articles = ref([])
 const page = ref(1)
 const total = ref(0)
 const limit = 10
+
+/* 文章卡片的批量点赞状态：与首页 / 话题页同一套做法，
+ * 拿到一页文章后批量查一次再下发给卡片，避免每张卡各自请求 */
+const articleLikeStates = reactive({})
+
+async function loadArticleLikeStates(list) {
+  const ids = list.map((item) => Number(item.id)).filter(Boolean)
+  if (!ids.length) return
+  try {
+    const res = await likeStates('article', ids)
+    const states = res?.data?.states || {}
+    Object.entries(states).forEach(([id, state]) => {
+      articleLikeStates[id] = state
+    })
+  } catch {
+    // 批量失败不阻塞列表：卡片会退化成自己查一次（见 ArticleFeedItem 的 onMounted）
+  }
+}
 
 function onAvatarError(e) {
   e.target.style.display = 'none'
@@ -127,6 +156,7 @@ async function loadCategory() {
 async function loadArticles() {
   const groupId = categoryInfo.value?.id
   if (!groupId) return
+  listLoading.value = true
   try {
     const res = await call('article', 'all', {
       method: 'GET',
@@ -137,11 +167,16 @@ async function loadArticles() {
         order: 'top desc, create_time desc'
       }
     })
-    articles.value = res.data?.data || []
+    const list = res.data?.data || []
+    // 先备好点赞状态再渲染，卡片挂载后就不会再各自查一次
+    await loadArticleLikeStates(list)
+    articles.value = list
     total.value = res.data?.count || 0
   } catch {
     articles.value = []
     total.value = 0
+  } finally {
+    listLoading.value = false
   }
 }
 
@@ -165,11 +200,6 @@ onMounted(init)
 </script>
 
 <style scoped>
-.is-loading {
-  padding: 64px;
-  text-align: center;
-  color: var(--text-muted);
-}
 .category-info {
   display: flex;
   align-items: center;
@@ -206,7 +236,7 @@ onMounted(init)
   margin: 0;
   line-height: 1.6;
 }
-.article-list {
+.feed {
   padding: 8px 0;
 }
 </style>

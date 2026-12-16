@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="auth-pop">
       <div v-if="state.visible" class="auth-mask" @click.self="closeAuth">
-        <div class="auth-dialog" role="dialog" aria-modal="true" aria-label="登录与注册">
+        <div ref="dialogRef" class="auth-dialog" role="dialog" aria-modal="true" aria-label="登录与注册">
           <button type="button" class="auth-close" aria-label="关闭" @click="closeAuth">
             <i class="bi bi-x-lg" aria-hidden="true" />
           </button>
@@ -33,37 +33,22 @@
 </template>
 
 <script setup>
-import { onUnmounted, watch } from 'vue'
+import { ref } from 'vue'
 import { useAuth } from './useAuth.js'
+import { useDialogFocus } from '@/composables/useDialogFocus'
 import LoginPanel from './panels/LoginPanel.vue'
 import RegisterPanel from './panels/RegisterPanel.vue'
 import ForgotPanel from './panels/ForgotPanel.vue'
 
 const { state, closeAuth, switchAuth } = useAuth()
 
-// 打开时锁滚动，避免弹层背后的页面跟着滚
-watch(
-  () => state.visible,
-  (visible) => {
-    document.body.style.overflow = visible ? 'hidden' : ''
-  }
-)
-
-function onKeydown(event) {
-  if (event.key === 'Escape' && state.visible) {
-    closeAuth()
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('keydown', onKeydown)
-}
-
-onUnmounted(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('keydown', onKeydown)
-  }
-  document.body.style.overflow = ''
+// 焦点陷阱 / ESC / 初始焦点 / 焦点恢复 / 锁背景滚动统一交给 composable
+const dialogRef = ref(null)
+useDialogFocus({
+  visible: () => state.visible,
+  container: dialogRef,
+  onClose: closeAuth,
+  initialSelector: 'input:not([type="hidden"])'
 })
 </script>
 

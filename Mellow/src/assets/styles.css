@@ -209,7 +209,7 @@ textarea:focus-visible,
 select:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent-ring, var(--primary-soft));
+  outline: 2px solid var(--accent-ring);
   outline-offset: 2px;
 }
 
@@ -259,9 +259,10 @@ input, textarea, select {
   outline: none;
 }
 
-/* 可达性：只在键盘聚焦时显示焦点环，鼠标点击不显示 */
+/* 通用兜底（上方可聚焦元素列表之外，如 contenteditable）：与控件焦点环同色，
+   统一走 --accent-ring（亮/暗主题各有取值），不再用 --link 另起一套。 */
 :focus-visible {
-  outline: 2px solid var(--link);
+  outline: 2px solid var(--accent-ring);
   outline-offset: 2px;
 }
 
@@ -382,10 +383,7 @@ h1, h2, h3 {
 .btn:active {
   transform: translateY(1px);
 }
-.btn:focus-visible {
-  outline: 2px solid var(--primary-soft);
-  outline-offset: 2px;
-}
+/* 焦点环由顶部 :focus-visible 基线统一提供，这里不再重复定义 */
 
 /* ---------- 尺寸 ---------- */
 .btn-xs {
@@ -615,10 +613,13 @@ h1, h2, h3 {
   pointer-events: none;
   box-shadow: none;
 }
-/* 加载中：隐藏内容并居中显示旋转指示器 */
+/* 加载中：隐藏内容并居中显示旋转指示器
+   注意：pointer-events 只能挡鼠标；键盘防重复提交必须靠原生 disabled 属性，
+   所有 .is-loading 按钮都要同时带 :disabled（见 Moments.vue / 认证面板）。 */
 .btn.is-loading {
   position: relative;
   pointer-events: none;
+  cursor: wait;
   color: transparent;
 }
 .btn.is-loading > * {
