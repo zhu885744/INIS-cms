@@ -3,11 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/signal"
-	"runtime/debug"
-	"syscall"
-	"time"
 	api "inis/app/api/route"
 	dev "inis/app/dev/route"
 	index "inis/app/index/route"
@@ -16,6 +11,11 @@ import (
 	"inis/app/timer"
 	app "inis/config"
 	"inis/theme"
+	"os"
+	"os/signal"
+	"runtime/debug"
+	"syscall"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -51,7 +51,8 @@ func main() {
 
 // run - 运行服务
 func run() {
-	app.Gin.Use(middleware.Cors(), middleware.SecurityHeaders(), middleware.Install())
+	// WAF 观察模式：只记录可疑请求、不拦截；静态资源与安装流程内部自行豁免
+	app.Gin.Use(middleware.Cors(), middleware.SecurityHeaders(), middleware.Waf(), middleware.Install())
 	app.Use(api.Route, dev.Route, index.Route, socket.Route)
 	app.Run(func() {
 		timer.Run()

@@ -44,6 +44,16 @@ func InitConfig() {
 		{Key: "SYSTEM_QPS_BLOCK", Value: "0", Json: utils.Json.Encode(facade.H{
 			"count": 200, "second": "60 * 60",
 		}), Remark: "满足QPS阈值后自动拦截"},
+		// 内置 WAF：默认开启「观察模式」——只记录命中日志、不拦截任何请求，
+		// 先看一段时间误报率再决定是否切 block。规则/豁免路径均可在 json 里改。
+		// 全局中间件只读 UA / URL / query / header，绝不读 body（见 middleware/waf.go）。
+		{Key: "SYSTEM_WAF", Value: "1", Json: utils.Json.Encode(facade.H{
+			"mode": "observe",
+			"rules": facade.H{
+				"xss": 1, "sqli": 1, "traversal": 1, "bad_ua": 1, "sensitive_path": 1,
+			},
+			"exempt_paths": []string{},
+		}), Remark: "内置 WAF（观察/拦截模式 + 规则开关 + 豁免路径）"},
 		{Key: "SYSTEM_MAIL_NOTIFY", Value: "1", Json: utils.Json.Encode(MailNotifyDefaultConfig()), Remark: "统一邮件通知（各场景开关 + 管理员收件邮箱）"},
 		// 账号（用户名）修改规则：开关 / 冷却天数 / 是否要求绑定联系方式与身份验证
 		// （见 model/account-change.go，前台接口在 api/controller/users-account.go）
