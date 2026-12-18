@@ -1289,7 +1289,7 @@ import SiteSettingsForm from '@/components/SiteSettingsForm.vue'
 import SiteMenuForm from '@/components/SiteMenuForm.vue'
 // 跨域配置（app.toml 的 [system.cors] 段，保存即热更新）
 import CorsSettingsForm from '@/components/CorsSettingsForm.vue'
-import { getConfig, getAllConfigs, saveSystemConfig, saveConfig } from '@/api/config'
+import { getConfig, getAllConfigs, saveSystemConfig } from '@/api/config'
 import { useSiteStore } from '@/stores/site'
 import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import { listAuthGroups } from '@/api/auth-group.js'
@@ -2288,22 +2288,18 @@ function onAvatarLibrarySelect(urls = []) {
 // 否则会清掉 title / float_buttons 等其它配置
 async function saveDefaultAvatars() {
   await withSaving('defaultAvatars', async () => {
-    const full = await readMellowFunctions()
-    full.default_avatars = cfg.defaultAvatars.filter((u) => u && u.trim())
-    full.default_avatars_enabled = cfg.defaultAvatarsEnabled
-    await saveConfig('Mellow_functions', full)
-    await siteStore.invalidate()
+    await siteStore.save('Mellow_functions', {
+      default_avatars: cfg.defaultAvatars.filter((u) => u && u.trim()),
+      default_avatars_enabled: cfg.defaultAvatarsEnabled
+    })
     toast.success('已保存')
   })
 }
 
-// 保存图片上传压缩模式（与默认头像同属 Mellow_functions，先取完整配置再合并单字段）
+// 保存图片上传压缩模式（与默认头像同属 Mellow_functions）
 async function saveUploadWebpMode() {
   await withSaving('uploadWebp', async () => {
-    const full = await readMellowFunctions()
-    full.upload_webp_mode = cfg.uploadWebpMode
-    await saveConfig('Mellow_functions', full)
-    await siteStore.invalidate()
+    await siteStore.save('Mellow_functions', { upload_webp_mode: cfg.uploadWebpMode })
     toast.success('已保存')
   })
 }

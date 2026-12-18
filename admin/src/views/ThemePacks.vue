@@ -245,6 +245,11 @@
               sidebar-only
               embedded
             />
+            <FloatButtonsForm
+              v-else-if="field.component === 'float-buttons'"
+              :ref="(el) => { floatButtonsFormRef = el }"
+              embedded
+            />
             <div v-else class="settings-empty">暂不支持的内置编辑器：{{ field.component }}</div>
             <p v-if="field.hint" class="form-hint">{{ field.hint }}</p>
           </div>
@@ -318,11 +323,11 @@ import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import SiteLayoutForm from '@/components/SiteLayoutForm.vue'
+import FloatButtonsForm from '@/components/FloatButtonsForm.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
-import { saveConfig } from '@/api/config'
 import { useSiteStore } from '@/stores/site'
 import {
   activateThemePack,
@@ -364,6 +369,7 @@ const settingsDialog = reactive({ visible: false })
 const settingsValues = reactive({})
 const savingSettings = ref(false)
 const sidebarFormRef = ref(null)
+const floatButtonsFormRef = ref(null)
 
 function settingsFields(pack) {
   return Array.isArray(pack?.settings?.fields) ? pack.settings.fields : []
@@ -384,6 +390,7 @@ function fieldDefault(field) {
 async function openSettings(pack) {
   settingsPack.value = pack
   sidebarFormRef.value = null
+  floatButtonsFormRef.value = null
   for (const key of Object.keys(settingsValues)) delete settingsValues[key]
   try {
     const config = (await siteStore.load(true)) || {}
@@ -419,10 +426,9 @@ async function saveSettings() {
   try {
     let savedPlain = false
     if (plainFields.value.length) {
-      // 合并最新配置，避免覆盖网站设置 / 菜单 / 侧边栏等其它字段
-      const latest = (await siteStore.load(true)) || {}
-      await saveConfig('Mellow_functions', {
-        ...latest,
+      // siteStore.save 以主题 key 的原始数据为基底合并，不会写入 SITE_INFO 字段
+      const latest = (await siteStore.loadRaw('Mellow_functions')) || {}
+      await siteStore.save('Mellow_functions', {
         theme_settings: {
           ...(latest.theme_settings || {}),
           [settingsPack.value.key]: { ...settingsValues }
@@ -430,9 +436,10 @@ async function saveSettings() {
       })
       savedPlain = true
     }
-    // 内嵌编辑器自己负责保存（如 Mellow 的个性侧边栏）
+    // 内嵌编辑器自己负责保存（如 Mellow 的个性侧边栏 / 悬浮按钮）
     for (const field of componentFields.value) {
       if (field.component === 'sidebar') await sidebarFormRef.value?.save()
+      if (field.component === 'float-buttons') await floatButtonsFormRef.value?.save()
     }
     siteStore.invalidate()
     settingsDialog.visible = false

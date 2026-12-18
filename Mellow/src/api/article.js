@@ -13,7 +13,7 @@ export const getArticle = (id) =>
 export const getArticleGroups = (params = {}) =>
   call('article-group', 'all', {
     method: 'GET',
-    params: { page: 1, limit: 100, field: 'id,pid,name,description,article_count', ...params }
+    params: { page: 1, limit: 100, field: 'id,pid,name,description,scope,status,article_count', ...params }
   })
 
 // 统计某分组下的文章数量（后端 article-group 的 article_count 字段未维护，需自行统计）

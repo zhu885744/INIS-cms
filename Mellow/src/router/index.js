@@ -96,6 +96,9 @@ const routes = [
       { path: 'topic/:key', name: 'topic', component: () => import('@/views/topic/Detail.vue'), props: true },
       { path: 'tag/:key', name: 'tag', redirect: (to) => ({ path: `/topic/${to.params.key}` }) },
       { path: 'categories', name: 'categories', component: () => import('@/views/article/CategoryList.vue') },
+      // 二级分类：/category/父key/子key（必须在单段 :key 之前，否则会被单段路由吃掉）
+      { path: 'category/:parent/:key', name: 'category-child', component: () => import('@/views/article/CategoryDetail.vue'), props: true },
+      // 单段兼容：顶层分类 /category/key，以及旧链接 /category/riji
       { path: 'category/:key', name: 'category', component: () => import('@/views/article/CategoryDetail.vue'), props: true },
       // 动态列表页已下线（views/moments 只保留详情页）：列表场景由首页「发现」与 /feed 聚合流承担。
       // 旧地址 /moments 原本是「发动态」页，所以重定向到首页并带 compose=1，落地直接打开发布弹窗

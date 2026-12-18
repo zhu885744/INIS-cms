@@ -31,13 +31,13 @@
               <span class="nav-zh">关注</span>
             </router-link>
             <!-- 话题广场：热度榜 + 我关注的（聚合页见 /topic/:key） -->
-            <router-link to="/topics" active-class="is-active" class="nav-item">
+            <!-- <router-link to="/topics" active-class="is-active" class="nav-item">
               <span class="nav-zh">话题</span>
-            </router-link>
+            </router-link> -->
             <!-- 勋章馆：公开的荣誉墙 / 佩戴榜 -->
-            <router-link to="/badges" active-class="is-active" class="nav-item">
+            <!-- <router-link to="/badges" active-class="is-active" class="nav-item">
               <span class="nav-zh">勋章</span>
-            </router-link>
+            </router-link> -->
             <!-- 文档站：独立布局（/docs） -->
             <router-link to="/docs" active-class="is-active" class="nav-item">
               <span class="nav-zh">文档</span>
@@ -60,28 +60,107 @@
 
           <!-- 已配置自定义菜单：只显示这里的菜单项（站内用 router-link，站外用 a 新窗口） -->
           <template v-else>
-            <template v-for="(item, i) in customMenus" :key="'menu-' + i">
-              <a
-                v-if="item.external"
-                :href="safeUrl(item.url) || undefined"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="nav-item"
-              >
-                <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
-                <span class="nav-zh">{{ item.name }}</span>
-              </a>
-              <router-link
-                v-else
-                :to="item.url"
-                :active-class="isMenuRoot(item.url) ? 'router-link-active' : 'is-active'"
-                :exact-active-class="isMenuRoot(item.url) ? 'is-active' : 'router-link-exact-active'"
-                class="nav-item"
-              >
-                <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
-                <span class="nav-zh">{{ item.name }}</span>
-              </router-link>
-            </template>
+            <div
+              v-for="item in customMenus"
+              :key="'menu-' + (item.id || item.name)"
+              class="nav-has-children"
+              :class="{ 'is-open': isNavOpen(item) }"
+              @mouseenter="openNavMenu(item)"
+              @mouseleave="scheduleCloseNav"
+            >
+              <!-- 有子菜单：父项本身也可点，右侧箭头用于展开/收起 -->
+              <template v-if="item.children.length">
+                <a
+                  v-if="item.external"
+                  :href="safeUrl(item.url) || undefined"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="nav-item"
+                >
+                  <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
+                  <span class="nav-zh">{{ item.name }}</span>
+                </a>
+                <router-link
+                  v-else-if="item.url"
+                  :to="item.url"
+                  :active-class="isMenuRoot(item.url) ? 'router-link-active' : 'is-active'"
+                  :exact-active-class="isMenuRoot(item.url) ? 'is-active' : 'router-link-exact-active'"
+                  class="nav-item"
+                >
+                  <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
+                  <span class="nav-zh">{{ item.name }}</span>
+                </router-link>
+                <button
+                  v-else
+                  type="button"
+                  class="nav-item nav-parent-label"
+                  :aria-expanded="isNavOpen(item)"
+                  @click="toggleNavMenu(item)"
+                >
+                  <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
+                  <span class="nav-zh">{{ item.name }}</span>
+                </button>
+                <!-- 展开箭头：点击切换（hover 已由父容器处理） -->
+                <button
+                  type="button"
+                  class="nav-caret"
+                  :aria-label="`展开或收起 ${item.name} 子菜单`"
+                  :aria-expanded="isNavOpen(item)"
+                  @click.stop="toggleNavMenu(item)"
+                ><i class="bi bi-chevron-down" /></button>
+
+                <div v-show="isNavOpen(item)" class="nav-dropdown" role="menu">
+                  <template v-for="child in item.children" :key="'child-' + (child.id || child.name)">
+                    <a
+                      v-if="child.external"
+                      :href="safeUrl(child.url) || undefined"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="nav-dropdown-item"
+                      role="menuitem"
+                      @click="closeNavMenu"
+                    >
+                      <i v-if="child.icon" :class="child.icon" aria-hidden="true" />
+                      <span>{{ child.name }}</span>
+                    </a>
+                    <router-link
+                      v-else-if="child.url"
+                      :to="child.url"
+                      class="nav-dropdown-item"
+                      role="menuitem"
+                      @click="closeNavMenu"
+                    >
+                      <i v-if="child.icon" :class="child.icon" aria-hidden="true" />
+                      <span>{{ child.name }}</span>
+                    </router-link>
+                  </template>
+                </div>
+              </template>
+
+              <!-- 无子菜单：跟原来一样渲染 -->
+              <template v-else>
+                <a
+                  v-if="item.external"
+                  :href="safeUrl(item.url) || undefined"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="nav-item"
+                >
+                  <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
+                  <span class="nav-zh">{{ item.name }}</span>
+                </a>
+                <router-link
+                  v-else
+                  :to="item.url || '/'"
+                  :active-class="isMenuRoot(item.url) ? 'router-link-active' : 'is-active'"
+                  :exact-active-class="isMenuRoot(item.url) ? 'is-active' : 'router-link-exact-active'"
+                  class="nav-item"
+                >
+                  <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
+                  <span class="nav-zh">{{ item.name }}</span>
+                </router-link>
+              </template>
+            </div>
           </template>
         </nav>
 
@@ -313,8 +392,37 @@ function onGlobalKey(e) {
     e.preventDefault()
     openSearch()
   }
-  // Esc 收起头像下拉（与 CardActionMenu 的交互习惯保持一致）
-  if (e.key === 'Escape') closeUserMenu()
+  // Esc 收起头像下拉与导航下拉
+  if (e.key === 'Escape') {
+    closeUserMenu()
+    closeNavMenu()
+  }
+}
+
+// ---------- 导航二级下拉 ----------
+// 同一时刻只展开一个；hover 与点击都能展开，移开/点外部/Esc/路由变化收起
+const openNavId = ref('')
+let navHoverTimer = null
+
+function isNavOpen(item) {
+  return !!item.id && openNavId.value === item.id
+}
+function openNavMenu(item) {
+  clearTimeout(navHoverTimer)
+  if (item?.children?.length) openNavId.value = item.id
+}
+function closeNavMenu() {
+  clearTimeout(navHoverTimer)
+  openNavId.value = ''
+}
+function toggleNavMenu(item) {
+  if (!item?.children?.length) return
+  if (isNavOpen(item)) closeNavMenu()
+  else openNavMenu(item)
+}
+function scheduleCloseNav() {
+  clearTimeout(navHoverTimer)
+  navHoverTimer = setTimeout(() => { openNavId.value = '' }, 150)
 }
 
 // ---------- 头像下拉菜单 ----------
@@ -338,8 +446,8 @@ function closeUserMenu() {
 }
 
 function onDocPointerDown(e) {
-  if (!userMenuOpen.value) return
-  if (userMenuRef.value && !userMenuRef.value.contains(e.target)) closeUserMenu()
+  if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(e.target)) closeUserMenu()
+  if (openNavId.value && !(e.target.closest?.('.nav-has-children'))) closeNavMenu()
 }
 
 // 退出登录：清登录态 / token / 跳首页都在 store 里完成，这里只管防连点
@@ -354,7 +462,10 @@ async function onLogout() {
   }
 }
 
-watch(() => route.path, closeUserMenu)
+watch(() => route.path, () => {
+  closeUserMenu()
+  closeNavMenu()
+})
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
@@ -429,22 +540,45 @@ function isMenuRoot(url) {
   return String(url || '').split(/[?#]/)[0] === '/'
 }
 
-// 自定义菜单（Mellow_functions.custom_menus，JSON 数组）：
-// 每项 { name, icon, url, target: 'internal' | 'external' }
-// 非空时替换默认导航；为空时前台继续显示默认导航。
-// 同时兼容旧版 custom_nav_links（"名称 || 链接" 一行一个），老数据无需手动迁移即可继续展示。
-const customMenus = computed(() => {
-  const list = siteStore.config?.custom_menus
-  if (Array.isArray(list)) {
-    return list
-      .filter((item) => item && item.name && item.url)
-      .map((item) => ({
-        name: item.name,
-        icon: item.icon || '',
-        url: item.url,
-        external: item.target === 'external'
-      }))
+// 导航栏固定读取 key = 'main' 的菜单组（后台「菜单设置」里给菜单组填 key=main 即可）。
+// 没设置该 key 时回退到主菜单拍平结果 custom_menus，再没有则用默认导航。
+const NAV_MENU_KEY = 'main'
+
+// 菜单项归一：保留 id/parent_id 供构建层级，兼容 internal/external 与 _self/_blank
+function normalizeMenuItem(item) {
+  if (!item || (!item.name && !item.url)) return null
+  return {
+    id: item.id || '',
+    parent_id: item.parent_id || '',
+    name: item.name,
+    icon: item.icon || '',
+    url: item.url || '',
+    external: item.target === '_blank' || item.target === 'external',
+    children: []
   }
+}
+
+// 扁平数组（parent_id 表达层级）→ 树；孤儿节点按顶级展示
+function buildMenuTree(items) {
+  const list = items.map(normalizeMenuItem).filter(Boolean)
+  const map = new Map(list.map((item) => [item.id, item]))
+  const roots = []
+  list.forEach((item) => {
+    const parent = item.parent_id ? map.get(item.parent_id) : null
+    if (parent && parent !== item) parent.children.push(item)
+    else roots.push(item)
+  })
+  return roots
+}
+
+const customMenus = computed(() => {
+  // 优先：key=main 的菜单组（items 保留 parent_id，可还原二级下拉）
+  const group = siteStore.getMenuGroup(NAV_MENU_KEY)
+  if (Array.isArray(group?.items)) return buildMenuTree(group.items)
+
+  // 兼容：未设置 key=main 时沿用主菜单拍平结果 custom_menus（本身无层级）
+  const list = siteStore.config?.custom_menus
+  if (Array.isArray(list)) return buildMenuTree(list)
 
   const raw = siteStore.config?.custom_nav_links || ''
   return raw
@@ -454,7 +588,7 @@ const customMenus = computed(() => {
     .map((line) => {
       const [name, url] = line.split('||').map((s) => s.trim())
       if (!name || !url) return null
-      return { name, icon: '', url, external: /^https?:\/\//i.test(url) }
+      return normalizeMenuItem({ name, url, external: /^https?:\/\//i.test(url) })
     })
     .filter(Boolean)
 })
@@ -557,14 +691,65 @@ onMounted(() => {
   align-items: stretch;
   gap: 2px;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  flex: 1;
+  /* 不能用 overflow-x:auto：会裁掉二级下拉面板。窄屏靠导航项自身收缩省略 */
 }
-.header-nav::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+/* 有子菜单的项：相对定位，供下拉面板绝对定位 */
+.nav-has-children {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.nav-parent-label {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+.nav-caret {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px 0 0;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.nav-caret .bi {
+  transition: transform 0.15s;
+}
+.nav-has-children.is-open .nav-caret .bi {
+  transform: rotate(180deg);
+}
+/* 二级下拉面板：z-index 高于顶栏(200)，但低于头像面板(220) */
+.nav-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 210;
+  min-width: 160px;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+.nav-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  color: var(--text-soft);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-dropdown-item:hover {
+  color: var(--primary);
+  background: var(--bg-muted);
 }
 
 .header-actions {

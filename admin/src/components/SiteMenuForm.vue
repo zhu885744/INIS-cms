@@ -132,7 +132,7 @@
                     <i class="bi bi-three-dots" />
                   </button>
                   <div v-if="openActions === `item:${node.item.id}`" class="action-menu" @click.stop>
-                    <button type="button" @click="openItemDialog(null, node.item.id)">
+                    <button type="button" @click="openItemDialog(node.item)">
                       <i class="bi bi-pencil" /> 编辑
                     </button>
                     <button type="button" @click="openItemDialog(null, node.item.id)">
@@ -178,6 +178,11 @@
         <div class="form-item">
           <label class="form-label">名称 *</label>
           <FormInput v-model="groupDialog.name" placeholder="如：顶部导航菜单 / 页脚菜单" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">标识 key（可选）</label>
+          <FormInput v-model="groupDialog.key" placeholder="如：main / footer" />
+          <p class="form-hint">仅字母、数字、中划线、下划线；设为 <code>main</code> 的菜单组会作为前台导航栏</p>
         </div>
         <div class="form-item">
           <label class="form-label">图标类名（可选）</label>
@@ -277,7 +282,6 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { getArticles, getArticleGroups } from '@/api/article'
 import { listPages } from '@/api/pages'
 import { listAllTags } from '@/api/tags'
-import { saveConfig } from '@/api/config'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/utils/toast'
 
@@ -306,7 +310,7 @@ const openActions = ref('')
 const dropHint = reactive({ id: '', position: '' })
 const drag = reactive({ id: '' })
 
-const groupDialog = reactive({ visible: false, id: '', name: '', icon: '' })
+const groupDialog = reactive({ visible: false, id: '', name: '', key: '', icon: '' })
 const itemDialog = reactive({
   visible: false,
   id: '',
@@ -401,6 +405,7 @@ function normalizeGroups(config) {
       .filter((group) => group && typeof group === 'object')
       .map((group) => ({
         id: String(group.id || uid('group')),
+        key: String(group.key || ''),
         name: String(group.name || '未命名菜单'),
         icon: String(group.icon || ''),
         primary: !!group.primary,
@@ -412,9 +417,9 @@ function normalizeGroups(config) {
 
   const legacy = itemsFromLegacy(config)
   if (legacy.length) {
-    return [{ id: uid('group'), name: '主导航', icon: 'bi bi-list', primary: true, items: legacy }]
+    return [{ id: uid('group'), key: '', name: '主导航', icon: 'bi bi-list', primary: true, items: legacy }]
   }
-  return [{ id: uid('group'), name: '主导航', icon: 'bi bi-list', primary: true, items: [] }]
+  return [{ id: uid('group'), key: '', name: '主导航', icon: 'bi bi-list', primary: true, items: [] }]
 }
 
 // ---------- 树与顺序 ----------
@@ -533,12 +538,11 @@ async function save() {
   }
   saving.value = true
   try {
-    // 先取最新全量配置，避免覆盖网站设置 / 侧边栏等其它字段
-    const latest = (await siteStore.load(true)) || {}
-    await saveConfig(CONFIG_KEY, {
-      ...latest,
+    // 菜单配置独立存 SITE_MENUS（跨主题），siteStore.save 以该 key 原始数据为基底合并
+    await siteStore.save('SITE_MENUS', {
       menu_groups: groups.value.map((group) => ({
         id: group.id,
+        key: String(group.key || ''),
         name: group.name,
         icon: group.icon,
         primary: !!group.primary,
@@ -546,7 +550,6 @@ async function save() {
       })),
       custom_menus: themeMenus()
     })
-    siteStore.invalidate()
     dirty.value = false
     toast.success('菜单已保存')
   } catch (err) {
@@ -565,6 +568,7 @@ function selectGroup(id) {
 function openGroupDialog(group = null) {
   groupDialog.id = group?.id || ''
   groupDialog.name = group?.name || ''
+  groupDialog.key = group?.key || ''
   groupDialog.icon = group?.icon || ''
   groupDialog.visible = true
   openActions.value = ''
@@ -576,15 +580,26 @@ function saveGroupDialog() {
     toast.warning('请输入菜单组名称')
     return
   }
+  const key = String(groupDialog.key || '').trim()
+  if (key && !/^[A-Za-z0-9_-]+$/.test(key)) {
+    toast.warning('标识 key 只能包含字母、数字、中划线或下划线')
+    return
+  }
+  if (key && groups.value.some((item) => item.id !== groupDialog.id && String(item.key || '').trim() === key)) {
+    toast.warning('该标识 key 已被其它菜单组使用')
+    return
+  }
   if (groupDialog.id) {
     const group = groups.value.find((item) => item.id === groupDialog.id)
     if (group) {
       group.name = name
+      group.key = key
       group.icon = String(groupDialog.icon || '').trim()
     }
   } else {
     const group = {
       id: uid('group'),
+      key,
       name,
       icon: String(groupDialog.icon || '').trim(),
       primary: groups.value.length === 0,
@@ -654,14 +669,19 @@ async function ensureOptions(type) {
     } else if (type === 'page') {
       res = await listPages({ page: 1, limit: 200, field: 'id,key,title' })
     } else if (type === 'category') {
-      res = await getArticleGroups({ page: 1, limit: 200, field: 'id,key,name' })
+      res = await getArticleGroups({ page: 1, limit: 200, field: 'id,pid,key,name' })
     } else {
       res = await listAllTags({ page: 1, limit: 200 })
     }
-    const list = (res?.data?.data || []).map((item) => ({
+    const raw = res?.data?.data || []
+    // 子分类 URL 需要父级 key：先建 id→key 映射
+    const keyById = new Map(raw.map((item) => [item.id, item.key || '']))
+    const list = raw.map((item) => ({
       value: type === 'tag' ? item.name : item.id,
       label: item.title || item.name || item.key || `#${item.id}`,
-      key: item.key || ''
+      key: item.key || '',
+      pid: item.pid || 0,
+      parentKey: Number(item.pid || 0) > 0 ? (keyById.get(item.pid) || '') : ''
     }))
     optionCache[type] = list
     refOptions.value = list
@@ -676,7 +696,10 @@ async function ensureOptions(type) {
 function buildItemUrl(type, refId, option) {
   if (type === 'article') return `/archives/${refId}`
   if (type === 'page') return option?.key ? `/${option.key}` : `/page/${refId}`
-  if (type === 'category') return `/category/${option?.key || refId}`
+  if (type === 'category') {
+    const child = option?.key || refId
+    return option?.parentKey ? `/category/${option.parentKey}/${child}` : `/category/${child}`
+  }
   if (type === 'tag') return `/topic/${encodeURIComponent(refId)}`
   return ''
 }

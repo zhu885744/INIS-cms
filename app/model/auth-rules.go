@@ -1157,9 +1157,13 @@ func createAuthRules() (result []AuthRules) {
 		"auth-rules": permModule(),
 		// auth-pages 是后台菜单字典：早期用的 standardModule 让 one/all/column…
 		// 全部 type=common（匿名可读），等于把后台结构公开，这里收紧为纯后台模块
-		"auth-pages":    permModule(),
-		"links-group":   standardModule(),
-		"article-group": standardModule("path=tree&type=common&name=树形结构"),
+		"auth-pages":  permModule(),
+		"links-group": standardModule(),
+		"article-group": standardModule(
+			"path=tree&type=common&name=树形结构",
+			"path=stats&type=common&name=分类文章数统计",
+			"path=gate&type=common&name=分类可见范围查询",
+		),
 		"exp": {
 			"GET": readCommon(
 				"path=active&type=common&name=活跃度排行",

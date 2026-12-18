@@ -125,133 +125,6 @@
       </template>
     </section>
 
-    <!-- 右侧悬浮按钮 -->
-    <section class="card card-pad">
-      <header class="config-head">
-        <div>
-          <h3 class="config-title">右侧悬浮按钮设置</h3>
-          <p class="config-desc">前台右侧的快捷入口，可自行增删与排序</p>
-        </div>
-      </header>
-
-      <div class="switch-row">
-        <div>
-          <div class="form-label">启用悬浮按钮</div>
-          <p class="form-hint">在网站右侧显示悬浮按钮</p>
-        </div>
-        <FormCheckbox variant="switch" v-model="globalConfig.float_buttons.enabled" />
-      </div>
-
-      <template v-if="globalConfig.float_buttons.enabled">
-        <div class="switch-row compact">
-          <label class="form-label">显示返回顶部按钮</label>
-          <FormCheckbox variant="switch" v-model="globalConfig.float_buttons.show_back_to_top" />
-        </div>
-        <div class="form-grid">
-          <div class="form-item">
-            <label class="form-label">按钮样式</label>
-            <FormSelect
-              v-model="globalConfig.float_buttons.style"
-              :options="floatStyleOptions" />
-          </div>
-          <div class="form-item">
-            <label class="form-label">显示位置</label>
-            <FormSelect
-              v-model="globalConfig.float_buttons.position"
-              :options="floatPositionOptions" />
-          </div>
-        </div>
-
-        <!-- 按钮管理 -->
-        <div class="float-btn-manager">
-          <div class="manager-head">
-            <span class="form-label">悬浮按钮管理</span>
-            <button type="button" class="btn btn-sm" @click="addFloatButton">
-              <i class="bi bi-plus-lg" /> 添加
-            </button>
-          </div>
-          <p v-if="!globalConfig.float_buttons.buttons.length" class="manager-empty">
-            还没有自定义按钮，点击「添加」创建第一个。
-          </p>
-          <div
-            v-for="(button, index) in globalConfig.float_buttons.buttons"
-            :key="button.id"
-            class="float-btn-item"
-          >
-            <div class="float-btn-head">
-              <strong>{{ button.name }}</strong>
-              <div class="float-btn-actions">
-                <button type="button" class="btn btn-sm" :disabled="index === 0" title="上移" @click="moveFloatButton(index, 'up')">
-                  <i class="bi bi-arrow-up" />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  :disabled="index === globalConfig.float_buttons.buttons.length - 1"
-                  title="下移"
-                  @click="moveFloatButton(index, 'down')"
-                >
-                  <i class="bi bi-arrow-down" />
-                </button>
-                <button type="button" class="btn btn-sm btn-danger" @click="removeFloatButton(index)">删除</button>
-              </div>
-            </div>
-            <div class="switch-row compact">
-              <label class="form-label">启用</label>
-              <FormCheckbox variant="switch" v-model="button.enabled" />
-            </div>
-            <div class="form-grid">
-              <div class="form-item">
-                <label class="form-label">按钮名称</label>
-                <FormInput v-model="button.name" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">按钮图标</label>
-                <FormInput v-model="button.icon" placeholder="例如：bi bi-qq" />
-              </div>
-            </div>
-            <div class="form-item">
-              <label class="form-label">按钮链接</label>
-              <FormInput v-model="button.url" placeholder="输入按钮链接" />
-            </div>
-            <div class="form-item">
-              <label class="form-label">按钮简介</label>
-              <FormInput v-model="button.tooltip" placeholder="鼠标悬停时显示" />
-            </div>
-            <div class="form-item">
-              <label class="form-label">悬浮图片</label>
-              <FormInput v-model="button.image_url" placeholder="鼠标移到此处的图片" />
-              <div class="image-actions">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  :disabled="uploading"
-                  @click="pickButtonImage(button.id)"
-                >
-                  <i class="bi bi-upload" /> {{ uploading ? '上传中...' : '上传图片' }}
-                </button>
-                <button type="button" class="btn btn-sm" title="从附件库选择" @click="openButtonLibrary(button.id)">
-                  <i class="bi bi-folder2-open" /> 附件库
-                </button>
-                <button
-                  v-if="button.image_url"
-                  type="button"
-                  class="btn btn-sm btn-ghost"
-                  @click="button.image_url = ''"
-                >
-                  移除
-                </button>
-              </div>
-              <p class="form-hint">设置此处后，按钮链接将失效</p>
-            </div>
-          </div>
-        </div>
-      </template>
-    </section>
-
-    <!-- 悬浮按钮图片上传（多个按钮共用一个隐藏 input，靠 uploadingButtonId 定位） -->
-    <input ref="buttonFileRef" type="file" accept="image/*" hidden @change="onButtonImageChange" />
-
     <!-- 保存 -->
     <section class="card card-pad">
       <div class="config-foot">
@@ -269,108 +142,30 @@
 
 <script setup>
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
-import FormSelect from '@/components/form/FormSelect.vue'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import { ref, onMounted, computed } from 'vue'
 import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
-import { saveConfig } from '@/api/config'
-import { uploadAttachments } from '@/api/attachment'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/utils/toast'
 
 const siteStore = useSiteStore()
 
-// 站点设置存储在 config 表的 Mellow_functions 记录（value 为空，配置本体在 json）
-const CONFIG_KEY = 'Mellow_functions'
-
-// 悬浮按钮下拉选项（主题内置 SelectMenu）
-const floatStyleOptions = [
-  { value: 'rounded', label: '圆角按钮' },
-  { value: 'square', label: '方形按钮' }
-]
-const floatPositionOptions = [
-  { value: 'center', label: '右侧居中' },
-  { value: 'bottom', label: '右侧底部' }
-]
-
-// 附件库：选择已上传图片作为站点 LOGO / favicon / 悬浮按钮图片
+// 附件库：选择已上传图片作为站点 LOGO / favicon
 const showLibrary = ref(false)
 const libraryKey = ref('avatar')
-// 悬浮按钮图片：记录要写入哪个按钮（按按钮 id 定位，避免增删后下标错位）
-const libraryButtonId = ref(0)
-const libraryTitle = computed(() => {
-  if (libraryButtonId.value) return '选择悬浮按钮图片'
-  return libraryKey.value === 'favicon' ? '选择网站图标' : '选择网站 LOGO'
-})
+const libraryTitle = computed(() => (libraryKey.value === 'favicon' ? '选择网站图标' : '选择网站 LOGO'))
 
 function openLibrary(key) {
   libraryKey.value = key
-  libraryButtonId.value = 0
-  showLibrary.value = true
-}
-
-function openButtonLibrary(buttonId) {
-  libraryButtonId.value = Number(buttonId) || 0
   showLibrary.value = true
 }
 
 function onLibrarySelect(urls = []) {
   const url = urls[0]
   if (!url) return
-
-  if (libraryButtonId.value) {
-    const button = globalConfig.value.float_buttons.buttons.find((item) => item.id === libraryButtonId.value)
-    if (button) button.image_url = url
-    libraryButtonId.value = 0
-  } else {
-    globalConfig.value[libraryKey.value] = url
-  }
-
+  globalConfig.value[libraryKey.value] = url
   toast.success('图片已应用，记得点「保存」')
-}
-
-// 悬浮按钮图片：上传
-const uploading = ref(false)
-const buttonFileRef = ref(null)
-const uploadingButtonId = ref(0)
-
-function pickButtonImage(buttonId) {
-  uploadingButtonId.value = Number(buttonId) || 0
-  buttonFileRef.value?.click()
-}
-
-async function onButtonImageChange(event) {
-  const file = event.target.files?.[0]
-  event.target.value = ''
-  if (!file) return
-
-  if (!file.type.startsWith('image/')) {
-    toast.warning('请选择图片文件')
-    return
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    toast.warning('图片不能超过 5MB')
-    return
-  }
-
-  uploading.value = true
-  try {
-    const fd = new FormData()
-    fd.append('files', file)
-    const res = await uploadAttachments(fd)
-    const url = res.data?.results?.[0]?.full_url || res.data?.results?.[0]?.url || ''
-    if (!url) throw new Error('empty')
-
-    const button = globalConfig.value.float_buttons.buttons.find((item) => item.id === uploadingButtonId.value)
-    if (button) button.image_url = url
-    toast.success('图片已上传，记得点「保存」')
-  } catch {
-    toast.error('图片上传失败')
-  } finally {
-    uploading.value = false
-    uploadingButtonId.value = 0
-  }
 }
 
 // 全局配置
@@ -390,14 +185,7 @@ function defaultConfig() {
       enabled: true,
       user_agreement_content: '用户协议\n\n欢迎使用我们的服务！请仔细阅读以下用户协议。\n\n1. 服务条款\n您必须年满13周岁才能使用本服务。\n\n2. 账户安全\n您有责任维护账户密码的安全性。\n\n3. 用户行为规范\n请勿发布违法或侵犯他人权益的内容。',
       privacy_agreement_content: '隐私协议\n\n我们重视您的隐私。\n\n1. 收集的信息\n我们可能收集您的账户信息和使用数据。\n\n2. 信息使用\n用于提供和改进服务。\n\n3. 信息共享\n我们不会向第三方出售您的个人信息。'
-    },
-    float_buttons: {
-      enabled: true,
-      style: 'rounded',
-      position: 'center',
-      show_back_to_top: true,
-      buttons: []
-    },
+    }
   }
 }
 
@@ -435,16 +223,9 @@ async function getGlobalConfig() {
         enabled: config.auth_dialog_agreement?.enabled !== false,
         user_agreement_content: config.auth_dialog_agreement?.user_agreement_content || base.auth_dialog_agreement.user_agreement_content,
         privacy_agreement_content: config.auth_dialog_agreement?.privacy_agreement_content || base.auth_dialog_agreement.privacy_agreement_content
-      },
-      float_buttons: {
-        enabled: config.float_buttons?.enabled !== false,
-        style: config.float_buttons?.style || 'rounded',
-        position: config.float_buttons?.position || 'center',
-        show_back_to_top: config.float_buttons?.show_back_to_top !== false,
-        buttons: config.float_buttons?.buttons || []
       }
-      // 导航菜单 / 个性侧边栏分别由 SiteMenuForm / SiteLayoutForm 管理：
-      // 本表单不再读写 menu_groups / custom_menus / sidebar，保存时靠合并最新配置原样保留
+      // 悬浮按钮 / 导航菜单 / 个性侧边栏由主题设置、SiteMenuForm、SiteLayoutForm 各自管理，
+      // 本表单不再读写，保存时靠各 key 的原始数据合并原样保留
     }
   } catch {
     toast.error('获取网站设置失败')
@@ -455,38 +236,22 @@ async function getGlobalConfig() {
 async function saveGlobalConfig() {
   saving.value = true
   try {
-    // 先取一次最新完整配置再合并：本表单只认识自己的字段，
-    // 直接整体覆盖会把其它后台页面（默认头像、上传模式等）写入的键抹掉
-    const latest = (await siteStore.load(true)) || {}
-    await saveConfig(CONFIG_KEY, { ...latest, ...globalConfig.value })
+    // 站点通用信息（跨主题）与主题专属配置分开存：
+    // store.save 会以各 key 的原始数据为基底合并，并剔除不属于该 key 的字段，
+    // 不会把 SITE_INFO 字段写回 Mellow_functions，也不会抹掉别的后台页面写入的键。
+    const siteFields = [
+      'title', 'description', 'keyword', 'avatar', 'favicon', 'date',
+      'copy', 'police', 'auth_dialog_agreement'
+    ]
+    const sitePatch = {}
+    siteFields.forEach((key) => { sitePatch[key] = globalConfig.value[key] })
+    await siteStore.save('SITE_INFO', sitePatch)
     toast.success('网站设置保存成功')
-    // 同步失效 site store 缓存，保证前台立即读取到最新配置
-    await siteStore.invalidate()
   } catch {
     toast.error('网站设置保存失败')
   } finally {
     saving.value = false
   }
-}
-
-// 悬浮按钮管理
-function addFloatButton() {
-  const buttons = globalConfig.value.float_buttons.buttons
-  const newId = buttons.length > 0 ? Math.max(...buttons.map((b) => b.id)) + 1 : 1
-  buttons.push({ id: newId, name: '新按钮', icon: 'bi bi-link', url: '', tooltip: '', enabled: true, content: '' })
-}
-
-function removeFloatButton(index) {
-  globalConfig.value.float_buttons.buttons.splice(index, 1)
-}
-
-function moveFloatButton(index, direction) {
-  const buttons = globalConfig.value.float_buttons.buttons
-  const target = direction === 'up' ? index - 1 : index + 1
-  if (target < 0 || target >= buttons.length) return
-  const temp = buttons[index]
-  buttons[index] = buttons[target]
-  buttons[target] = temp
 }
 
 // 重置为默认值（仅本地，需保存才生效）
@@ -640,46 +405,6 @@ onMounted(getGlobalConfig)
 .switch input:focus-visible + .switch-slider {
   outline: 2px solid var(--primary-soft);
   outline-offset: 2px;
-}
-
-/* 悬浮按钮管理 */
-.float-btn-manager {
-  margin-top: 8px;
-}
-.manager-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.manager-head .form-label {
-  margin-bottom: 0;
-}
-.manager-empty {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.float-btn-item {
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  padding: 14px;
-  margin-bottom: 12px;
-}
-.float-btn-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.float-btn-head strong {
-  font-size: 13px;
-}
-.float-btn-actions {
-  display: flex;
-  gap: 4px;
 }
 
 @media (max-width: 720px) {

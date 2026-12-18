@@ -139,13 +139,22 @@ func builtinSettings() *ThemeSettings {
 	return &ThemeSettings{
 		Title:       "Mellow 主题设置",
 		Description: "内置主题的可视化设置入口",
-		Fields: []ThemeSettingField{{
-			Key:       "sidebar",
-			Label:     "个性侧边栏",
-			Type:      "component",
-			Component: "sidebar",
-			Hint:      "管理前台右侧栏的模块与内容",
-		}},
+		Fields: []ThemeSettingField{
+			{
+				Key:       "sidebar",
+				Label:     "个性侧边栏",
+				Type:      "component",
+				Component: "sidebar",
+				Hint:      "管理前台右侧栏的模块与内容",
+			},
+			{
+				Key:       "float_buttons",
+				Label:     "右侧悬浮按钮",
+				Type:      "component",
+				Component: "float-buttons",
+				Hint:      "管理前台右侧悬浮按钮与返回顶部入口",
+			},
+		},
 	}
 }
 

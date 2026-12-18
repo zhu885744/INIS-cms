@@ -130,12 +130,20 @@
                 <span v-if="g.flat || g.orphan" class="group-path">
                   <i class="bi bi-diagram-3" /> {{ g.orphan ? '未知父级' : pathOf(g) }}
                 </span>
+                <span v-if="Number(g.status) === 0" class="group-flag is-off">已禁用</span>
+                <span
+                  class="group-flag scope-flag"
+                  :class="Number(g.scope) === 2 ? 'is-login' : 'is-public'"
+                  :title="`当前可见范围：${scopeLabel(g.scope)}`"
+                >
+                  <i :class="Number(g.scope) === 2 ? 'bi bi-lock' : 'bi bi-globe'" /> {{ scopeLabel(g.scope) }}
+                </span>
               </div>
               <p v-if="g.description" class="group-desc">{{ g.description }}</p>
             </div>
 
-            <span class="group-count" title="该分类下的文章数（不含子分类）">
-              <i class="bi bi-file-earmark-text" /> {{ countText(g) }}
+            <span class="group-count" :title="`直接文章 ${countText(g)} 篇，含子分类 ${totalText(g)} 篇`">
+              <i class="bi bi-file-earmark-text" /> {{ countText(g) }}<template v-if="totalText(g) !== countText(g)"> / {{ totalText(g) }}</template>
             </span>
           </div>
 
@@ -191,8 +199,8 @@
 
       <div class="form-item">
         <label class="form-label">唯一识别码</label>
-        <FormInput v-model="dialog.key" type="text" maxlength="64" placeholder="可选，如 tech（用于前台 /category/tech）" />
-        <p class="form-hint">仅支持字母、数字、下划线、中划线；留空则不使用前台标识路由</p>
+        <FormInput v-model="dialog.key" type="text" maxlength="64" placeholder="如 tech（用于前台 /category/tech）" />
+        <p class="form-hint">仅支持字母、数字、下划线、中划线；<strong>有子分类的分类必须填写</strong>，前台二级分类 URL 形如 /category/父key/子key</p>
       </div>
 
       <div class="form-item">
@@ -238,6 +246,46 @@
           maxlength="200"
           placeholder="可选，用于前台分类页展示" />
       </div>
+
+      <div class="form-row">
+        <div class="form-item">
+          <label class="form-label">排序</label>
+          <FormInput v-model.number="dialog.sort" type="number" min="0" placeholder="越小越靠前" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">状态</label>
+          <FormSelect
+            v-model="dialog.status"
+            :options="[{ value: 1, label: '启用' }, { value: 0, label: '禁用' }]" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-item">
+          <label class="form-label">可见范围</label>
+          <FormSelect
+            v-model="dialog.scope"
+            :options="scopeOptions" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">主题色</label>
+          <FormInput v-model="dialog.color" type="text" placeholder="#RRGGBB，可选" />
+        </div>
+      </div>
+
+      <div class="form-item">
+        <label class="form-label">图标类名</label>
+        <FormInput v-model="dialog.icon" type="text" placeholder="bootstrap-icons，如 bi bi-folder2" />
+      </div>
+
+      <div class="form-item">
+        <label class="form-label">SEO 标题</label>
+        <FormInput v-model="dialog.seo_title" type="text" maxlength="128" placeholder="可选，不填则用分类名称" />
+      </div>
+      <div class="form-item">
+        <label class="form-label">SEO 关键词</label>
+        <FormInput v-model="dialog.seo_keywords" type="text" maxlength="256" placeholder="可选，逗号分隔" />
+      </div>
     </AdminFormDialog>
 
     <!-- 操作确认 -->
@@ -268,9 +316,9 @@ import {
   removeArticleGroup,
   restoreArticleGroup,
   forceDeleteArticleGroup,
-  clearArticleGroupRecycle
+  clearArticleGroupRecycle,
+  getArticleGroupStats
 } from '@/api/article-group.js'
-import { countArticlesInGroup } from '@/api/article'
 import { uploadAttachments } from '@/api/attachment'
 import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import { toast } from '@/utils/toast'
@@ -303,8 +351,20 @@ const dialog = reactive({
   name: '',
   key: '',
   avatar: '',
-  description: ''
+  description: '',
+  sort: 0,
+  status: 1,
+  scope: 1,
+  icon: '',
+  color: '',
+  seo_title: '',
+  seo_keywords: ''
 })
+
+const scopeOptions = [
+  { value: 1, label: '全部可见（默认）' },
+  { value: 2, label: '登录可见' }
+]
 
 const confirm = reactive({
   visible: false,
@@ -440,6 +500,16 @@ function countText(g) {
   return value
 }
 
+function totalText(g) {
+  const value = totals.value[g.id]
+  if (value === undefined || value === null) return '—'
+  return value
+}
+
+function scopeLabel(scope) {
+  return Number(scope) === 2 ? '登录可见' : '全部可见'
+}
+
 function childCountOf(id) {
   return (list.value || []).filter((g) => Number(g.pid || 0) === Number(id)).length
 }
@@ -449,7 +519,7 @@ async function load() {
   loading.value = true
   selectedIds.value = []
   try {
-    const params = { order: 'id asc' }
+    const params = { order: 'sort asc, id asc' }
     if (trash.value) params.onlyTrashed = true
     const res = await listArticleGroups(params)
     list.value = res.data?.data || []
@@ -462,27 +532,25 @@ async function load() {
 }
 
 /**
- * 分类文章数统计
- * 后端没有按分类聚合的接口，这里退化为「每个分类一次 count」；
- * 分类数量较多（> 30）时跳过统计，避免一次页面产生过多请求。
+ * 分类文章数统计：一次请求取回全部分类的直接数 / 递归数（后端 stats 接口）。
+ * counts[id] = 直接数（兼容原展示），totals[id] = 含子分类总数。
  */
+const totals = ref({})
 async function loadCounts() {
   const groups = list.value || []
   counts.value = {}
-  if (!groups.length || groups.length > 30) return
-  const entries = await Promise.all(
-    groups.map(async (g) => {
-      try {
-        const res = await countArticlesInGroup(g.id)
-        return [g.id, Number(res.data) || 0]
-      } catch {
-        return [g.id, null]
-      }
+  totals.value = {}
+  if (!groups.length) return
+  try {
+    const stats = await getArticleGroupStats()
+    groups.forEach((g) => {
+      const row = stats[g.id] || stats[String(g.id)]
+      counts.value[g.id] = row ? Number(row.direct) || 0 : 0
+      totals.value[g.id] = row ? Number(row.total) || 0 : 0
     })
-  )
-  const map = {}
-  entries.forEach(([id, n]) => { map[id] = n })
-  counts.value = map
+  } catch {
+    // 统计失败不影响列表本身
+  }
 }
 
 async function switchTab(value) {
@@ -500,6 +568,13 @@ function resetDialog() {
   dialog.key = ''
   dialog.avatar = ''
   dialog.description = ''
+  dialog.sort = 0
+  dialog.status = 1
+  dialog.scope = 1
+  dialog.icon = ''
+  dialog.color = ''
+  dialog.seo_title = ''
+  dialog.seo_keywords = ''
 }
 
 function openAdd(parent) {
@@ -516,6 +591,13 @@ function openEdit(g) {
   dialog.key = g.key || ''
   dialog.avatar = g.avatar || ''
   dialog.description = g.description || ''
+  dialog.sort = Number(g.sort) || 0
+  dialog.status = Number(g.status ?? 1)
+  dialog.scope = Number(g.scope) || 1
+  dialog.icon = g.icon || ''
+  dialog.color = g.color || ''
+  dialog.seo_title = g.seo_title || ''
+  dialog.seo_keywords = g.seo_keywords || ''
   dialog.title = '编辑分类'
   dialog.visible = true
 }
@@ -571,7 +653,14 @@ async function save() {
       name,
       key,
       avatar: dialog.avatar.trim(),
-      description: dialog.description.trim()
+      description: dialog.description.trim(),
+      sort: Number(dialog.sort) || 0,
+      status: Number(dialog.status),
+      scope: Number(dialog.scope),
+      icon: dialog.icon.trim(),
+      color: dialog.color.trim(),
+      seo_title: dialog.seo_title.trim(),
+      seo_keywords: dialog.seo_keywords.trim()
     }
     if (dialog.id) payload.id = dialog.id
     await saveArticleGroup(payload)
@@ -1023,6 +1112,27 @@ onMounted(load)
   font-size: 11px;
   color: var(--text-light);
 }
+.group-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+.group-flag.is-off {
+  color: var(--text-muted);
+  background: var(--bg-muted);
+}
+/* 可见范围：全部可见=低对比绿，登录可见=锁形橙，一眼可辨 */
+.group-flag.scope-flag.is-public {
+  color: var(--success);
+  background: var(--bg-muted);
+}
+.group-flag.scope-flag.is-login {
+  color: var(--warning);
+  background: var(--bg-muted);
+}
 .group-desc {
   margin: 3px 0 0;
   font-size: 12px;
@@ -1065,6 +1175,14 @@ onMounted(load)
 }
 .form-item:last-child {
   margin-bottom: 0;
+}
+.form-row {
+  display: flex;
+  gap: 12px;
+}
+.form-row .form-item {
+  flex: 1;
+  min-width: 0;
 }
 .form-label {
   display: block;

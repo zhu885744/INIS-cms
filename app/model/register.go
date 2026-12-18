@@ -199,17 +199,25 @@ func CheckEmailDomain(setting RegisterSetting, email string) error {
 	return nil
 }
 
-// SiteTitle - 站点标题（取前台「网站设置」中的 title，缺省用「本站」）
+// SiteTitle - 站点标题（取 SITE_INFO.title，兼容旧库回退 Mellow_functions，缺省「本站」）
 func SiteTitle() string {
-	item, _ := facade.DB.Model(&Config{}).Where("key", "Mellow_functions").Find()
+	// 优先读跨主题的 SITE_INFO
+	if title := siteTitleFromKey(SiteInfoConfigKey); title != "" {
+		return title
+	}
+	// 兼容尚未迁移的旧库
+	if title := siteTitleFromKey("Mellow_functions"); title != "" {
+		return title
+	}
+	return "本站"
+}
+
+func siteTitleFromKey(key string) string {
+	item, _ := facade.DB.Model(&Config{}).Where("key", key).Find()
 	if utils.Is.Empty(item) {
-		return "本站"
+		return ""
 	}
-	title := cast.ToString(ParseConfigJson(item["json"])["title"])
-	if utils.Is.Empty(title) {
-		return "本站"
-	}
-	return title
+	return cast.ToString(ParseConfigJson(item["json"])["title"])
 }
 
 // SendWelcome - 注册成功（或人工审核通过）后发送欢迎消息与欢迎邮件

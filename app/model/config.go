@@ -9,6 +9,18 @@ import (
 	"gorm.io/plugin/soft_delete"
 )
 
+// SiteInfoConfigKey - 站点通用信息（网站基本信息/备案/登录协议）
+//
+// 这组字段是「站点级、与主题无关」的，独立成 key 供所有主题读取；
+// 主题专属字段（如 Mellow 的 float_buttons / menu_groups / sidebar）仍留在各自的 key。
+const SiteInfoConfigKey = "SITE_INFO"
+
+// SiteMenusConfigKey - 站点菜单（菜单组与主菜单拍平结果）
+//
+// 菜单是站点级、与主题无关的导航结构，独立成 key 供所有主题读取；
+// 侧栏 / 布局 / 悬浮按钮等主题专属字段仍留在各自的 key。
+const SiteMenusConfigKey = "SITE_MENUS"
+
 type Config struct {
 	Id     int    `gorm:"type:int(32); comment:主键;" json:"id"`
 	Key    string `gorm:"size:32; comment:唯一键; default:Null;" json:"key"`
@@ -133,6 +145,10 @@ func InitConfig() {
 		// 公共群聊自动清空（间隔天数 / 上次清空时间，见 model/chat_room.go 的 RoomAutoClearTick）
 		// 默认 3 天（72 小时）；管理员可在群聊管理面板里改
 		{Key: RoomAutoClearConfigKey, Json: utils.Json.Encode(RoomAutoClearDefaultConfig()), Remark: "公共群聊自动清空（间隔天数 / 上次清空时间）"},
+		// 站点通用信息（跨主题）：标题/描述/关键词/LOGO/favicon/建站日期、备案、登录协议
+		{Key: SiteInfoConfigKey, Json: utils.Json.Encode(defaultSiteInfoConfig()), Remark: "站点通用信息（基本信息/备案/协议，跨主题）"},
+		// 站点菜单（跨主题）：菜单组 + 主菜单拍平结果（兼容旧 custom_nav_links）
+		{Key: SiteMenusConfigKey, Json: utils.Json.Encode(defaultSiteMenusConfig()), Remark: "站点菜单（跨主题）"},
 	}
 
 	for _, item := range configs {
@@ -142,6 +158,12 @@ func InitConfig() {
 		}
 		_, _ = facade.DB.Model(&item).Create(&item)
 	}
+
+	// 兼容旧库：把 Mellow_functions 里的菜单配置迁到 SITE_MENUS 并移除（幂等）
+	migrateSiteMenus()
+
+	// 兼容旧库：把 Mellow_functions 里的站点通用信息迁到 SITE_INFO 并移除（幂等）
+	migrateSiteInfo()
 
 	// 兼容旧库：清理历史配置里残留的签到规则（签到已独立到 SYSTEM_CHECKIN_RULES）
 	cleanupLegacyCheckinRules()
@@ -285,6 +307,177 @@ func cleanupLegacyCheckinRules() {
 		facade.Cache.Del(key)
 		facade.Log.Info(map[string]any{"key": key}, "已清理规则配置里残留的 check-in（签到已独立到 SYSTEM_CHECKIN_RULES）")
 	}
+}
+
+// 菜单配置里要从 Mellow_functions 拆出来的字段
+var siteMenuFields = []string{"menu_groups", "custom_menus", "custom_nav_links"}
+
+func defaultSiteMenusConfig() map[string]any {
+	return map[string]any{
+		"menu_groups":      []any{},
+		"custom_menus":     []any{},
+		"custom_nav_links": "",
+	}
+}
+
+// migrateSiteMenus - 把 Mellow_functions.json 里的菜单字段迁到 SITE_MENUS，并从旧 json 移除（幂等）
+// 规则同 migrateSiteInfo：只补空字段，不动管理员已改过的值；旧 json 里的字段删除后写回。
+func migrateSiteMenus() {
+	oldItem, _ := facade.DB.Model(&Config{}).Where("key", "Mellow_functions").Find()
+	if utils.Is.Empty(oldItem) {
+		return
+	}
+	oldData := asStringMap(oldItem["json"])
+	if len(oldData) == 0 {
+		if raw := cast.ToString(oldItem["json"]); !utils.Is.Empty(raw) {
+			oldData = asStringMap(utils.Json.Decode(raw))
+		}
+	}
+	moved := false
+	for _, field := range siteMenuFields {
+		if _, ok := oldData[field]; ok {
+			moved = true
+			break
+		}
+	}
+	if !moved {
+		return
+	}
+
+	newItem, _ := facade.DB.Model(&Config{}).Where("key", SiteMenusConfigKey).Find()
+	newData := asStringMap(newItem["json"])
+	if len(newData) == 0 {
+		if raw := cast.ToString(newItem["json"]); !utils.Is.Empty(raw) {
+			newData = asStringMap(utils.Json.Decode(raw))
+		}
+	}
+	if newData == nil {
+		newData = make(map[string]any)
+	}
+
+	for _, field := range siteMenuFields {
+		if val, ok := oldData[field]; ok && utils.Is.Empty(newData[field]) {
+			newData[field] = val
+		}
+		delete(oldData, field)
+	}
+
+	if _, err := facade.DB.Model(&Config{}).Where("key", SiteMenusConfigKey).Update(map[string]any{
+		"json": utils.Json.Encode(newData),
+	}); err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error(), "key": SiteMenusConfigKey}, "迁移站点菜单失败")
+		return
+	}
+	if _, err := facade.DB.Model(&Config{}).Where("key", "Mellow_functions").Update(map[string]any{
+		"json": utils.Json.Encode(oldData),
+	}); err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error(), "key": "Mellow_functions"}, "清理旧菜单配置失败")
+		return
+	}
+
+	if facade.Cache != nil {
+		facade.Cache.Del("config[" + SiteMenusConfigKey + "]")
+		facade.Cache.Del("[GET]config[" + SiteMenusConfigKey + "]")
+		facade.Cache.Del("config[Mellow_functions]")
+		facade.Cache.Del("[GET]config[Mellow_functions]")
+	}
+	facade.Log.Info(map[string]any{"key": SiteMenusConfigKey}, "站点菜单已从 Mellow_functions 迁出")
+}
+
+// 站点通用信息里要从 Mellow_functions 拆出来的字段（其余如 float_buttons 留在主题 key）
+var siteInfoFields = []string{
+	"title", "keyword", "description", "avatar", "favicon", "date",
+	"copy", "police", "auth_dialog_agreement",
+}
+
+// defaultSiteInfoConfig - SITE_INFO 的种子值（真正的文案在后台 SiteSettingsForm / 前端 AuthAgreement 里有兜底，
+// 这里只给结构，字段缺失时前端仍按各自的默认值处理，不会显示 undefined）
+func defaultSiteInfoConfig() map[string]any {
+	return map[string]any{
+		"title":       "本站",
+		"keyword":     "",
+		"description": "",
+		"avatar":      "",
+		"favicon":     "",
+		"date":        "",
+		"copy":        map[string]any{"code": "", "link": ""},
+		"police":      map[string]any{"code": "", "link": ""},
+		"auth_dialog_agreement": map[string]any{
+			"enabled":                   false,
+			"user_agreement_content":    "",
+			"privacy_agreement_content": "",
+		},
+	}
+}
+
+// migrateSiteInfo - 把 Mellow_functions.json 里的站点通用字段迁到 SITE_INFO，并从旧 json 移除（幂等）
+//
+// 规则：
+//   - SITE_INFO 里某字段为空/缺失时，才用旧值补；管理员在 SITE_INFO 里改过的值一律保留；
+//   - 旧 json 里被迁走的字段删除后写回，避免两份数据长期并存导致「改了不生效」；
+//   - 任一步失败只记日志，不回滚整批，下次启动会重试（幂等）。
+func migrateSiteInfo() {
+	oldItem, _ := facade.DB.Model(&Config{}).Where("key", "Mellow_functions").Find()
+	if utils.Is.Empty(oldItem) {
+		return
+	}
+	oldData := asStringMap(oldItem["json"])
+	if len(oldData) == 0 {
+		if raw := cast.ToString(oldItem["json"]); !utils.Is.Empty(raw) {
+			oldData = asStringMap(utils.Json.Decode(raw))
+		}
+	}
+	// 旧配置里没有任何待迁字段，跳过
+	moved := false
+	for _, field := range siteInfoFields {
+		if _, ok := oldData[field]; ok {
+			moved = true
+			break
+		}
+	}
+	if !moved {
+		return
+	}
+
+	newItem, _ := facade.DB.Model(&Config{}).Where("key", SiteInfoConfigKey).Find()
+	newData := asStringMap(newItem["json"])
+	if len(newData) == 0 {
+		if raw := cast.ToString(newItem["json"]); !utils.Is.Empty(raw) {
+			newData = asStringMap(utils.Json.Decode(raw))
+		}
+	}
+	if newData == nil {
+		newData = make(map[string]any)
+	}
+
+	// 只补空字段（SITE_INFO 已存在且非空的值优先）
+	for _, field := range siteInfoFields {
+		if val, ok := oldData[field]; ok && utils.Is.Empty(newData[field]) {
+			newData[field] = val
+		}
+		delete(oldData, field) // 从旧 json 移除，避免双写不一致
+	}
+
+	if _, err := facade.DB.Model(&Config{}).Where("key", SiteInfoConfigKey).Update(map[string]any{
+		"json": utils.Json.Encode(newData),
+	}); err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error(), "key": SiteInfoConfigKey}, "迁移站点通用信息失败")
+		return
+	}
+	if _, err := facade.DB.Model(&Config{}).Where("key", "Mellow_functions").Update(map[string]any{
+		"json": utils.Json.Encode(oldData),
+	}); err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error(), "key": "Mellow_functions"}, "清理旧站点通用信息失败")
+		return
+	}
+
+	if facade.Cache != nil {
+		facade.Cache.Del("config[" + SiteInfoConfigKey + "]")
+		facade.Cache.Del("[GET]config[" + SiteInfoConfigKey + "]")
+		facade.Cache.Del("config[Mellow_functions]")
+		facade.Cache.Del("[GET]config[Mellow_functions]")
+	}
+	facade.Log.Info(map[string]any{"key": SiteInfoConfigKey}, "站点通用信息已从 Mellow_functions 迁出")
 }
 
 // AfterFind - 查询Hook

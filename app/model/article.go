@@ -179,8 +179,35 @@ func (this *Article) group(wg *sync.WaitGroup, result *any) {
 	defer wg.Done()
 
 	group := utils.ArrayUnique(utils.ArrayEmpty(strings.Split(this.Group, "|")))
-	columns, _ := facade.DB.Model(&[]ArticleGroup{}).WhereIn("id", group).Column("id", "pid", "name", "avatar", "description")
-	*result = columns
+	columns, _ := facade.DB.Model(&[]ArticleGroup{}).WhereIn("id", group).Column("id", "pid", "key", "name", "avatar", "description")
+
+	// 补父分类 key：子分类的层级 URL 形如 /category/父key/子key，
+	// 卡片拿到 parent_key 才能直接拼链接，不必再查一次接口。
+	rows := cast.ToSlice(columns)
+	parentIds := make([]any, 0, len(rows))
+	for _, row := range rows {
+		if pid := cast.ToInt(cast.ToStringMap(row)["pid"]); pid > 0 {
+			parentIds = append(parentIds, pid)
+		}
+	}
+	parentKeys := make(map[int]string)
+	if len(parentIds) > 0 {
+		parents, _ := facade.DB.Model(&[]ArticleGroup{}).WhereIn("id", parentIds).Column("id", "key")
+		for _, row := range cast.ToSlice(parents) {
+			item := cast.ToStringMap(row)
+			parentKeys[cast.ToInt(item["id"])] = cast.ToString(item["key"])
+		}
+	}
+	for i, row := range rows {
+		item := cast.ToStringMap(row)
+		pid := cast.ToInt(item["pid"])
+		if pid > 0 {
+			item["parent_key"] = parentKeys[pid]
+			rows[i] = item
+		}
+	}
+
+	*result = rows
 }
 
 func (this *Article) tags(wg *sync.WaitGroup, result *any) {

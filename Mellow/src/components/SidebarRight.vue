@@ -298,7 +298,12 @@ async function loadGroups(limit) {
   if (loaded.categories === limit) return
   try {
     const res = await getArticleGroups()
-    const list = res.data?.data || []
+    // 可见范围兜底：匿名只显示全部可见（scope=1），登录用户才显示登录可见（scope=2）
+    const list = (res.data?.data || []).filter((n) => {
+      if (Number(n.status ?? 1) !== 1) return false
+      const scope = Number(n.scope ?? 1)
+      return scope === 1 || (scope === 2 && userStore.isLogged)
+    })
     // 基于 pid 构建层级，按 pid 排序（pid=0 为顶级）
     const flat = []
     const walk = (parentId) => {

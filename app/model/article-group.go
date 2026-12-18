@@ -12,12 +12,20 @@ import (
 )
 
 type ArticleGroup struct {
-	Id       	int    				 `gorm:"type:int(32); comment:主键;" json:"id"`
-	Pid         int    				 `gorm:"type:int(32); comment:父级ID; default:0;" json:"pid"`
-	Key         string 				 `gorm:"size:256; comment:唯一键; default:Null;" json:"key"`
-	Name        string 				 `gorm:"size:32; comment:名称; default:Null;" json:"name"`
-	Description string 				 `gorm:"comment:描述; default:Null;" json:"description"`
-	Avatar      string 				 `gorm:"size:256; comment:头像; default:Null;" json:"avatar"`
+	Id          int    `gorm:"type:int(32); comment:主键;" json:"id"`
+	Pid         int    `gorm:"type:int(32); comment:父级ID; default:0;" json:"pid"`
+	Key         string `gorm:"size:256; comment:唯一键; default:Null;" json:"key"`
+	Name        string `gorm:"size:32; comment:名称; default:Null;" json:"name"`
+	Description string `gorm:"comment:描述; default:Null;" json:"description"`
+	Avatar      string `gorm:"size:256; comment:头像; default:Null;" json:"avatar"`
+	// 扩展字段：排序 / 状态 / SEO / 图标颜色 / 可见范围
+	Sort        int    `gorm:"type:int(11); comment:排序(越小越靠前); default:0;" json:"sort"`
+	Status      int    `gorm:"type:int(4); comment:状态 1启用 0禁用; default:1;" json:"status"`
+	SeoTitle    string `gorm:"size:128; comment:SEO标题; default:Null;" json:"seo_title"`
+	SeoKeywords string `gorm:"size:256; comment:SEO关键词; default:Null;" json:"seo_keywords"`
+	Icon        string `gorm:"size:128; comment:图标(bootstrap-icons类名); default:Null;" json:"icon"`
+	Color       string `gorm:"size:32; comment:主题色(#RRGGBB); default:Null;" json:"color"`
+	Scope       int    `gorm:"type:int(4); comment:可见范围 1全部可见 2登录可见; default:1;" json:"scope"`
 	// 以下为公共字段
 	Json       any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
 	Text       any                   `gorm:"type:longtext; comment:用于存储文本数据;" json:"text"`
@@ -35,8 +43,35 @@ func InitArticleGroup() {
 		return
 	}
 
+	// 兼容旧库：新增字段按默认值补齐（AutoMigrate 只加列，不会给已有行回填业务语义）
+	migrateArticleGroupColumns()
+
 	// 初始化数据：必须同步完成，InitTable 的等待/超时才覆盖得到（见 base.go 的 InitTable 注释）
 	initArticleGroupData()
+}
+
+// migrateArticleGroupColumns 幂等回填新增字段的默认值：
+// status 默认 1（启用）、scope 默认 1（全部可见），与 gorm default 一致但旧行可能已是 0。
+// 只在「明确非法」时回填，避免覆盖管理员主动设的禁用 / 排序 / 可见范围。
+func migrateArticleGroupColumns() {
+	facade.DB.Drive().Model(&ArticleGroup{}).
+		Where("status = 0").Update("status", 1)
+	facade.DB.Drive().Model(&ArticleGroup{}).
+		Where("scope < 1 OR scope > 2").Update("scope", 1)
+}
+
+// 分类可见范围：只有两档，1 全部可见 / 2 登录可见（默认）
+const (
+	ArticleGroupScopePublic = 1
+	ArticleGroupScopeLogin  = 2
+)
+
+// NormalizeArticleGroupScope 非法值归一到默认的「全部可见」
+func NormalizeArticleGroupScope(scope int) int {
+	if scope == ArticleGroupScopePublic || scope == ArticleGroupScopeLogin {
+		return scope
+	}
+	return ArticleGroupScopePublic
 }
 
 // initArticleGroupData - 初始化ArticleGroup表数据

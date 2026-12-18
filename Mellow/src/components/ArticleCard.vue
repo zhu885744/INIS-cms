@@ -21,7 +21,7 @@
           <!-- 发布后修改过（草稿期间的保存不计） -->
           <span v-if="Number(article.edit_count) > 0" class="meta-edited">已编辑</span>
           <span v-if="group" class="meta-group">
-            <router-link :to="`/category/${group.key || group.id}`">{{ group.name }}</router-link>
+            <router-link :to="categoryPath(group)">{{ group.name }}</router-link>
           </span>
           <span
             v-for="t in tagList"
@@ -52,6 +52,7 @@ import { useRouter } from 'vue-router'
 import { formatDate } from '@/utils/time'
 import { truncate, stripArticleMarkup } from '@/utils/helper'
 import { authorPath } from '@/utils/author'
+import { categoryPath } from '@/utils/categoryUrl'
 import EmojiText from '@/components/EmojiText.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
 import { thumbUrl } from '@/utils/image'

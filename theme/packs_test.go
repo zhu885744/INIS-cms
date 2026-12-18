@@ -342,14 +342,15 @@ func TestActivePackInfo(t *testing.T) {
 	}
 }
 
-// TestThemeSettingsInPack - 主题设置 schema 从清单下发，内置主题提供侧栏入口
+// TestThemeSettingsInPack - 主题设置 schema 从清单下发，内置主题提供侧栏与悬浮按钮入口
 func TestThemeSettingsInPack(t *testing.T) {
 	chdirTemp(t)
 	markInstalled(t)
 
 	builtin := ListPacks()[0]
-	if builtin.Settings == nil || len(builtin.Settings.Fields) != 1 ||
-		builtin.Settings.Fields[0].Type != "component" || builtin.Settings.Fields[0].Component != "sidebar" {
+	if builtin.Settings == nil || len(builtin.Settings.Fields) != 2 ||
+		builtin.Settings.Fields[0].Type != "component" || builtin.Settings.Fields[0].Component != "sidebar" ||
+		builtin.Settings.Fields[1].Component != "float-buttons" {
 		t.Fatalf("builtin settings = %+v", builtin.Settings)
 	}
 

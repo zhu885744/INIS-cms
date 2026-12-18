@@ -441,7 +441,6 @@ import FormInput from '@/components/form/FormInput.vue'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import { saveConfig } from '@/api/config'
 import { useSiteStore } from '@/stores/site'
 import { toast } from '@/utils/toast'
 import {
@@ -773,26 +772,23 @@ async function save() {
 
   saving.value = true
   try {
-    // 先取最新完整配置再合并：本页只认识 custom_menus / sidebar，
-    // 直接整体覆盖会把其它后台页面写入的键抹掉
-    const latest = (await siteStore.load(true)) || {}
-    await saveConfig(CONFIG_KEY, {
-      ...latest,
+    // 菜单归 SITE_MENUS（跨主题），侧栏归主题 key；siteStore.save 会剔除不属于各自的字段
+    await siteStore.save('SITE_MENUS', {
       custom_menus: menus.value.map((item) => ({
         id: item.id,
         name: item.name,
         icon: item.icon,
         url: item.url,
         target: item.target === 'external' ? 'external' : 'internal'
-      })),
+      }))
+    })
+    await siteStore.save(CONFIG_KEY, {
       sidebar: {
         enabled: sidebar.enabled,
         modules: sidebar.modules
       }
     })
     toast.success('布局已保存，前台刷新即可看到')
-    // 同步失效 site store 缓存，保证前台立即读取到最新配置
-    await siteStore.invalidate()
   } catch {
     toast.error('保存失败')
   } finally {

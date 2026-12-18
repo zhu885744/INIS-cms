@@ -2,6 +2,13 @@ import { call } from '@/api/request.js'
 
 // ===== 文章分类（article-group）=====
 
+// 分类文章数统计：{ [id]: { direct, total } }，一次请求替代逐分类 count
+export async function getArticleGroupStats() {
+  const res = await call('article-group', 'stats', { method: 'GET' })
+  // stats 接口直接把 { [id]: {direct,total} } 作为 data 返回（不像 all 那样再包一层 data）
+  return res.data || {}
+}
+
 // 分类列表（全量，用于树形展示与父级选择）
 export const listArticleGroups = (params = {}) =>
   call('article-group', 'all', {
@@ -10,7 +17,7 @@ export const listArticleGroups = (params = {}) =>
       page: 1,
       limit: 100,
       order: 'id asc',
-      field: 'id,pid,key,name,description,avatar,create_time',
+      field: 'id,pid,key,name,description,avatar,sort,status,scope,icon,color,create_time',
       ...params
     }
   })
