@@ -122,6 +122,7 @@
                 <div class="item-info">
                   <div class="item-name">
                     {{ node.item.name || '未命名菜单项' }}
+                    <span v-if="node.item.badge" class="tag tag-badge" :class="`tone-${node.item.badge_tone || 'green'}`">{{ node.item.badge }}</span>
                     <span class="tag">{{ typeLabel(node.item.type) }}</span>
                   </div>
                   <div class="item-url">{{ node.item.url || '未设置链接' }}</div>
@@ -246,6 +247,20 @@
           <label class="form-label">图标类名（可选）</label>
           <FormInput v-model="itemDialog.icon" placeholder="如：bi bi-house" />
         </div>
+        <div class="form-item">
+          <label class="form-label">角标文字（可选）</label>
+          <FormInput v-model="itemDialog.badge" placeholder="如：NEW / HOT，留空不显示" />
+          <p class="form-hint">用于顶部下拉菜单项的彩色标签。</p>
+        </div>
+        <div class="form-item">
+          <label class="form-label">角标配色</label>
+          <FormSelect v-model="itemDialog.badge_tone" :options="BADGE_TONE_OPTIONS" />
+        </div>
+        <div class="form-item">
+          <label class="form-label">项前分隔线</label>
+          <FormCheckbox v-model="itemDialog.divider" variant="switch" />
+          <p class="form-hint">开启后在该菜单项上方画一条分隔线，用于分组。</p>
+        </div>
       </div>
     </AdminFormDialog>
 
@@ -277,6 +292,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { getArticles, getArticleGroups } from '@/api/article'
@@ -297,6 +313,14 @@ const TYPE_OPTIONS = [
 const TARGET_OPTIONS = [
   { value: '_self', label: '当前窗口' },
   { value: '_blank', label: '新窗口' }
+]
+// 下拉菜单项角标配色（与 Mellow 顶部下拉一致）
+const BADGE_TONE_OPTIONS = [
+  { value: 'green', label: '绿色（NEW）' },
+  { value: 'red', label: '红色（HOT）' },
+  { value: 'blue', label: '蓝色' },
+  { value: 'orange', label: '橙色' },
+  { value: 'dot', label: '小红点（无文字）' }
 ]
 
 const siteStore = useSiteStore()
@@ -321,6 +345,9 @@ const itemDialog = reactive({
   url: '',
   target: '_self',
   icon: '',
+  badge: '',
+  badge_tone: 'green',
+  divider: false,
   ref_label: '',
   ref_key: ''
 })
@@ -366,6 +393,9 @@ function normalizeItem(raw) {
     url: String(raw?.url || ''),
     target: raw?.target === '_blank' ? '_blank' : '_self',
     icon: String(raw?.icon || ''),
+    badge: String(raw?.badge || ''),
+    badge_tone: BADGE_TONE_OPTIONS.some((item) => item.value === raw?.badge_tone) ? raw.badge_tone : 'green',
+    divider: !!raw?.divider,
     ref_label: String(raw?.ref_label || ''),
     ref_key: String(raw?.ref_key || '')
   }
@@ -523,7 +553,10 @@ function themeMenus() {
       icon: item.icon || typeIcon(item.type),
       url: item.url,
       // 主题只认 internal / external
-      target: item.target === '_blank' ? 'external' : 'internal'
+      target: item.target === '_blank' ? 'external' : 'internal',
+      badge: item.badge || '',
+      badge_tone: item.badge_tone || 'green',
+      divider: !!item.divider
     }))
 }
 
@@ -731,6 +764,9 @@ async function openItemDialog(item = null, parentId = '') {
     url: item?.url || '',
     target: item?.target || '_self',
     icon: item?.icon || '',
+    badge: item?.badge || '',
+    badge_tone: item?.badge_tone || 'green',
+    divider: !!item?.divider,
     ref_label: item?.ref_label || '',
     ref_key: item?.ref_key || ''
   })
@@ -761,7 +797,10 @@ function saveItemDialog() {
     name,
     url,
     target: itemDialog.target,
-    icon: itemDialog.icon
+    icon: itemDialog.icon,
+    badge: itemDialog.badge.trim(),
+    badge_tone: itemDialog.badge_tone,
+    divider: !!itemDialog.divider
   }
   const items = activeGroup.value.items
   const index = items.findIndex((item) => item.id === next.id)
@@ -1039,6 +1078,13 @@ onBeforeUnmount(() => document.removeEventListener('click', closeActions))
 .tag-quiet {
   flex-shrink: 0;
 }
+/* 角标配色预览：与 Mellow 顶部下拉一致 */
+.tag-badge { font-weight: 700; letter-spacing: 0.02em; }
+.tag-badge.tone-green { background: #e8f7ee; color: #17864b; }
+.tag-badge.tone-red { background: #fdeaea; color: #d92b2b; }
+.tag-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
+.tag-badge.tone-orange { background: #fff2e2; color: #d97706; }
+.tag-badge.tone-dot { background: #e5342b; color: transparent; width: 7px; height: 7px; padding: 0; }
 .item-grip {
   display: inline-flex;
   align-items: center;

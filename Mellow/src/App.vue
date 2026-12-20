@@ -5,8 +5,9 @@
        那些布局里没有灯箱时 openLightbox 只会把状态置为 visible，用户看不到也关不掉，
        等切回前台布局再挂载灯箱时就会「凭空」弹出来。 -->
   <Lightbox />
-  <!-- 全局滑块验证：发送验证码被判定为频繁时，由 request.js 的拦截器唤起（见 utils/captchaGate） -->
+  <!-- 全局安全验证：命中验证场景时由 request.js 的拦截器按题型唤起（见 utils/captchaGate） -->
   <SliderCaptcha />
+  <ImageCaptcha />
   <!-- 新消息悬浮通知（右下角）：同样挂全局，任何页面收到私信都能提示；
        是否弹出由 chat store 判断（后台标签页不弹、正在看的会话不弹），
        开关在消息页头部与用户中心「消息提醒」里。 -->
@@ -27,6 +28,7 @@ import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
 import { applySiteAssets } from '@/utils/siteAssets'
 import SliderCaptcha from '@/components/SliderCaptcha.vue'
+import ImageCaptcha from '@/components/ImageCaptcha.vue'
 import Lightbox from '@/components/Lightbox.vue'
 import FloatButtons from '@/components/FloatButtons.vue'
 import ChatNotice from '@/components/ChatNotice.vue'

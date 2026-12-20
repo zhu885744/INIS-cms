@@ -249,13 +249,13 @@
         <IpWhitePanel />
       </section>
 
-      <!-- ============ 安全验证（滑块） ============ -->
+      <!-- ============ 安全验证 ============ -->
       <section class="card card-pad">
         <div class="card-head">
           <div>
-            <h3 class="card-title"><i class="bi bi-sliders2" /> 安全验证（滑块）</h3>
+            <h3 class="card-title"><i class="bi bi-sliders2" /> 安全验证</h3>
             <p class="card-desc">
-              给验证码发送与敏感操作加一层人机校验：命中时前台弹出滑块，拖动对齐后自动继续原请求，
+              给验证码发送与敏感操作加一层人机校验：命中时前台按配置弹出滑块或图片验证码，通过后自动继续原请求，
               用户不需要重新提交表单
             </p>
           </div>
@@ -264,12 +264,25 @@
         <div class="switch-row">
           <div>
             <div class="row-title">发送验证码防刷</div>
-            <p class="row-hint">同一手机号 / 邮箱 5 分钟内重复请求发送验证码时要求滑块（首次发送不受影响）</p>
+            <p class="row-hint">同一手机号 / 邮箱 5 分钟内重复请求发送验证码时要求验证（首次发送不受影响）</p>
           </div>
           <FormCheckbox variant="switch" v-model="captchaSendCode" />
         </div>
 
-        <div class="scene-title">敏感操作（勾选后每次提交都要求滑块）</div>
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-label">验证方式</label>
+            <FormSelect v-model="cfg.captcha.type" :options="CAPTCHA_TYPE_OPTIONS" />
+            <p class="row-hint">滑块拖动或图片字符，对所有场景统一生效</p>
+          </div>
+          <div v-if="cfg.captcha.type === 'image'" class="form-item">
+            <label class="form-label">图片字符规则</label>
+            <FormSelect v-model="cfg.captcha.image_mode" :options="CAPTCHA_MODE_OPTIONS" />
+            <p class="row-hint">固定 6 位，已排除 0/O、1/I/l 等易混淆字符，不区分大小写</p>
+          </div>
+        </div>
+
+        <div class="scene-title">敏感操作（勾选后每次提交都要求验证）</div>
         <div class="tiles">
           <button
             v-for="item in CAPTCHA_SCENE_OPTIONS"
@@ -291,7 +304,7 @@
         </div>
 
         <p class="row-hint is-block">
-          滑块通过后 5 分钟内重试同一操作不会重复弹窗（例如密码输错后重试）；全部关闭则完全不影响原有流程
+          验证通过后 5 分钟内重试同一操作不会重复弹窗（例如密码输错后重试）；全部关闭则完全不影响原有流程
         </p>
 
         <div class="card-foot is-plain">
@@ -351,6 +364,18 @@ const DEFAULT_WAF_RULES = { xss: 1, sqli: 1, traversal: 1, bad_ua: 1, sensitive_
  * 滑块验证场景（SYSTEM_CAPTCHA 的 json 字段，与后端 model/captcha-config.go 的场景键一一对应）
  * send_code 单独用一个开关控制（它是防刷策略），其余是「敏感操作」开关
  */
+// 验证方式：全局生效，8 个场景开关不变
+const CAPTCHA_TYPE_OPTIONS = [
+  { value: 'slider', label: '滑块验证' },
+  { value: 'image', label: '图片验证码' }
+]
+// 图片字符规则：6 位，排除易混淆字符
+const CAPTCHA_MODE_OPTIONS = [
+  { value: 'mixed', label: '数字 + 字母混合' },
+  { value: 'number', label: '纯数字' },
+  { value: 'letter', label: '纯英文' }
+]
+
 const CAPTCHA_SCENE_OPTIONS = [
   { key: 'login', label: '密码登录', hint: '每次密码登录都要滑块' },
   { key: 'code_login', label: '验证码登录', hint: '提交验证码登录时校验' },
@@ -374,6 +399,8 @@ const cfg = reactive({
   // 安全验证（SYSTEM_CAPTCHA）：send_code 是防刷总开关，其余场景按 0/1 存
   captcha: {
     send_code: '1',
+    type: 'slider',
+    image_mode: 'mixed',
     login: 0,
     code_login: 0,
     register: 0,
@@ -446,6 +473,8 @@ function readCaptchaConfig(raw) {
   const fallback = (key) => (key === 'send_code' ? 1 : 0)
 
   cfg.captcha.send_code = toText(json.send_code, '1')
+  cfg.captcha.type = json.captcha_type === 'image' ? 'image' : 'slider'
+  cfg.captcha.image_mode = ['number', 'letter', 'mixed'].includes(json.image_mode) ? json.image_mode : 'mixed'
   CAPTCHA_SCENE_OPTIONS.forEach((item) => {
     const value = json[item.key]
     cfg.captcha[item.key] = Number(value === undefined || value === null ? fallback(item.key) : value) ? 1 : 0
@@ -564,11 +593,15 @@ function saveApiKey() {
 /**
  * 保存安全验证配置（SYSTEM_CAPTCHA）
  *
- * 只提交 json：滑块开关是纯策略配置，不需要 value / text 字段；
+ * 只提交 json：验证策略是纯配置，不需要 value / text 字段；
  * 保存后回读一次，保证「字符串 / 数字」口径与后端一致（后端统一按 0/1 处理）。
  */
 async function saveCaptcha() {
-  const setting = { send_code: Number(cfg.captcha.send_code) ? 1 : 0 }
+  const setting = {
+    send_code: Number(cfg.captcha.send_code) ? 1 : 0,
+    captcha_type: cfg.captcha.type === 'image' ? 'image' : 'slider',
+    image_mode: ['number', 'letter', 'mixed'].includes(cfg.captcha.image_mode) ? cfg.captcha.image_mode : 'mixed'
+  }
   CAPTCHA_SCENE_OPTIONS.forEach((item) => {
     setting[item.key] = Number(cfg.captcha[item.key]) ? 1 : 0
   })

@@ -31,9 +31,10 @@ func (this *Comm) IGET(ctx *gin.Context) {
 	method := strings.ToLower(ctx.Param("method"))
 
 	allow := map[string]any{
-		"captcha":  this.captcha, // 滑块验证题（发送验证码被判定为频繁时前端弹窗用）
-		"socket":   this.socket,  // 实时连接是否可用（前端建连前探测）
-		"my-trend": this.myTrend, // 我的发布趋势（创作中心的趋势小柱图）
+		"captcha":       this.captcha,      // 滑块验证题（发送验证码被判定为频繁时前端弹窗用）
+		"captcha-image": this.captchaImage, // 图片验证题（图片题型下换图用）
+		"socket":        this.socket,       // 实时连接是否可用（前端建连前探测）
+		"my-trend":      this.myTrend,      // 我的发布趋势（创作中心的趋势小柱图）
 	}
 	err := this.call(allow, method, ctx)
 
@@ -1322,7 +1323,23 @@ func attachUserCert(item map[string]any) {
 // （见 app/api/middleware/captcha.go）。正常流程中题目随 428 响应一起下发，
 // 这个接口用于「题目过期」或「校验失败次数超限作废」后主动换一题。
 func (this *Comm) captcha(ctx *gin.Context) {
-	this.json(ctx, model.IssueSliderCaptcha(ctx.ClientIP()), facade.Lang(ctx, "查询成功！"), 200)
+	result := model.IssueSliderCaptcha(ctx.ClientIP())
+	result["type"] = model.CaptchaTypeSlider
+	this.json(ctx, result, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// captchaImage - 获取图片验证题（公开）
+//
+// GET /api/comm/captcha-image?mode=mixed
+// 正常流程中题目随 428 响应一起下发，本接口用于「看不清 / 过期 / 作废」后换一题。
+// mode 省略时取后台配置的 image_mode，非法值由 model.IssueImageCaptcha 回退 mixed。
+func (this *Comm) captchaImage(ctx *gin.Context) {
+	params := this.params(ctx)
+	mode := cast.ToString(params["mode"])
+	if utils.Is.Empty(mode) {
+		mode = model.ImageMode()
+	}
+	this.json(ctx, model.IssueImageCaptcha(ctx.ClientIP(), mode), facade.Lang(ctx, "查询成功！"), 200)
 }
 
 // 退出登录

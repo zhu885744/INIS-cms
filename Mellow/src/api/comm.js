@@ -165,3 +165,15 @@ export const logout = () =>
  */
 export const getSliderCaptcha = () =>
   call('comm', 'captcha', { method: 'GET', config: { silent: true, dedupe: false } })
+
+/**
+ * 图片验证码（公开接口）
+ * 正常流程中题目随 428 响应一起下发；这里用于「看不清换一张 / 题目过期」后取新图
+ * @param {string} mode number | letter | mixed，缺省由后端决定
+ */
+export const getImageCaptcha = (mode = '') =>
+  call('comm', 'captcha-image', {
+    method: 'GET',
+    params: mode ? { mode } : {},
+    config: { silent: true, dedupe: false }
+  })

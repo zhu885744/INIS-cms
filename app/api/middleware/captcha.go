@@ -13,17 +13,20 @@ import (
 	"inis/app/model"
 )
 
-// ============================== 验证码防刷 / 敏感操作滑块 ==============================
+// ============================== 验证码防刷 / 敏感操作安全验证 ==============================
 //
-// 两层能力，开关都在后台「系统配置 → 安全 → 安全验证（滑块）」（config 表 SYSTEM_CAPTCHA）：
+// 两层能力，开关都在后台「系统配置 → 安全 → 安全验证」（config 表 SYSTEM_CAPTCHA）：
 //
 //  1. 发送验证码防刷（默认开启，不可按接口单独配）：同一手机号 / 邮箱在
-//     sendCodeCaptchaWindow 内再次请求发送验证码时，必须先通过一次滑块；
-//  2. 敏感操作滑块（默认关闭，按场景配置）：登录 / 验证码登录 / 注册 / 重置密码 /
-//     改绑邮箱手机号 / 注销账户 —— 打开后每次提交都要先过滑块。
+//     sendCodeCaptchaWindow 内再次请求发送验证码时，必须先通过一次安全验证；
+//  2. 敏感操作验证（默认关闭，按场景配置）：登录 / 验证码登录 / 注册 / 重置密码 /
+//     改绑邮箱手机号 / 注销账户 —— 打开后每次提交都要先过安全验证。
 //
-// 与前端的分工：任一路径判定为「需要滑块」时返回 code=428 + { need_captcha, captcha }，
-// 前端拦截器（shared/api/request.js）统一弹出滑块并在通过后**自动重放原请求**，
+// 题型由 SYSTEM_CAPTCHA.captcha_type 全局切换：slider=滑块（默认），image=图片字符。
+// 8 个场景开关不变，切换题型只影响「下发什么题、怎么校验」，不影响哪些接口需要拦。
+//
+// 与前端的分工：任一路径判定为「需要验证」时返回 code=428 + { need_captcha, captcha }，
+// captcha.type 告诉前端该弹哪种组件；前端通过后**自动重放原请求**，
 // 因此各业务接口本身不需要做任何判断。
 
 // sendCodeRoutes - 会「发送短信 / 邮件验证码」的接口（METHOD + PATH）
@@ -109,19 +112,22 @@ func CaptchaGuard() gin.HandlerFunc {
 	}
 }
 
-// requireCaptcha - 要求通过滑块验证（内部直接响应 428 并中断，返回 false）
+// requireCaptcha - 要求通过安全验证（内部直接响应 428 并中断，返回 false）
 //
 // reusable=true 时同一张票据在有效期内可重复使用（适合「提交后可能重试」的场景）
+// 提交字段不变：captcha_token + captcha_value。图片模式必须按字符串读取，
+// 否则字母会被 cast.ToInt 统一转成 0，导致永远校验不过。
 func requireCaptcha(ctx *gin.Context, values map[string]any, reusable bool) bool {
 	token := cast.ToString(values["captcha_token"])
-	value := cast.ToInt(values["captcha_value"])
 
 	passed := false
-	if reusable {
-		passed = model.VerifySliderCaptchaReusable(token, value)
+	if model.CaptchaType() == model.CaptchaTypeImage {
+		passed = model.VerifyImageCaptcha(token, cast.ToString(values["captcha_value"]), reusable)
+	} else if reusable {
+		passed = model.VerifySliderCaptchaReusable(token, cast.ToInt(values["captcha_value"]))
 	} else {
-		// 一次性：每次发送验证码都必须重新滑（否则滑一次就能无限触发发送）
-		passed = model.VerifySliderCaptcha(token, value)
+		// 一次性：每次发送验证码都必须重新验证（否则过一次就能无限触发发送）
+		passed = model.VerifySliderCaptcha(token, cast.ToInt(values["captcha_value"]))
 	}
 
 	if passed {
@@ -156,16 +162,26 @@ func sendCodeWindowGuard(ctx *gin.Context, values map[string]any) bool {
 	return true
 }
 
-// abortNeedCaptcha - 返回「需要滑块」并附上题目
+// abortNeedCaptcha - 返回「需要安全验证」并附上题目
 //
-// 题目随响应一起下发，前端无需再请求一次；数据结构见 model.IssueSliderCaptcha。
+// 题目随响应一起下发，前端无需再请求一次；captcha.type 由题型决定：
+//   - slider：{ type, token, target, width, tolerance, expire }
+//   - image： { type, token, image, expire, mode }
 func abortNeedCaptcha(ctx *gin.Context) {
+	var captcha facade.H
+	if model.CaptchaType() == model.CaptchaTypeImage {
+		captcha = model.IssueImageCaptcha(ctx.ClientIP(), model.ImageMode())
+	} else {
+		captcha = model.IssueSliderCaptcha(ctx.ClientIP())
+		captcha["type"] = model.CaptchaTypeSlider
+	}
+
 	ctx.JSON(http.StatusOK, gin.H{
 		"code": 428,
-		"msg":  facade.Lang(ctx, "请先完成滑块验证！"),
+		"msg":  facade.Lang(ctx, "请先完成安全验证！"),
 		"data": gin.H{
 			"need_captcha": true,
-			"captcha":      model.IssueSliderCaptcha(ctx.ClientIP()),
+			"captcha":      captcha,
 		},
 	})
 	ctx.Abort()

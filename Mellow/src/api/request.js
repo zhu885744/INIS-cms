@@ -6,7 +6,7 @@ import { cache } from '@/utils/cache'
 import { getCookie } from '@/utils/cookie'
 import { showAuthDialog, clearLocalAuthData } from '@/utils/authDialog'
 import { logoutState } from '@/utils/authFlow'
-import { requestSliderCaptcha } from '@/utils/captchaGate'
+import { requestCaptcha } from '@/utils/captchaGate'
 import { API_BASE_URL, API_ROOT_URL } from '@/utils/runtimeConfig'
 import { openAuth } from '@/auth/useAuth'
 
@@ -225,11 +225,11 @@ service.interceptors.response.use(
       if (data.code === 204) {
         return { code: 204, data: null, msg: data.msg }
       }
-      // 发送验证码防刷：后端要求先过滑块（428 + need_captcha）
-      // 统一在这里弹滑块，通过后自动重放原请求 —— 业务调用方完全无感知。
+      // 安全验证：后端要求先过验证（428 + need_captcha）
+      // 统一在这里按题型弹窗（滑块 / 图片），通过后自动重放原请求 —— 业务调用方完全无感知。
       // __captchaRetried 用于防止「重放后仍被判频繁」时无限弹窗
       if (data.code === 428 && data.data?.need_captcha && !res.config?.__captchaRetried) {
-        return retryWithSlider(res)
+        return retryWithCaptcha(res)
       }
       // 401/412 未登录或 token 失效：清理本地状态并弹窗提示
       // 若调用方传了 skipAuthLogout（如 check-token 需要拿到原始码做本地状态清理），
@@ -295,23 +295,24 @@ service.interceptors.response.use(
 )
 
 /**
- * 滑块重试：把「需要滑块」的 428 响应换成「弹滑块 → 重放原请求」
+ * 安全验证重试：把「需要验证」的 428 响应换成「弹窗 → 重放原请求」
  *
+ * 题型由后端 captcha.type 决定（slider / image），老后端没带 type 时按滑块处理。
  * 失败 / 用户取消时按普通错误 reject，调用方拿到的仍是后端原始 body
- * （取消是用户主动行为，不再弹全局错误提示，避免与滑块弹窗重复打扰）。
+ * （取消是用户主动行为，不再弹全局错误提示，避免与验证弹窗重复打扰）。
  */
-async function retryWithSlider(res) {
+async function retryWithCaptcha(res) {
   const body = res.data
-  const ticket = await requestSliderCaptcha(body?.data?.captcha)
+  const ticket = await requestCaptcha(body?.data?.captcha)
 
   if (!ticket?.token) {
     return Promise.reject({ ...body, code: body.code })
   }
 
   try {
-    return await service.request(buildSliderReplayConfig(res.config, ticket))
+    return await service.request(buildCaptchaReplayConfig(res.config, ticket))
   } catch (err) {
-    toast.error(err?.msg || '滑块验证未通过，请重试')
+    toast.error(err?.msg || '安全验证未通过，请重试')
     return Promise.reject({ ...body, code: body.code })
   }
 }
@@ -320,7 +321,7 @@ async function retryWithSlider(res) {
  * 重放请求的参数：票据按 HTTP 方法放进 query（GET/DELETE）或 body（POST/PUT）
  * 说明：axios 的 transformRequest 可能已把 config.data 序列化成 JSON 字符串，这里先还原再合并
  */
-function buildSliderReplayConfig(config, ticket) {
+function buildCaptchaReplayConfig(config, ticket) {
   const next = { ...config, __captchaRetried: true }
   const method = String(config.method || 'get').toLowerCase()
 

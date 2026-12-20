@@ -145,7 +145,7 @@ await request.get('/article/all', {
 - `204`：无数据（不是错误）
 - `400` / `403` / `404`：业务或权限错误
 - `401` / `412`：未登录 / 登录态失效
-- `428` + `need_captcha`：需要先过滑块，再由拦截器重放
+- `428` + `need_captcha`：需要先过安全验证（滑块或图片验证码），再由拦截器重放
 
 主题应该：
 
@@ -153,7 +153,38 @@ await request.get('/article/all', {
 - `msg` 直接用于用户提示，不自行翻译
 - 对 `204` 返回空数据，不触发错误提示
 - 对 401 打开主题自己的认证弹窗或跳系统 `/auth/login`
-- 对 428 走统一滑块流程，不在业务页面里处理
+- 对 428 走统一安全验证流程，不在业务页面里处理（见下节）
+
+### 5.1 安全验证接入（428）
+
+站点后台「安全中心和防护 → 安全验证」开启后，登录 / 注册 / 找回密码 / 改绑联系方式 / 注销 / 进后台等敏感接口可能返回：
+
+```json
+{ "code": 428, "msg": "请先完成安全验证！", "data": {
+  "need_captcha": true,
+  "captcha": { "type": "slider", "token": "...", "target": 42, "width": 300, "tolerance": 3 }
+} }
+```
+
+题型由 `data.captcha.type` 决定，**不要写死滑块**：
+
+| type | 题目字段 | 用户操作 | 回传 value |
+| --- | --- | --- | --- |
+| `slider` | token / target / width / tolerance | 拖动拼图到缺口 | 落点百分比（0–100） |
+| `image` | token / image（data URI）/ mode | 输入图片中的 6 位字符 | 用户输入的字符串 |
+
+**主题若内置了安全验证，必须自行实现验证弹窗与票据回传**，后端不提供任何 UI：
+
+1. 自定义全局组件（如 `components/SliderCaptcha.vue`、`components/ImageCaptcha.vue`），按 `captcha.type` 分发；
+2. 用网关单例（如 `utils/captchaGate.js`）把弹窗 Promise 暴露给 request 层，避免业务页面各自处理；
+3. request 拦截器识别 `428 + need_captcha` → 弹窗 → 拿到 `{ token, value }` → 把 `captcha_token` / `captcha_value` 写入原请求：
+   - GET / DELETE / HEAD：写进 query params
+   - POST / PUT：写进 body（FormData 用 `append`）
+   - 重放时打标记（如 `__captchaRetried`）防止无限弹窗
+4. 题目过期 / 校验失败作废 / 看不清换一张，分别调用 `GET /api/comm/captcha`（滑块）或 `GET /api/comm/captcha-image?mode=`（图片）取新题；
+5. 成功后自动重放原请求，用户无需重新填写表单；取消则按普通错误返回。
+
+Mellow 的实现可参照：`components/SliderCaptcha.vue`、`components/ImageCaptcha.vue`、`utils/captchaGate.js`、`api/request.js` 的 428 分支。
 
 ## 6. 登录态规范
 
@@ -229,5 +260,7 @@ WebSocket 地址由 `SOCKET_URI` 决定：
 - [ ] 图片地址经过 `getFullUrl`
 - [ ] 列表字段使用 `field` 裁剪
 - [ ] 错误码由 request 层统一处理
+- [ ] 已实现 428 安全验证的统一拦截与重放（若站点开启）
+- [ ] 已按 captcha.type 分发滑块 / 图片验证码，未写死题型
 - [ ] 主题设置读取 `theme_settings[主题 key]`
 - [ ] dev 代理与生产同源两种场景都验证过

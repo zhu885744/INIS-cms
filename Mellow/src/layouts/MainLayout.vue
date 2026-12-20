@@ -79,6 +79,7 @@
                 >
                   <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
                   <span class="nav-zh">{{ item.name }}</span>
+                  <span v-if="item.badge" class="nav-badge" :class="`tone-${item.badgeTone}`" :title="item.badge">{{ item.badgeTone === 'dot' ? '' : item.badge }}</span>
                 </a>
                 <router-link
                   v-else-if="item.url"
@@ -89,6 +90,7 @@
                 >
                   <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
                   <span class="nav-zh">{{ item.name }}</span>
+                  <span v-if="item.badge" class="nav-badge" :class="`tone-${item.badgeTone}`" :title="item.badge">{{ item.badgeTone === 'dot' ? '' : item.badge }}</span>
                 </router-link>
                 <button
                   v-else
@@ -99,6 +101,7 @@
                 >
                   <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
                   <span class="nav-zh">{{ item.name }}</span>
+                  <span v-if="item.badge" class="nav-badge" :class="`tone-${item.badgeTone}`" :title="item.badge">{{ item.badgeTone === 'dot' ? '' : item.badge }}</span>
                 </button>
                 <!-- 展开箭头：点击切换（hover 已由父容器处理） -->
                 <button
@@ -117,21 +120,35 @@
                       target="_blank"
                       rel="noopener noreferrer"
                       class="nav-dropdown-item"
+                      :class="{ 'has-divider': child.divider }"
                       role="menuitem"
                       @click="closeNavMenu"
                     >
                       <i v-if="child.icon" :class="child.icon" aria-hidden="true" />
-                      <span>{{ child.name }}</span>
+                      <span class="nav-dropdown-label">{{ child.name }}</span>
+                      <span
+                        v-if="child.badge"
+                        class="nav-dropdown-badge"
+                        :class="`tone-${child.badgeTone}`"
+                        :title="child.badge"
+                      >{{ child.badgeTone === 'dot' ? '' : child.badge }}</span>
                     </a>
                     <router-link
                       v-else-if="child.url"
                       :to="child.url"
                       class="nav-dropdown-item"
+                      :class="{ 'has-divider': child.divider }"
                       role="menuitem"
                       @click="closeNavMenu"
                     >
                       <i v-if="child.icon" :class="child.icon" aria-hidden="true" />
-                      <span>{{ child.name }}</span>
+                      <span class="nav-dropdown-label">{{ child.name }}</span>
+                      <span
+                        v-if="child.badge"
+                        class="nav-dropdown-badge"
+                        :class="`tone-${child.badgeTone}`"
+                        :title="child.badge"
+                      >{{ child.badgeTone === 'dot' ? '' : child.badge }}</span>
                     </router-link>
                   </template>
                 </div>
@@ -148,6 +165,7 @@
                 >
                   <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
                   <span class="nav-zh">{{ item.name }}</span>
+                  <span v-if="item.badge" class="nav-badge" :class="`tone-${item.badgeTone}`" :title="item.badge">{{ item.badgeTone === 'dot' ? '' : item.badge }}</span>
                 </a>
                 <router-link
                   v-else
@@ -158,6 +176,7 @@
                 >
                   <i v-if="item.icon" :class="item.icon" aria-hidden="true" />
                   <span class="nav-zh">{{ item.name }}</span>
+                  <span v-if="item.badge" class="nav-badge" :class="`tone-${item.badgeTone}`" :title="item.badge">{{ item.badgeTone === 'dot' ? '' : item.badge }}</span>
                 </router-link>
               </template>
             </div>
@@ -554,6 +573,10 @@ function normalizeMenuItem(item) {
     icon: item.icon || '',
     url: item.url || '',
     external: item.target === '_blank' || item.target === 'external',
+    // 下拉角标与分隔线（后台菜单设置可配，主题渲染可选）
+    badge: String(item.badge || ''),
+    badgeTone: ['green', 'red', 'blue', 'orange', 'dot'].includes(item.badge_tone) ? item.badge_tone : 'green',
+    divider: !!item.divider,
     children: []
   }
 }
@@ -710,12 +733,22 @@ onMounted(() => {
 .nav-caret {
   display: inline-flex;
   align-items: center;
-  padding: 0 4px 0 0;
+  padding: 0 8px 0 2px;
   background: none;
   border: none;
   color: var(--text-muted);
   font-size: 11px;
   cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+/* 有子菜单的父项：文字与箭头整块一起高亮，避免箭头割裂在悬浮态之外 */
+.nav-has-children:hover > .nav-item,
+.nav-has-children:hover > .nav-caret {
+  color: var(--primary);
+  background: var(--bg-muted);
+}
+.nav-has-children:hover > .nav-item:hover {
+  background: var(--bg-muted);
 }
 .nav-caret .bi {
   transition: transform 0.15s;
@@ -723,33 +756,83 @@ onMounted(() => {
 .nav-has-children.is-open .nav-caret .bi {
   transform: rotate(180deg);
 }
-/* 二级下拉面板：z-index 高于顶栏(200)，但低于头像面板(220) */
+/* 二级下拉面板：卡片化，z-index 高于顶栏(200)，但低于头像面板(220) */
 .nav-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 210;
+  min-width: 200px;
+  padding: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+/* 悬浮桥接：父项与面板之间的空隙仍算 hover 区域，避免鼠标移过去就收起 */
+.nav-has-children::after {
+  content: '';
   position: absolute;
   top: 100%;
   left: 0;
-  z-index: 210;
-  min-width: 160px;
-  padding: 6px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
+  right: 0;
+  height: 10px;
 }
 .nav-dropdown-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius-xs);
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
   color: var(--text-soft);
   font-size: 13px;
   text-decoration: none;
   white-space: nowrap;
+  transition: color 0.15s, background 0.15s;
+}
+.nav-dropdown-item > i {
+  flex-shrink: 0;
+  width: 18px;
+  font-size: 15px;
+  color: var(--text-light);
+  text-align: center;
 }
 .nav-dropdown-item:hover {
   color: var(--primary);
   background: var(--bg-muted);
+}
+.nav-dropdown-item:hover > i { color: var(--primary); }
+.nav-dropdown-label { flex: 1; min-width: 0; }
+/* 项前分隔线：用于分组（后台菜单项勾选「项前分隔线」） */
+.nav-dropdown-item.has-divider {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 8px 8px;
+}
+/* 彩色角标 */
+.nav-dropdown-badge {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.nav-dropdown-badge.tone-green { background: #e8f7ee; color: #17864b; }
+.nav-dropdown-badge.tone-red { background: #fdeaea; color: #d92b2b; }
+.nav-dropdown-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
+.nav-dropdown-badge.tone-orange { background: #fff2e2; color: #d97706; }
+.nav-dropdown-badge.tone-dot {
+  min-width: 0;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 50%;
+  background: #e5342b;
 }
 
 .header-actions {
@@ -958,6 +1041,26 @@ onMounted(() => {
 /* 自定义菜单项的前置图标（bootstrap-icons） */
 .nav-item .bi {
   margin-right: 6px;
+}
+/* 一级菜单角标：跟在文字后，配色与下拉内角标一致 */
+.nav-badge {
+  flex-shrink: 0;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+.nav-badge.tone-green { background: #e8f7ee; color: #17864b; }
+.nav-badge.tone-red { background: #fdeaea; color: #d92b2b; }
+.nav-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
+.nav-badge.tone-orange { background: #fff2e2; color: #d97706; }
+.nav-badge.tone-dot {
+  width: 7px; height: 7px; padding: 0; margin-left: 6px;
+  border-radius: 50%; background: #e5342b;
 }
 
 .layout-main {

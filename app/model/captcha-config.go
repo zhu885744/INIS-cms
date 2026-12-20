@@ -1,24 +1,50 @@
 package model
 
 import (
+	"strings"
+
 	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
 	"inis/app/facade"
 )
 
-// ============================== 滑块验证配置（后台可配） ==============================
+// ============================== 安全验证配置（后台可配） ==============================
 //
-// 配置存在 config 表的一条记录里（key = SYSTEM_CAPTCHA，json 存各场景开关），
-// 由后台「系统配置 → 安全 → 安全验证（滑块）」维护，路径：/api/config/save。
+// 配置存在 config 表的一条记录里（key = SYSTEM_CAPTCHA，json 存各场景开关 +
+// captcha_type 题型 + image_mode 图片字符模式），
+// 由后台「系统配置 → 安全 → 安全验证」维护，路径：/api/config/save。
 //
 // 口径：
-//   - 默认只开「发送验证码」防刷（同一手机号/邮箱 5 分钟内重复发送要过滑块）；
+//   - 默认只开「发送验证码」防刷（同一手机号/邮箱 5 分钟内重复发送要过验证）；
 //   - 登录 / 注册 / 改密 / 改绑 / 注销这些敏感操作默认**关闭**，
 //     把「是否牺牲一点顺畅度换安全」交给站长按站点情况决定；
+//   - 题型默认 slider，老配置没这个键时行为与之前完全一致；
 //   - 修改后立即生效：config/save 会清掉 config[SYSTEM_CAPTCHA] 缓存。
 
-// CaptchaConfigKey - 滑块验证配置在 config 表的键
+// CaptchaConfigKey - 安全验证配置在 config 表的键
 const CaptchaConfigKey = "SYSTEM_CAPTCHA"
+
+// 题型（captcha_type）：slider=滑块，image=图片字符
+//
+// 全局切换，8 个场景开关保持不变：换成图片后只是「需要验证时下发什么题」，
+// 哪些接口需要验证仍由下面的场景开关决定。
+const (
+	CaptchaTypeSlider = "slider"
+	CaptchaTypeImage  = "image"
+)
+
+// 图片验证码字符模式（image_mode）
+const (
+	ImageModeNumber = "number" // 纯数字 0-9
+	ImageModeLetter = "letter" // 纯大写字母（去掉 O/I/L 等易混字符）
+	ImageModeMixed  = "mixed"  // 数字 + 去易混大写字母
+)
+
+// 配置 json 里的键名（与后台保存的字段名一致）
+const (
+	captchaTypeKey = "captcha_type"
+	imageModeKey   = "image_mode"
+)
 
 // 滑块验证场景
 const (
@@ -56,13 +82,15 @@ var captchaSceneList = []string{
 	CaptchaSceneAdminLogin,
 }
 
-// defaultCaptchaSettings - 默认配置：仅「发送验证码」防刷开启
+// defaultCaptchaSettings - 默认配置：仅「发送验证码」防刷开启，题型为滑块
 func defaultCaptchaSettings() facade.H {
 	settings := facade.H{}
 	for _, scene := range captchaSceneList {
 		settings[scene] = 0
 	}
 	settings[CaptchaSceneSendCode] = 1
+	settings[captchaTypeKey] = CaptchaTypeSlider
+	settings[imageModeKey] = ImageModeMixed
 	return settings
 }
 
@@ -94,7 +122,7 @@ func CaptchaSettings() facade.H {
 	return settings
 }
 
-// CaptchaSceneEnabled - 指定场景是否需要滑块验证
+// CaptchaSceneEnabled - 指定场景是否需要安全验证（题型由 CaptchaType 决定）
 func CaptchaSceneEnabled(scene string) bool {
 	if utils.Is.Empty(scene) {
 		return false
@@ -102,7 +130,41 @@ func CaptchaSceneEnabled(scene string) bool {
 	return cast.ToInt(CaptchaSettings()[scene]) == 1
 }
 
-// mergeCaptchaSettings - 用配置值覆盖默认值（只认已知场景，避免脏数据影响判断）
+// CaptchaType - 当前全局题型（slider / image）
+//
+// 缺省、脏数据、旧配置（没有这个键）一律回退 slider，保证升级后现有行为不变。
+func CaptchaType() string {
+	return NormalizeCaptchaType(cast.ToString(CaptchaSettings()[captchaTypeKey]))
+}
+
+// NormalizeCaptchaType - 题型归一化：只认 image，其余一律 slider
+func NormalizeCaptchaType(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), CaptchaTypeImage) {
+		return CaptchaTypeImage
+	}
+	return CaptchaTypeSlider
+}
+
+// ImageMode - 当前图片验证码字符模式
+//
+// 独立读取，供 428 下发题目时使用；换图接口也用下面的 NormalizeImageMode。
+func ImageMode() string {
+	return NormalizeImageMode(cast.ToString(CaptchaSettings()[imageModeKey]))
+}
+
+// NormalizeImageMode - 字符模式归一化：非法值（含空串）回退 mixed
+func NormalizeImageMode(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case ImageModeNumber:
+		return ImageModeNumber
+	case ImageModeLetter:
+		return ImageModeLetter
+	default:
+		return ImageModeMixed
+	}
+}
+
+// mergeCaptchaSettings - 用配置值覆盖默认值（只认已知键，避免脏数据影响判断）
 func mergeCaptchaSettings(base facade.H, override map[string]any) facade.H {
 	for _, scene := range captchaSceneList {
 		value, ok := override[scene]
@@ -110,6 +172,13 @@ func mergeCaptchaSettings(base facade.H, override map[string]any) facade.H {
 			continue
 		}
 		base[scene] = captchaSwitchValue(value)
+	}
+	// 题型与字符模式是字符串，不能走 0/1 开关归一化
+	if value, ok := override[captchaTypeKey]; ok {
+		base[captchaTypeKey] = NormalizeCaptchaType(cast.ToString(value))
+	}
+	if value, ok := override[imageModeKey]; ok {
+		base[imageModeKey] = NormalizeImageMode(cast.ToString(value))
 	}
 	return base
 }

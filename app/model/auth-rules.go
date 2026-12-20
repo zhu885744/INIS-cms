@@ -792,8 +792,9 @@ func createAuthRules() (result []AuthRules) {
 		},
 		"comm": {
 			"GET": {
-				// 滑块验证题：发送验证码被判定为频繁时前端弹窗用（公开接口）
+				// 安全验证题：发送验证码被判定为频繁时前端弹窗用（公开接口）
 				"path=captcha&name=滑块验证&type=common",
+				"path=captcha-image&name=图片验证码&type=common",
 				// 实时连接状态：前端建连前探测是否被管理员关闭（公开，未登录也要能读）
 				"path=socket&name=实时连接状态&type=common",
 				// 我的发布趋势：创作中心的近 7 天小柱图，只能看自己的数据

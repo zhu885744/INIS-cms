@@ -71,6 +71,7 @@ var publicRoutes = map[string]bool{
 	"POST /api/comm/logout":         true,
 	"DELETE /api/comm/logout":       true,
 	"GET /api/comm/captcha":         true, // 滑块验证题（发送验证码防刷用）
+	"GET /api/comm/captcha-image":   true, // 图片验证码换图（图片题型下公开取题）
 	// 后台管理会话：签发 / 校验 / 退出都靠 cookie 自身证明身份，
 	// 且必须在「还没拿到后台会话」时就可用，因此免登录（真正的门槛是密码 + 后台页面权限）
 	"POST /api/comm/admin-login":    true,
