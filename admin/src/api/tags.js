@@ -15,14 +15,14 @@ const toIdsArray = (ids) =>
 
 // 全量话题（供文章编辑选择话题时使用）
 export const listAllTags = (params = {}) =>
-  call('tags', 'all', {
+  call('topic', 'all', {
     method: 'GET',
     params: { page: 1, limit: 100, order: 'create_time desc', ...params }
   })
 
 // 新建话题
 export const createTag = (name) =>
-  call('tags', 'create', { method: 'POST', data: { name } })
+  call('topic', 'create', { method: 'POST', data: { name } })
 
 // ===== 后台（管理员）=====
 
@@ -32,7 +32,7 @@ export const createTag = (name) =>
  * 传 field 时必须把它带上，否则会被字段过滤掉。
  */
 export const listTagsAdmin = (params = {}) =>
-  call('tags', 'all', {
+  call('topic', 'all', {
     method: 'GET',
     params: {
       page: 1,
@@ -47,23 +47,23 @@ export const listTagsAdmin = (params = {}) =>
 
 // 保存话题：无 id 为新增，有 id 为更新（后端 save 自动分流）
 export const saveTag = (data) =>
-  call('tags', 'save', { method: 'POST', data })
+  call('topic', 'save', { method: 'POST', data })
 
 // 软删除（移入回收站）
 export const removeTags = (ids) =>
-  call('tags', 'remove', { method: 'DELETE', params: { ids: toIdsString(ids) } })
+  call('topic', 'remove', { method: 'DELETE', params: { ids: toIdsString(ids) } })
 
 // 彻底删除（不可恢复）
 export const forceDeleteTags = (ids) =>
-  call('tags', 'delete', { method: 'DELETE', params: { ids: toIdsString(ids) } })
+  call('topic', 'delete', { method: 'DELETE', params: { ids: toIdsString(ids) } })
 
 // 从回收站恢复
 export const restoreTags = (ids) =>
-  call('tags', 'restore', { method: 'PUT', data: { ids: toIdsArray(ids) } })
+  call('topic', 'restore', { method: 'PUT', data: { ids: toIdsArray(ids) } })
 
 // 清空回收站
 export const clearTagRecycle = () =>
-  call('tags', 'clear', { method: 'DELETE' })
+  call('topic', 'clear', { method: 'DELETE' })
 
 // 点赞
 export const like = (target_type, target_id) =>

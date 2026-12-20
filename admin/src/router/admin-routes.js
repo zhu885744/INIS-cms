@@ -53,7 +53,9 @@ export default [
           { path: 'cert-types', name: 'admin-cert-types', component: () => import('@/views/CertTypes.vue'), meta: { title: '认证类型' } },
           { path: 'level', name: 'admin-level', component: () => import('@/views/Level.vue'), meta: { title: '等级管理' } },
           { path: 'exp', name: 'admin-exp', component: () => import('@/views/Exp.vue'), meta: { title: '经验管理' } },
-          { path: 'badges', name: 'admin-badges', component: () => import('@/views/Badges.vue'), meta: { title: '勋章管理' } }
+          { path: 'badges', name: 'admin-badges', component: () => import('@/views/Badges.vue'), meta: { title: '勋章管理' } },
+          // 个人资料：用户管理的附属页（不带 id 看自己，带 id 看他人），继承「用户管理」权限
+          { path: 'profile/:id?', name: 'admin-profile', component: () => import('@/views/UserProfile.vue'), meta: { title: '个人资料' } }
         ]
       },
       // ==================== 评论管理 ====================
@@ -204,18 +206,19 @@ export default [
             component: () => import('@/views/security/ContentSecurity.vue'),
             meta: { title: '内容审核' }
           },
-          // 安全与限流：密钥校验 / QPS / 自动封禁 / 滑块（原在「系统配置 → 账号与登录」下）
+          // WAF 与防护：WAF / 密钥校验 / QPS / 自动封禁 / 滑块（原「安全与限流」已并入本页）
           {
-            path: 'policy',
-            name: 'admin-security-policy',
-            component: () => import('@/views/security/SecurityPolicy.vue'),
-            meta: { title: '安全与限流' }
+            path: 'waf',
+            name: 'admin-security-waf',
+            component: () => import('@/views/security/WafSecurity.vue'),
+            meta: { title: 'WAF 与防护' }
           },
           { path: 'rules', name: 'admin-auth-rules', component: () => import('@/views/AuthRules.vue'), meta: { title: '权限规则' } },
           { path: 'group', name: 'admin-auth-group', component: () => import('@/views/AuthGroup.vue'), meta: { title: '权限分组' } },
           { path: 'keys', name: 'admin-api-keys', component: () => import('@/views/ApiKeys.vue'), meta: { title: '接口密钥' } },
-          { path: 'ip-black', name: 'admin-ip-black', component: () => import('@/views/IpBlack.vue'), meta: { title: 'IP 黑名单' } },
-          { path: 'ip-white', name: 'admin-ip-white', component: () => import('@/views/IpWhite.vue'), meta: { title: 'IP 白名单' } },
+          // IP 黑白名单已并入 WAF 页，旧地址重定向保留书签兼容
+          { path: 'ip-black', redirect: '/admin/security/waf' },
+          { path: 'ip-white', redirect: '/admin/security/waf' },
           { path: 'qps', name: 'admin-qps-warn', component: () => import('@/views/QpsWarn.vue'), meta: { title: 'QPS 预警' } },
           // 后台页面管理：维护菜单/页面权限点（原在「系统配置」下，与权限规则同属安全域）
           { path: 'pages', name: 'admin-auth-pages', component: () => import('@/views/AuthPages.vue'), meta: { title: '后台页面管理' } }
@@ -247,8 +250,8 @@ export default [
       { path: 'auth/rules', redirect: '/admin/security/rules' },
       { path: 'auth/group', redirect: '/admin/security/group' },
       { path: 'api/keys', redirect: '/admin/security/keys' },
-      { path: 'ip/black', redirect: '/admin/security/ip-black' },
-      { path: 'ip/white', redirect: '/admin/security/ip-white' },
+      { path: 'ip/black', redirect: '/admin/security/waf' },
+      { path: 'ip/white', redirect: '/admin/security/waf' },
       { path: 'qps/warn', redirect: '/admin/security/qps' }
     ]
   },

@@ -33,6 +33,10 @@ export const countIpWhite = (params = {}) =>
 export const saveIpWhite = (data) =>
   call('ip-white', 'save', { method: 'POST', data })
 
+// 批量导入（每行一个 IP / CIDR，或字符串数组）
+export const batchIpWhite = (items, extra = {}) =>
+  call('ip-white', 'batch', { method: 'POST', data: { items, ...extra } })
+
 // 软删除（移入回收站）
 export const removeIpWhite = (ids) =>
   call('ip-white', 'remove', { method: 'DELETE', params: { ids: toIdsString(ids) } })

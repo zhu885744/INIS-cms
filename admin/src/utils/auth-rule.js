@@ -242,7 +242,7 @@ export const AUTH_RULE_PRESETS = [
     label: '内容编辑',
     icon: 'bi bi-pencil-square',
     desc: '文章 / 分类 / 评论 / 动态 / 页面 / 轮播 / 公告 / 话题',
-    modules: ['article', 'article-group', 'comment', 'moments', 'pages', 'banner', 'placard', 'tags', 'topics']
+    modules: ['article', 'article-group', 'comment', 'moments', 'pages', 'banner', 'placard', 'topic', 'topics']
   },
   {
     key: 'content-read',
@@ -256,7 +256,7 @@ export const AUTH_RULE_PRESETS = [
     label: '社区运营',
     icon: 'bi bi-people',
     desc: '评论 / 举报 / 拉黑 / 用户 / 动态',
-    modules: ['comment', 'report', 'user-blocks', 'users', 'moments', 'tags', 'topics']
+    modules: ['comment', 'report', 'user-blocks', 'users', 'moments', 'topic', 'topics']
   },
   {
     key: 'docs',

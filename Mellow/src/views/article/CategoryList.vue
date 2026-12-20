@@ -29,20 +29,6 @@
         </router-link>
       </div>
 
-      <!-- 子分类：紧凑标签行 -->
-      <div v-for="c in roots" :key="'sub-' + c.id" v-show="childrenOf(c.id).length" class="subcategory-row">
-        <span class="subcategory-label">{{ c.name }} · 子分类</span>
-        <router-link
-          v-for="s in childrenOf(c.id)"
-          :key="s.id"
-          :to="categoryPath(s, c)"
-          class="subcategory-chip"
-        >
-          {{ s.name }}
-          <span class="subcategory-count">{{ countOf(s.id) }}</span>
-        </router-link>
-      </div>
-
       <EmptyState v-if="!allCategories.length" text="暂无分类" />
     </div>
   </div>
@@ -69,8 +55,8 @@ const visible = computed(() =>
     return scope === 1 || (scope === 2 && userStore.isLogged)
   })
 )
+// 只展示顶级分类；子分类进入父分类详情页（/category/父key）后再看下钻
 const roots = computed(() => visible.value.filter((c) => Number(c.pid || 0) === 0))
-const childrenOf = (id) => visible.value.filter((c) => Number(c.pid || 0) === Number(id))
 const countOf = (id) => stats.value[id]?.total || 0
 
 function cardStyle(c) {
@@ -173,40 +159,6 @@ onMounted(loadAllCategories)
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--text-light);
-}
-.subcategory-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-  padding: 12px 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-}
-.subcategory-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-soft);
-  margin-right: 4px;
-}
-.subcategory-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  font-size: 13px;
-  color: var(--text-soft);
-  background: var(--bg-muted);
-  border-radius: 999px;
-}
-.subcategory-chip:hover {
-  color: var(--primary);
-}
-.subcategory-count {
-  font-size: 11px;
   color: var(--text-light);
 }
 </style>

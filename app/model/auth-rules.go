@@ -147,6 +147,8 @@ func EnsureAuthRules() {
 	PruneAuthRules()
 	// 术语迁移（聊天室 → 群聊）：权限规则名 / 后台页面名 / 配置备注里已落库的旧词一并纠正
 	RenameChatRoomTerms()
+	// 标签管理接口更名为话题：迁移权限组已落库的 hash（/api/tags/* → /api/topic/*）
+	RenameTagsToTopicRules()
 	// /chat 游客可见：只读接口的规则类型要跟着代码改成 common，老库里也要纠正
 	SyncPublicRoomRules()
 	// proxy 写方法：从「登录即放行」收紧为需要权限点
@@ -446,6 +448,24 @@ func NormalizeAuthRuleTypes() {
 // ⚠️ 方法必须全大写（GET / POST / PUT / DELETE）：hash 由 `[METHOD]ROUTE` 算出，
 // 写成小写会与规则表里的 hash 对不上，删除静默失效。
 var deprecatedAuthRules = [][2]string{
+	// 标签管理接口已整体更名为话题（/api/tags/* → /api/topic/*），旧路径不再注册
+	{"GET", "/api/tags"},
+	{"GET", "/api/tags/one"},
+	{"GET", "/api/tags/all"},
+	{"GET", "/api/tags/sum"},
+	{"GET", "/api/tags/min"},
+	{"GET", "/api/tags/max"},
+	{"GET", "/api/tags/rand"},
+	{"GET", "/api/tags/count"},
+	{"GET", "/api/tags/column"},
+	{"GET", "/api/tags/index"},
+	{"POST", "/api/tags/save"},
+	{"POST", "/api/tags/create"},
+	{"PUT", "/api/tags/update"},
+	{"PUT", "/api/tags/restore"},
+	{"DELETE", "/api/tags/remove"},
+	{"DELETE", "/api/tags/delete"},
+	{"DELETE", "/api/tags/clear"},
 	{"POST", "/api/comm/verify-email"},     // 注册邮箱验证（注册已用邮箱/短信验证码，功能已移除）
 	{"POST", "/api/comm/send-verify-mail"}, // 重发注册验证邮件
 	{"GET", "/api/stats/history"},          // 统计数据历史趋势（功能已移除：实时趋势 + 资源告警已覆盖需求）
@@ -874,9 +894,9 @@ func createAuthRules() (result []AuthRules) {
 				"path=audit-test&name=测试云端审核",
 			},
 		},
-		"tags": standardModule(),
-		// 话题（Hashtag）：与 tags 同表，面向用户的读接口公开、写接口需登录
-		// （管理侧的增删改仍在 tags 下，需要后台页面权限）
+		"topic": standardModule(),
+		// 话题（Hashtag）：与话题管理同表，面向用户的读接口公开、写接口需登录
+		// （管理侧的增删改在 topic 下，需要后台页面权限）
 		"topics": {
 			"GET": {
 				"path=board&type=common&name=话题榜",
@@ -1514,7 +1534,7 @@ func createAuthRules() (result []AuthRules) {
 		"user-blocks":        "【用户拉黑 API】",
 		"comm":               "【公共 API】",
 		"oauth":              "【第三方登录 API】",
-		"tags":               "【话题 API】",
+		"topic":              "【话题 API】",
 		"topics":             "【话题聚合 API】",
 		"mention":            "【提及 API】",
 		"level":              "【等级 API】",

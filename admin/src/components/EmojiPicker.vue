@@ -22,8 +22,8 @@
           type="button"
           class="emoji-item text-emoji"
           :title="emoji.text || emoji"
-          @click="selectEmoji(emoji.icon || emoji)"
-        >{{ emoji.icon || emoji }}</button>
+          @click="selectEmoji(emoji.text || emoji)"
+        >{{ emoji.text || emoji }}</button>
       </template>
       <!-- API 表情图片 -->
       <template v-else>
@@ -83,16 +83,17 @@ async function checkDropDirection() {
   dropUp.value = rect.bottom > window.innerHeight - 8 && rect.top > rect.height
 }
 
-// 本地颜文字（精简内置，作为 API 表情的补充）
+// 颜文字兜底：正常由后端 /api/attachment/emoji 下发，这里只留极小一份应对接口失败。
+// 新增/修改颜文字请改后端 app/facade/emoji-text.go，不要在这里扩充。
+const FALLBACK_KAOMOJI = ['(＾▽＾)', '(≧∇≦)', '(◕‿◕)', '(╯°□°）╯', '(╥_╥)', '(￣ε￣)', '(・∀・)', '(´・ω・`)', '(⊙_⊙)', '(¬‿¬)']
 const LOCAL_EMOJIS = {
-  '颜文字': {
-    type: 'local',
-    items: ['(＾▽＾)', '(≧∇≦)', '(◕‿◕)', '(￣▽￣)', '(°▽°)', 'ヾ(≧▽≦*)o', '(｡♥‿♥｡)', '(╯°□°）╯', '(╥_╥)', '(＾＾)b', '(￣ε￣)', '(¬‿¬)', '(・∀・)', '(´・ω・`)', '(✿◡‿◡)', '(⊙_⊙)', '(；一_一)', '(┬┬﹏┬┬)', '(￢_￢)', '(・_・;)']
-  }
+  '颜文字': { type: 'text', items: FALLBACK_KAOMOJI }
 }
 
 const allCategories = computed(() => {
-  const local = Object.keys(LOCAL_EMOJIS).map((key) => ({
+  // 后端已下发颜文字分类时不再显示本地 fallback，避免出现两个「颜文字」
+  const hasApiKaomoji = apiCategories.value.some((c) => c.name === '颜文字')
+  const local = hasApiKaomoji ? [] : Object.keys(LOCAL_EMOJIS).map((key) => ({
     key: `local_${key}`,
     label: key,
     type: 'local'
@@ -100,7 +101,8 @@ const allCategories = computed(() => {
   const api = apiCategories.value.map((cat) => ({
     key: `api_${cat.name}`,
     label: cat.name,
-    type: 'api'
+    // 后端 text 类（颜文字）按纯文本渲染
+    type: cat.type === 'text' ? 'local' : 'api'
   }))
   return [...local, ...api]
 })
@@ -114,14 +116,15 @@ const currentCategoryType = computed(() => {
 
 const currentEmojis = computed(() => {
   if (!activeCategory.value) return []
-  if (currentCategoryType.value === 'local') {
-    const localKey = activeCategory.value.replace('local_', '')
+  // 按 key 前缀判断来源，而不是按渲染类型：后端下发的颜文字 type=text 但 key 是 api_*，
+  // 只看 type 会误进去本地 fallback 分支，导致颜文字 tab 显示「该分类暂无表情」
+  if (activeCategory.value.startsWith('local_')) {
+    const localKey = activeCategory.value.slice('local_'.length)
     return LOCAL_EMOJIS[localKey]?.items || []
-  } else {
-    const apiName = activeCategory.value.replace('api_', '')
-    const cat = apiCategories.value.find((c) => c.name === apiName)
-    return cat?.items || []
   }
+  const apiName = activeCategory.value.replace('api_', '')
+  const cat = apiCategories.value.find((c) => c.name === apiName)
+  return cat?.items || []
 })
 
 function selectEmoji(emoji) {
@@ -161,6 +164,12 @@ async function loadApiEmojis() {
 }
 
 // 切换分类：网格滚回顶部，并把当前分类滑进分类栏视野（分类多时会横向溢出）
+watch(allCategories, (cats) => {
+  if (activeCategory.value && !cats.some((c) => c.key === activeCategory.value)) {
+    activeCategory.value = cats[0]?.key || ''
+  }
+})
+
 watch(activeCategory, async () => {
   await nextTick()
   if (gridRef.value) gridRef.value.scrollTop = 0
@@ -189,10 +198,14 @@ watch(
 )
 
 onMounted(() => {
-  // 默认选中第一个本地分类
+  // 接口加载后默认选中第一个分类（后端颜文字在最前）；失败时退回本地兜底
   const firstKey = Object.keys(LOCAL_EMOJIS)[0]
   if (firstKey) activeCategory.value = `local_${firstKey}`
-  loadApiEmojis()
+  loadApiEmojis().then(() => {
+    if (!activeCategory.value && allCategories.value.length) {
+      activeCategory.value = allCategories.value[0].key
+    }
+  })
   document.addEventListener('click', handleClickOutside)
 })
 

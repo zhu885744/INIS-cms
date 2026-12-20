@@ -1980,8 +1980,22 @@ func (this *Attachment) emoji(ctx *gin.Context) {
 
 	categories, err := this.scanEmojiDir(emojiDir, filterCategory)
 	if err != nil {
-		this.json(ctx, nil, facade.Lang(ctx, "读取表情失败: %v", err.Error()), 500)
-		return
+		// 目录读取失败（如首次部署还没有 public/assets/emoji）不致命：
+		// 仍返回内置颜文字，保证表情面板可用
+		categories = []facade.H{}
+	}
+
+	// 内置颜文字：纯文本表情，统一由后端下发，主题不必各自硬编码。
+	// 指定 category 时只返回匹配的分类，与目录分类口径一致。
+	if filterCategory == "" || filterCategory == facade.KaomojiCategoryName {
+		kaomoji := facade.H{
+			"name":    facade.KaomojiCategoryName,
+			"count":   len(facade.BuiltinKaomoji),
+			"type":    "text",
+			"builtin": true,
+			"items":   facade.BuiltinKaomoji,
+		}
+		categories = append([]facade.H{kaomoji}, categories...) // 颜文字排在最前
 	}
 
 	total := 0

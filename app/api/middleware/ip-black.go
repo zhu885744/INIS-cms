@@ -35,8 +35,9 @@ func IpBlack() gin.HandlerFunc {
 
 		now := time.Now().Unix()
 
-		info, ok := middleware.IpBanIndex()[ip]
-		if !ok || !info.Banned(now) {
+		// 精确 IP 与 CIDR 网段统一判定
+		info, ok := middleware.LookupIpBan(ip, now)
+		if !ok {
 			ctx.Next()
 			return
 		}

@@ -22,9 +22,6 @@
           @keydown.down.prevent="move(1)"
           @keydown.up.prevent="move(-1)"
         />
-        <button v-if="keyword" type="button" class="search-clear" aria-label="清空" @click="clearKeyword">
-          <i class="bi bi-x-lg" />
-        </button>
         <button type="submit" class="search-submit">
           <i class="bi bi-search" aria-hidden="true" />
           <span class="search-submit-text">搜索</span>

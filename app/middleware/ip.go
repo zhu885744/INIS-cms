@@ -79,7 +79,26 @@ func IsIpWhitelisted(ip string) bool {
 	}
 
 	whitelist := getWhitelist()
-	return utils.InArray[string](ip, whitelist)
+
+	// 精确匹配优先（绝大多数条目是单个 IP）
+	if utils.InArray[string](ip, whitelist) {
+		return true
+	}
+
+	// CIDR 网段匹配：条目形如 192.168.1.0/24 或 2001:db8::/32
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	for _, item := range whitelist {
+		if !strings.Contains(item, "/") {
+			continue
+		}
+		if prefix, err := netip.ParsePrefix(item); err == nil && prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // isLocalOrPrivateIP - 判断是否为本机 / 内网地址

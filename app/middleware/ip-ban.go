@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,8 +47,35 @@ func (this IpBan) Banned(now int64) bool {
 var (
 	ipBanMu     sync.RWMutex
 	ipBanIndex  map[string]IpBan
+	ipBanCIDRs  []ipBanCIDR
 	ipBanLoaded time.Time
 )
+
+// ipBanCIDR 一条 CIDR 网段封禁记录
+type ipBanCIDR struct {
+	Prefix netip.Prefix
+	Info   IpBan
+}
+
+// LookupIpBan 查封禁状态：精确 IP 优先，再匹配 CIDR 网段
+func LookupIpBan(ip string, now int64) (IpBan, bool) {
+	index := IpBanIndex()
+	if info, ok := index[ip]; ok && info.Banned(now) {
+		return info, true
+	}
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return IpBan{}, false
+	}
+	ipBanMu.RLock()
+	defer ipBanMu.RUnlock()
+	for _, item := range ipBanCIDRs {
+		if item.Prefix.Contains(addr) && item.Info.Banned(now) {
+			return item.Info, true
+		}
+	}
+	return IpBan{}, false
+}
 
 // IpBanIndex 取封禁索引（进程内快照 → 数据库）
 func IpBanIndex() map[string]IpBan {
@@ -78,9 +107,10 @@ func IpBanIndex() map[string]IpBan {
 
 	now := time.Now().Unix()
 	index := make(map[string]IpBan, len(items))
+	cidrs := make([]ipBanCIDR, 0)
 
 	for _, item := range items {
-		ip := cast.ToString(item["ip"])
+		ip := strings.TrimSpace(cast.ToString(item["ip"]))
 		if ip == "" {
 			continue
 		}
@@ -91,12 +121,22 @@ func IpBanIndex() map[string]IpBan {
 		}
 
 		// 已过期的记录不进索引（自动解封协程还没跑到也不影响判定）
-		if info.Banned(now) {
-			index[ip] = info
+		if !info.Banned(now) {
+			continue
 		}
+
+		// CIDR 网段单独存，精确 IP 仍走 map（QPS 自动封禁按精确 ip 读写索引）
+		if strings.Contains(ip, "/") {
+			if prefix, err := netip.ParsePrefix(ip); err == nil {
+				cidrs = append(cidrs, ipBanCIDR{Prefix: prefix, Info: info})
+			}
+			continue
+		}
+		index[ip] = info
 	}
 
 	ipBanIndex = index
+	ipBanCIDRs = cidrs
 	ipBanLoaded = time.Now()
 
 	return index
@@ -106,6 +146,7 @@ func IpBanIndex() map[string]IpBan {
 func ResetIpBanCache() {
 	ipBanMu.Lock()
 	ipBanIndex = nil
+	ipBanCIDRs = nil
 	ipBanLoaded = time.Time{}
 	ipBanMu.Unlock()
 }

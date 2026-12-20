@@ -142,6 +142,8 @@ const routes = [
         props: { type: 'privacy' },
         meta: { title: '隐私协议' }
       },
+      // 社区成员列表 /members（必须在 /:key 兜底之前）
+      { path: 'members', name: 'members', component: () => import('@/views/member/Index.vue') },
       // 用户主页 /author/:id（必须在 /:key 之前，避免被兜底路由拦截）
       { path: 'author/:id', name: 'author', component: () => import('@/views/user/Author.vue'), props: true },
       // 独立页面 /page/:id：按 id 直达（作者页 / 评论通知 / 打赏通知都用 id 形式）

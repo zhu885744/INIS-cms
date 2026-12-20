@@ -8,7 +8,7 @@
           <p class="block-desc">
             网站信息、认证、缓存、存储、短信等配置；修改后立即生效，无需重启（存储配置会自动重载）。
             密钥/限流/滑块与敏感词库、云端机审已移到
-            <RouterLink class="inline-link" to="/admin/security/policy">安全中心</RouterLink>
+            <RouterLink class="inline-link" to="/admin/security/waf">安全中心</RouterLink>
           </p>
         </div>
         <div class="head-actions">
@@ -1250,7 +1250,7 @@ import FormInput from '@/components/form/FormInput.vue'
  * 2. toml 文件（经 /api/toml 读写）—— 登录会话、缓存、存储、短信、通知、日志。
  *
  * 已迁走的部分（本页不再维护，改到「安全中心」）：
- * - 密钥校验 / QPS 限流 / 自动 IP 黑名单 / 滑块验证 → 安全与限流（/admin/security/policy）；
+ * - 密钥校验 / QPS 限流 / 自动 IP 黑名单 / 滑块验证 → WAF 与防护（/admin/security/waf）；
  * - 敏感词库 / 云端内容机审 → 内容审核（/admin/security/content）。
  *
  * 后端要点（app/api/controller/toml.go、app/api/middleware/*、app/model/config.go）：
@@ -1545,7 +1545,7 @@ modules.forEach((group) => {
   })
 })
 const LEAF_KEYS = Object.keys(LEAF_GROUP)
-// 默认落在「网站设置」：原来的默认页「安全与限流」已迁到安全中心（/admin/security/policy）
+// 默认落在「网站设置」：原来的默认页「安全与限流」已迁到安全中心并并入 WAF 页（/admin/security/waf）
 const DEFAULT_TAB = 'site'
 
 // 旧的三个内容分页（?tab=article / moments / pagesCfg、?tab=content&sub=moments、?tab=content）

@@ -90,10 +90,10 @@
             </button>
 
             <div v-if="userMenuOpen" class="admin-user-menu" role="menu">
-              <a href="/user/profile" class="admin-menu-item">
+              <RouterLink to="/admin/users/profile" class="admin-menu-item">
                 <i class="bi bi-person" />
                 <span>个人资料</span>
-              </a>
+              </RouterLink>
               <a href="/" class="admin-menu-item">
                 <i class="bi bi-house" />
                 <span>返回前台</span>

@@ -38,6 +38,10 @@ export const countIpBlack = (params = {}) =>
 export const saveIpBlack = (data) =>
   call('ip-black', 'save', { method: 'POST', data })
 
+// 批量导入（每行一个 IP / CIDR，或字符串数组）
+export const batchIpBlack = (items, extra = {}) =>
+  call('ip-black', 'batch', { method: 'POST', data: { items, ...extra } })
+
 // 软删除（移入回收站）
 export const removeIpBlack = (ids) =>
   call('ip-black', 'remove', { method: 'DELETE', params: { ids: toIdsString(ids) } })

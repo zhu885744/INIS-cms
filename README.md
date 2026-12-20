@@ -12,8 +12,6 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 
 构建时可选把前端产物 `go:embed` 打进二进制，**部署只需要「一个可执行文件」**。
 
----
-
 ## 核心特性
 
 ### 内容
@@ -114,8 +112,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 
 - [Go](https://golang.org/dl/) ≥ 1.27.4
 - [Node.js](https://nodejs.org/) ≥ 20.19（或 22.12+）与 npm（仅构建前端时需要）
-- MySQL 5.7+ / 8.x
-- 移动端需要 HBuilderX（uni-app x 项目）
+- MySQL 8.x
 
 ### 1. 克隆并安装依赖
 
@@ -123,7 +120,7 @@ INIS-cms 是一套 **Go 后端 + Vue 主题/后台 + uni-app x 移动端** 的�
 git clone git@github.com:zhu885744/INIS-cms.git
 cd INIS-cms
 go mod tidy
-npm install      # 前端 workspace（Mellow / admin），依赖统一装在根 node_modules
+npm install      # 前端 workspace（Mellow / admin），依赖统一装在根 node_modules，这样就不用在前端目录单独安装依赖了。
 ```
 
 ### 2. 运行后端
@@ -143,12 +140,10 @@ go run main.go
 
 ### 3. 开发前端
 
-前端是仓库根目录的 npm workspace，两个目录各自完整维护自己的 api / stores / utils / 通用组件：
-
-| 目录 | 内容 | 开发命令 | 产物 |
+| 目录 | 内容 | 本地启动命令 | 产物 |
 |------|------|----------|------|
-| `Mellow/` | 站点主题（默认主题），api / stores / utils 恢复在 `Mellow/src` 下 | `npm run dev` | `Mellow/dist` → `theme/dist` |
-| `admin/` | 管理后台（独立工程），api / stores / utils 在 `admin/src` 下，仅保留后台所需文件 | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
+| `Mellow/` | 站点主题（默认主题） | `npm run dev` | `Mellow/dist` → `theme/dist` |
+| `admin/` | 管理后台（独立工程） | `npm run dev:admin` | `admin/dist` → `adminui/dist` |
 
 ```bash
 npm install          # 根目录一次装齐两个 workspace 的依赖
@@ -183,12 +178,6 @@ themes/aurora/
 - 内置主题（key 固定 `mellow`）不可卸载；当前使用的主题要先切走才能卸载
 - 未完成安装时始终使用内置主题（安装向导由 admin 产物提供）；`/admin`、`/auth/*`、`/install` 都由系统产物托管，不受主题影响
 - 主题包与安装产物是两件事：换主题不影响「主题配色」（设计 token 存在 `SYSTEM_THEME`）
-
-### 4. 移动端
-
-用 HBuilderX 打开 `inis-app` 目录，先把 `inis-app/config/env.ts` 的 `API_DOMAIN` 改成你的后端地址
-（App 端必须写完整域名并把来源加入 CORS 白名单），然后运行到 Android / iOS / 小程序模拟器或真机。
-
 ---
 
 ## 构建与发布
@@ -270,11 +259,11 @@ docker run -d --name inis -p 8642:8642 \
 内嵌构建出的可执行文件**自带主题与安装向导**，部署只需要：
 
 ```
-inis_linux_amd64     # 二进制（内含站点主题 + 管理后台 + 安装向导 + 语言包）
+inis_linux_amd64     # 二进制（内含站点默认主题 + 管理后台  + 语言包）
 ```
 
 首次启动会自动创建 `config/`、`config/i18n/`、`runtime/`，并释放内置语言包；
-随后访问首页跳转 `/install` 完成安装即可（上传文件之后落在 `public/storage/`，首次上传时自动创建）。
+随后访问首页会自动跳转 `/install` 完成安装即可（上传文件之后落在 `public/storage/`，首次上传时自动创建）。
 
 > 外部主题包（`themes/`）属于运行期数据，**不会**打进二进制：在后台安装的主题会解压到
 > 可执行文件同目录下的 `themes/<key>/`，升级二进制时保留该目录即可继续使用；
@@ -329,7 +318,7 @@ go build -tags embed -o inis main.go
 
 ### 版本号
 
-后端版本定义在 `app/facade/const.go` 的 `Version`（当前 `1.1.5`）。
+后端版本定义在 `app/facade/const.go` 的 `Version`。
 该变量是 `var`，正式发布时由 GoReleaser 通过 `-ldflags "-X inis/app/facade.Version=<tag>"` 注入，无需手改。
 
 设备签名盐值 `DefaultToken` 可用环境变量 `INIS_DEVICE_TOKEN` 覆盖。
@@ -337,57 +326,6 @@ go build -tags embed -o inis main.go
 ### 文档
 
 在线接口文档：<https://zhuxu.asia/docs/inisdocs>。仓库内的文档按用途分三类，**先看对应入口文档**即可：
-
-**使用与部署**
-
-- [`docs/安装部署教程.md`](docs/安装部署教程.md)：部署方式选型 / MySQL 准备 / systemd / Docker / 反代 / 升级与排错
-- [`docs/GoReleaser构建与发布.md`](docs/GoReleaser构建与发布.md)：交叉编译 / 内嵌前端 / Docker 镜像 / 发版流程
-- [`docs/侧边栏自定义模块示例.md`](docs/侧边栏自定义模块示例.md)：公告 / 广告位 / 社交 / 快捷入口等 HTML 模块
-
-**开发**
-
-- [`docs/主题开发.md`](docs/主题开发.md)：**主题开发入口**（主题包、构建、认证页、配色、发布与排错）；token 细节见 [`docs/主题配色.md`](docs/主题配色.md)
-- [`docs/后端开发.md`](docs/后端开发.md)：**后端开发入口**（分层、接口约定、鉴权权限、基础设施、新增模块清单）
-- [`docs/API docs/`](docs/API%20docs/)：按模块划分的接口文档；[`docs/功能清单.md`](docs/功能清单.md)：接口 / 数据表快照
-- [`docs/二次开发规范.md`](docs/二次开发规范.md)：缓存 / 通知 / 存储 / 奖励 / 搜索 / 安全专题
-- [`docs/socket.md`](docs/socket.md)、[`docs/topics.md`](docs/topics.md)、[`docs/cache.md`](docs/cache.md)、[`docs/database-index.md`](docs/database-index.md)：专题
-
-**内容与运营**
-
-- [`docs/shortcodes.md`](docs/shortcodes.md)、[`docs/mention.md`](docs/mention.md)、[`docs/自定义表情包.md`](docs/自定义表情包.md)
-
-
----
-
-## 功能模块一览
-
-完整清单（接口 / 参数 / 数据表）见 [`docs/功能清单.md`](docs/功能清单.md)。
-
-| 分类 | 模块 |
-|------|------|
-| 内容 | `article` 文章、`article-group` 分组、`pages` 独立页面、`moments` 动态、`comment` 评论、`tags` 标签、`topics` 话题、`feed` 内容流、`search` 搜索、`attachment` 附件、`docs` 文档站、`rss`、`unlock` 解锁、`tip` 打赏 |
-| 用户 | `comm` 登录注册、`users`、`OAuth` 第三方登录、`user-certification` 认证、`user-follows` / `user-likes` / `user-collects` / `user-blocks`、`notification` 通知、`privacy` 隐私分级 |
-| 社区 | `chat` 私信、`room` 群聊、`chat-moderation`、`report` 举报、`mention` @提及、`mail-notify` |
-| 激励 | `exp` 经验、`integral` 积分、`checkin` 签到、`level` 等级、`badge` 勋章、`decoration` 装扮、`goods` 商城 |
-| 运营 | `links` 友链、`banner` 轮播、`placard` 公告、`stats` 统计、`log` 日志、`config` 系统配置、`theme` 主题 |
-| 安全与系统 | `auth-rules` / `auth-group` / `auth-pages` 权限体系、`ip-black` / `ip-white`、`qps-warn`、`api-keys`、`toml` 配置读写、`proxy` 代理、`audit` / `scope` 审核与可见范围 |
-
-**统一接口约定**：`{ code, msg, data }`；`all` 支持 `page` / `limit` / `order` / `where` / `like` / `withTrashed`；
-标准 CRUD 含 `save`（upsert）、`remove`（软删除）、`restore`、`delete`（物理删除）、`clear`（清空回收站）。
-
----
-
-## 日常使用
-
-1. **首次安装**：启动后访问 <http://localhost:8642>，在向导里填管理员账号与密码、数据库连接；完成后向导自动失效。
-2. **进后台**：前后台统一使用 `/auth/login`（`/auth/register`、`/auth/forgot` 同理），这些页面由 admin 工程提供、不受主题切换影响；未登录访问 `/admin/*` 会自动跳到这里，带 `redirect` 登录后回原地址。有后台权限的账号一次登录即同时签发前台与后台会话；后台会话默认 2 小时，过期后弹窗重新验证密码即可（无需重新登录站点）。主题可自带登录弹窗或自有路径的认证页，但不能覆盖 `/auth/*`。
-3. **发内容**：左侧「文章管理 / 独立页面 / 动态管理」写文章与页面；内容里的短代码见 [`docs/shortcodes.md`](docs/shortcodes.md)，@提及见 [`docs/mention.md`](docs/mention.md)。
-4. **换外观**：「系统配置 → 菜单设置」维护导航菜单组（可指定主菜单、拖拽调整层级与顺序）；「主题配色」改设计 token 全站立即换肤；「主题管理」`/admin/themes` 上传 zip 安装 / 启用第三方主题，前台刷新生效而后台不变；已启用主题的「设置」按钮打开该主题自己的设置表单（Mellow 的个性侧边栏在这里）。细节见 [`docs/主题开发.md`](docs/主题开发.md)。
-5. **配权限**：「安全中心 → 权限规则 / 权限分组 / 后台页面管理」分别管接口权限、页面可见范围与菜单项；`root=1` 的分组是越权分组，不要给普通管理员。
-6. **运营与排查**：积分商城 / 装扮商城、签到、勋章、私信与举报在左侧对应模块；「日志」看运行错误，「系统配置」改站点参数；前端资源不刷新时先硬刷新浏览器，再检查 `theme/dist` 与二进制是否重新构建。
-
----
-
 ## 目录结构
 
 ```

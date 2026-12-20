@@ -14,7 +14,7 @@ import (
 
 // Topics - 话题（Hashtag）控制器
 //
-// 与后台「标签管理」（/api/tags/*）是同一张表：后台管 CRUD 与主持人 / 精选，
+// 与后台「话题管理」（/api/topic/*）是同一张表：后台管 CRUD 与主持人 / 精选，
 // 这里只放面向用户的话题能力 —— 话题榜、话题内内容聚合、关注 / 取关、联想候选。
 //
 // @Summary 话题API
@@ -123,7 +123,7 @@ func (this *Topics) IPUT(ctx *gin.Context) {
 
 // IDEL - 话题删除
 // @Summary 话题删除
-// @Description 话题删除走后台接口（/api/tags/remove），这里不开放
+// @Description 话题删除走后台接口（/api/topic/remove），这里不开放
 // @Tags Topics
 // @Accept json
 // @Produce json

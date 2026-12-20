@@ -528,7 +528,7 @@ const roleTemplates = [
     label: '内容编辑',
     icon: 'bi bi-pencil-square',
     desc: '文章、分类、页面、评论、动态、轮播、公告、话题',
-    modules: ['article', 'article-group', 'comment', 'moments', 'pages', 'banner', 'placard', 'tags', 'topics'],
+    modules: ['article', 'article-group', 'comment', 'moments', 'pages', 'banner', 'placard', 'topic', 'topics'],
     pagePrefixes: ['/admin/article', '/admin/comment', '/admin/moment', '/admin/page', '/admin/banner', '/admin/placard']
   },
   {
@@ -536,7 +536,7 @@ const roleTemplates = [
     label: '社区运营',
     icon: 'bi bi-people',
     desc: '评论、举报、用户、关注、通知、动态、话题',
-    modules: ['comment', 'report', 'user-blocks', 'users', 'notification', 'moments', 'tags', 'topics'],
+    modules: ['comment', 'report', 'user-blocks', 'users', 'notification', 'moments', 'topic', 'topics'],
     pagePrefixes: ['/admin/comment', '/admin/user', '/admin/report', '/admin/notification', '/admin/moment']
   },
   {

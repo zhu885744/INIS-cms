@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -15,8 +16,8 @@ import (
 /**
  * 内置 WAF（全局轻量中间件）
  *
- * 只做「观察」：命中写告警日志，不拦截任何请求。规则引擎见 facade/waf.go，
- * 配置见 config 表 SYSTEM_WAF（mode 切 block 前先看一段时间误报率）。
+ * 命中写告警日志；mode=observe（默认）只记录不拦截，mode=block 命中即返回 403。
+ * 规则引擎见 facade/waf.go，配置见 config 表 SYSTEM_WAF（切 block 前先看一段时间误报率）。
  *
  * 硬性边界：
  *   - 只查 UA / URL / query / referer / host，绝不读 body —— 否则会毁掉 multipart 上传
@@ -113,6 +114,7 @@ func Waf() gin.HandlerFunc {
 			{"query", ctx.Request.URL.RawQuery},
 		}
 
+		blocked := false
 		for _, f := range fields {
 			for _, hit := range facade.WafInspect(cfg, f.name, f.value) {
 				// 同步快照，绝不把 ctx 丢给异步 goroutine（gin.Context 池化复用）
@@ -125,7 +127,18 @@ func Waf() gin.HandlerFunc {
 					"path":       path,
 					"mode":       cfg.Mode,
 				}, "WAF命中")
+				blocked = true
 			}
+		}
+
+		// 观察模式只记录、继续放行；拦截模式命中即返回 403（与 local.go 的响应格式一致）。
+		if blocked && cfg.Mode == facade.WafModeBlock {
+			ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code": 403,
+				"msg":  facade.Lang(ctx, "请求被安全策略拦截！"),
+				"data": nil,
+			})
+			return
 		}
 
 		ctx.Next()

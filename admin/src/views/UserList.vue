@@ -248,6 +248,15 @@
                 </div>
 
                 <router-link
+                  :to="`/admin/users/profile/${item.id}`"
+                  class="btn btn-ghost btn-sm"
+                  title="查看资料"
+                  aria-label="查看资料"
+                >
+                  <i class="bi bi-person-badge" />
+                </router-link>
+
+                <router-link
                   :to="`/author/${item.id}`"
                   class="btn btn-ghost btn-sm"
                   title="查看主页"

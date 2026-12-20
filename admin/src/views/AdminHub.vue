@@ -66,7 +66,9 @@ const HUB_TABS = {
     { label: '认证类型', to: '/admin/users/cert-types', icon: 'bi bi-sliders' },
     { label: '等级', to: '/admin/users/level', icon: 'bi bi-graph-up-arrow' },
     { label: '经验', to: '/admin/users/exp', icon: 'bi bi-star-half' },
-    { label: '勋章', to: '/admin/users/badges', icon: 'bi bi-award' }
+    { label: '勋章', to: '/admin/users/badges', icon: 'bi bi-award' },
+    // 个人资料：用户管理的附属页（看自己 / 看他人），不单独占后台页面权限
+    { label: '个人资料', to: '/admin/users/profile', icon: 'bi bi-person-badge' }
   ],
   // 动态已独立为 /admin/moments（与文章同构），这里只剩公告 / 轮播 / 话题
   moments: [{ label: '动态管理', to: '/admin/moments', icon: 'bi bi-chat-square-quote' }],
@@ -107,13 +109,11 @@ const HUB_TABS = {
   security: [
     // 内容审核：敏感词库 + 云端机审（同一条链路的本地快筛与云端兜底）
     { label: '内容审核', to: '/admin/security/content', icon: 'bi bi-shield-check' },
-    // 安全与限流：密钥校验 / QPS / 自动封禁 / 滑块
-    { label: '安全与限流', to: '/admin/security/policy', icon: 'bi bi-speedometer' },
+    // WAF 与防护：WAF / 密钥校验 / QPS / 自动封禁 / 滑块
+    { label: 'WAF 与防护', to: '/admin/security/waf', icon: 'bi bi-shield-shaded' },
     { label: '权限规则', to: '/admin/security/rules', icon: 'bi bi-diagram-3' },
     { label: '权限分组', to: '/admin/security/group', icon: 'bi bi-shield-lock' },
     { label: '接口密钥', to: '/admin/security/keys', icon: 'bi bi-key' },
-    { label: 'IP 黑名单', to: '/admin/security/ip-black', icon: 'bi bi-slash-circle' },
-    { label: 'IP 白名单', to: '/admin/security/ip-white', icon: 'bi bi-check-circle' },
     { label: 'QPS 预警', to: '/admin/security/qps', icon: 'bi bi-speedometer2' },
     { label: '后台页面管理', to: '/admin/security/pages', icon: 'bi bi-layout-text-window' }
   ]

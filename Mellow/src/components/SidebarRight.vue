@@ -329,7 +329,7 @@ async function loadGroups(limit) {
 async function loadTags(limit) {
   if (loaded.topics === limit) return
   try {
-    const res = await call('tags', 'all', {
+    const res = await call('topic', 'all', {
       method: 'GET',
       params: { limit, order: 'create_time desc', field: 'id,name' }
     })
@@ -353,7 +353,7 @@ async function loadSiteInfo() {
     }
   } catch {}
   try {
-    const res = await call('tags', 'count', { method: 'GET' })
+    const res = await call('topic', 'count', { method: 'GET' })
     tagCount.value = res?.data?.data || res?.data || 0
   } catch {}
 }
