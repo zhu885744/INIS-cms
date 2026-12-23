@@ -115,7 +115,12 @@ const HUB_TABS = {
     { label: '权限分组', to: '/admin/security/group', icon: 'bi bi-shield-lock' },
     { label: '接口密钥', to: '/admin/security/keys', icon: 'bi bi-key' },
     { label: 'QPS 预警', to: '/admin/security/qps', icon: 'bi bi-speedometer2' },
-    { label: '后台页面管理', to: '/admin/security/pages', icon: 'bi bi-layout-text-window' }
+    { label: '后台页面管理', to: '/admin/security/pages', icon: 'bi bi-layout-text-window' },
+    // 运维增强：均继承安全中心权限
+    { label: '一致性审计', to: '/admin/security/consistency', icon: 'bi bi-hdd-network' },
+    { label: '复审工作台', to: '/admin/security/audit-queue', icon: 'bi bi-clipboard-check' },
+    { label: 'Webhook', to: '/admin/security/webhooks', icon: 'bi bi-webhook' },
+    { label: '备份与迁移', to: '/admin/security/backup', icon: 'bi bi-archive' }
   ]
 }
 

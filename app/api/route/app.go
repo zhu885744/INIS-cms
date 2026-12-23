@@ -84,6 +84,11 @@ var controllers = map[string]controller.ApiInterface{
 	"log":                &controller.Log{},
 	"stats":              &controller.Stats{},
 	"mention":            &controller.Mention{},
+	// 运维增强（安全中心子页）
+	"audit-consistency": &controller.AuditConsistency{},
+	"audit-queue":       &controller.AuditQueue{},
+	"webhook":           &controller.Webhook{},
+	"backup":            &controller.Backup{},
 }
 
 // registerRoutes 注册路由

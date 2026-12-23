@@ -47,10 +47,26 @@ var PushChatMention func(targetUid int, payload map[string]any)
 
 const (
 	// 内容表 audit 字段取值（与 api/controller/audit.go 的判定保持一致）
-	AuditStatusPending = 0 // 待审核
-	AuditStatusPassed  = 1 // 审核通过
-	AuditStatusReject  = 2 // 审核未通过
+	AuditStatusPending   = 0 // 待审核
+	AuditStatusPassed    = 1 // 审核通过
+	AuditStatusReject    = 2 // 审核未通过
+	AuditStatusReviewing = 3 // 复审中（被驳回后重新编辑提交，等待人工复核）
 )
+
+// AuditStatusText - 审核状态文案（后台审核工作台 / 留痕历史共用）
+func AuditStatusText(status int) string {
+	switch status {
+	case AuditStatusPending:
+		return "待审核"
+	case AuditStatusPassed:
+		return "审核通过"
+	case AuditStatusReject:
+		return "审核未通过"
+	case AuditStatusReviewing:
+		return "复审中"
+	}
+	return "未知"
+}
 
 // cloudAuditTask - 一次待审任务
 type cloudAuditTask struct {
@@ -259,6 +275,50 @@ func auditApplyStatus(bindType string, id int, status int, reason string) {
 			"audit":     status,
 		}, "回写云端审核结果失败")
 	}
+}
+
+// AuditApplyStatus - 回写内容表审核状态的导出入口
+//
+// 供 controller 的人工审核（audit-queue/review）调用，与云端机审共用同一套
+// 「target_type → 内容表」「通过清空 reason / 非通过写 reason」的口径。
+// status 允许 0/1/2/3（复审中），由调用方按动作映射后传入。
+func AuditApplyStatus(bindType string, id int, status int, reason string) {
+	auditApplyStatus(bindType, id, status, reason)
+}
+
+// AuditTargetRow - 读取内容当前的审核状态与作者 uid（人工审核留痕用）
+//
+// 返回 (uid, status, ok)：ok=false 表示目标类型不支持或记录不存在。
+// 与 auditApplyStatus 共用同一份 target_type → 内容表映射，避免两处漂移。
+func AuditTargetRow(targetType string, id int) (uid int, status int, ok bool) {
+
+	if id <= 0 {
+		return 0, 0, false
+	}
+
+	var (
+		row map[string]any
+		err error
+	)
+
+	switch targetType {
+	case "article":
+		row, err = facade.DB.Model(&Article{}).Find(id)
+	case "moment":
+		row, err = facade.DB.Model(&Moments{}).Find(id)
+	case "comment":
+		row, err = facade.DB.Model(&Comment{}).Find(id)
+	case "pages":
+		row, err = facade.DB.Model(&Pages{}).Find(id)
+	default:
+		return 0, 0, false
+	}
+
+	if err != nil || len(row) == 0 {
+		return 0, 0, false
+	}
+
+	return cast.ToInt(row["uid"]), cast.ToInt(row["audit"]), true
 }
 
 // cloudAuditReason - 把机审结论转成给作者 / 审核员看的原因

@@ -221,7 +221,12 @@ export default [
           { path: 'ip-white', redirect: '/admin/security/waf' },
           { path: 'qps', name: 'admin-qps-warn', component: () => import('@/views/QpsWarn.vue'), meta: { title: 'QPS 预警' } },
           // 后台页面管理：维护菜单/页面权限点（原在「系统配置」下，与权限规则同属安全域）
-          { path: 'pages', name: 'admin-auth-pages', component: () => import('@/views/AuthPages.vue'), meta: { title: '后台页面管理' } }
+          { path: 'pages', name: 'admin-auth-pages', component: () => import('@/views/AuthPages.vue'), meta: { title: '后台页面管理' } },
+          // 运维增强（均继承安全中心权限，不新增一级菜单）
+          { path: 'consistency', name: 'admin-consistency', component: () => import('@/views/AuditConsistency.vue'), meta: { title: '一致性审计' } },
+          { path: 'audit-queue', name: 'admin-audit-queue', component: () => import('@/views/AuditQueue.vue'), meta: { title: '复审工作台' } },
+          { path: 'webhooks', name: 'admin-webhooks', component: () => import('@/views/Webhooks.vue'), meta: { title: 'Webhook' } },
+          { path: 'backup', name: 'admin-backup', component: () => import('@/views/Backup.vue'), meta: { title: '备份与迁移' } }
         ]
       },
       // ==================== 查看日志 ====================

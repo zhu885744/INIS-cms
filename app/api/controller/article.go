@@ -7,6 +7,7 @@ import (
 	"inis/app/model"
 	"inis/app/validator"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -115,6 +116,7 @@ func (this *Article) IGET(ctx *gin.Context) {
 
 	allow := map[string]any{
 		"one":    this.one,
+		"batch":  this.batch,
 		"all":    this.all,
 		"sum":    this.sum,
 		"min":    this.min,
@@ -336,6 +338,12 @@ func (this *Article) all(ctx *gin.Context) {
 	query := this.withTrashOptions(facade.DB.Model(&result), params)
 	query = this.buildQuery(query, params)
 
+	// 可选游标分页：传了 after_id 才追加 id > after_id，用主键索引替代深 OFFSET。
+	// 不传时查询条件与改造前完全一致（order 也保持原样）。
+	if afterId := facade.ParseAfterId(params); afterId > 0 {
+		query = query.IWhere(map[string]any{"id": map[string]any{"$gt": afterId}})
+	}
+
 	// 非管理员默认只返回「已发布且已审核通过」的文章；
 	// 但查询条件已限定为本人文章时不过滤审核状态，
 	// 这样作者能在「我的文章」里看到自己的草稿与待审核 / 未通过内容
@@ -346,13 +354,16 @@ func (this *Article) all(ctx *gin.Context) {
 
 	count, _ := query.Where(table).Count()
 
+	nextAfterId := int64(0)
 	cacheName := this.cache.name(ctx)
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
 		data = cached
+		nextAfterId = facade.LastItemID(data)
 	} else {
 		item, _ := query.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
+		nextAfterId = facade.LastItemID(item)
 		this.setCache(ctx, cacheName, data)
 	}
 
@@ -365,10 +376,67 @@ func (this *Article) all(ctx *gin.Context) {
 	data = applyScopeData(ctx, data, "article")
 
 	this.json(ctx, gin.H{
-		"data":  data,
-		"count": count,
-		"page":  math.Ceil(float64(count) / float64(limit)),
+		"data":          data,
+		"count":         count,
+		"page":          math.Ceil(float64(count) / float64(limit)),
+		"next_after_id": nextAfterId,
 	}, facade.Lang(ctx, strings.Join(msg, "")), code)
+}
+
+// batch 批量获取文章（按 ids 顺序返回，避免列表逐条请求的 N+1）
+//
+// 与 users/batch 同口径：ids 上限 50、field 可裁剪、按入参顺序返回。
+// 可见性沿用 all 的规则 —— 非管理员只拿已发布且已审核的内容，并逐条做可见范围脱敏。
+func (this *Article) batch(ctx *gin.Context) {
+	params := this.params(ctx)
+
+	ids := utils.Unity.Ids(params["ids"])
+	// 兼容 ?ids=1,2,3（Ids 只认数组形态 ids[]=1&ids[]=2）
+	if len(ids) == 0 {
+		for _, raw := range strings.Split(cast.ToString(params["ids"]), ",") {
+			if id := cast.ToInt(strings.TrimSpace(raw)); id > 0 {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "ids"), 400)
+		return
+	}
+
+	// 上限保护：批量接口不能被当成「按 id 全表导出」
+	const maxBatch = 50
+	if len(ids) > maxBatch {
+		ids = ids[:maxBatch]
+	}
+
+	var result []model.Article
+	query := this.withTrashOptions(facade.DB.Model(&result), params)
+	query = this.buildQuery(query, params)
+	if !this.meta.root(ctx) && !this.isSelfQuery(ctx, params) {
+		query = query.Where("audit", 1).Where("status", 1)
+	}
+	item, _ := query.WhereIn("id", ids).Select()
+
+	// 按请求里的 ids 顺序返回，前端可以直接和入参对齐
+	order := make(map[int]int, len(ids))
+	for index, id := range ids {
+		order[cast.ToInt(id)] = index
+	}
+	sort.SliceStable(item, func(i, j int) bool {
+		return order[cast.ToInt(item[i]["id"])] < order[cast.ToInt(item[j]["id"])]
+	})
+
+	var data any = utils.ArrayMapWithField(item, params["field"])
+	data = applyScopeData(ctx, data, "article")
+
+	code := 204
+	msg := "无数据！"
+	if !utils.Is.Empty(data) {
+		code = 200
+		msg = "数据请求成功！"
+	}
+	this.json(ctx, data, facade.Lang(ctx, msg), code)
 }
 
 func (this *Article) rand(ctx *gin.Context) {
@@ -551,6 +619,11 @@ func (this *Article) create(ctx *gin.Context) {
 
 		// 勋章：发布文章后按条件判定（如「发布第一篇文章」），只发满足条件且还没持有的
 		go model.BadgeAutoGrant(uid)
+
+		// Webhook：文章发布事件（异步非阻塞，订阅方按 event 路由）
+		model.WebhookDispatch("article.published", map[string]any{
+			"id": table.Id, "uid": uid, "title": table.Title,
+		})
 	}
 
 	// @ 提及通知：只在文章真正可展示（已发布 + 审核通过）时发，草稿与待审核不打扰被 @ 的人

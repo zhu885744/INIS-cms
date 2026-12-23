@@ -313,12 +313,20 @@ func (this *Users) all(ctx *gin.Context) {
 	var result []model.Users
 	mold := facade.DB.Model(&result).OnlyTrashed(cast.ToBool(params["onlyTrashed"])).WithTrashed(cast.ToBool(params["withTrashed"]))
 	mold.IWhere(params["where"]).IOr(params["or"]).ILike(params["like"]).INot(params["not"]).INull(params["null"]).INotNull(params["notNull"])
+
+	// 可选游标分页：传了 after_id 才追加 id > after_id，用主键索引替代深 OFFSET。
+	// 不传时查询条件与改造前完全一致（order 也保持原样）。
+	if afterId := facade.ParseAfterId(params); afterId > 0 {
+		mold = mold.IWhere(map[string]any{"id": map[string]any{"$gt": afterId}})
+	}
+
 	count, _ := mold.Where(table).Count()
 
 	isAdmin := this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
 	// 管理员不读写共享缓存，避免未脱敏数据进入缓存后被普通用户命中（越权泄露）
 	cacheEnable := this.cache.enable(ctx) && !isAdmin
+	nextAfterId := int64(0)
 
 	// 开启了缓存 并且 缓存中有数据
 	if cacheEnable && facade.Cache.Has(cacheName) {
@@ -326,6 +334,7 @@ func (this *Users) all(ctx *gin.Context) {
 		// 从缓存中获取数据
 		msg[1] = "（来自缓存）"
 		data = facade.Cache.Get(cacheName)
+		nextAfterId = facade.LastItemID(data)
 
 	} else {
 
@@ -333,6 +342,7 @@ func (this *Users) all(ctx *gin.Context) {
 
 		// 从数据库中获取数据
 		item, _ := mold.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
+		nextAfterId = facade.LastItemID(item)
 
 		// 排除字段
 		data = utils.ArrayMapWithField(item, params["field"])
@@ -360,9 +370,10 @@ func (this *Users) all(ctx *gin.Context) {
 	}
 
 	this.json(ctx, gin.H{
-		"data":  data,
-		"count": count,
-		"page":  math.Ceil(float64(count) / float64(limit)),
+		"data":          data,
+		"count":         count,
+		"page":          math.Ceil(float64(count) / float64(limit)),
+		"next_after_id": nextAfterId,
 	}, facade.Lang(ctx, strings.Join(msg, "")), code)
 }
 
@@ -540,6 +551,11 @@ func (this *Users) create(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+
+	// Webhook：用户注册事件（异步非阻塞，订阅方按 event 路由）
+	model.WebhookDispatch("user.registered", map[string]any{
+		"id": table.Id, "uid": table.Id, "account": table.Account, "nickname": table.Nickname,
+	})
 
 	this.json(ctx, gin.H{"id": table.Id}, facade.Lang(ctx, "创建成功！"), 200)
 }

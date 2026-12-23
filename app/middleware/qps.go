@@ -5,7 +5,6 @@ import (
 	"inis/app/facade"
 	"inis/app/model"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,9 +40,6 @@ const (
 	// qpsWarnCountKey - 窗口内超限次数（按 IP，带 TTL，封禁成功后清零）
 	qpsWarnCountKey = "qps:warn:count:%s"
 )
-
-// qpsOnce - 确保后台协程（IP 自动解封）只启动一次
-var qpsOnce = &sync.Once{}
 
 // qpsCacheDown 熔断截止时间（unix 秒）
 //
@@ -136,10 +132,6 @@ func qpsWarnCount(ip string, window time.Duration) int64 {
 
 // QpsPoint - 单接口限流器
 func QpsPoint() gin.HandlerFunc {
-	qpsOnce.Do(func() {
-		go qpsAutoUnban()
-	})
-
 	return func(ctx *gin.Context) {
 		var config map[string]any
 
@@ -211,53 +203,55 @@ func QpsGlobal() gin.HandlerFunc {
 	}
 }
 
-// qpsAutoUnban - 自动解封协程
-func qpsAutoUnban() {
-	ticker := time.NewTicker(5 * time.Minute)
-	for range ticker.C {
-		if facade.DB == nil {
-			continue
-		}
+// QpsAutoUnbanTick - 单次 IP 自动解封扫描（供 timer 框架调度）
+//
+// 原来这里是自带 5 分钟 ticker 的独立协程（qpsAutoUnban），散落在中间件里，
+// 纳不进统一的定时任务框架（看不到执行日志、不能统一调整间隔）。
+// 现在只保留「扫一次」的业务逻辑，调度间隔交给 app/timer/run.go 注册时决定。
+// 锁 key「qps:auto_unban」与 4 分钟 TTL 保持不变，多实例仍只有一个实例实际扫描。
+func QpsAutoUnbanTick() {
+	if facade.DB == nil {
+		return
+	}
 
-		// 多实例只需一个实例扫描：删除本身是幂等的，但没必要 N 个实例同时扫全表
-		if facade.Cache != nil && !facade.Cache.SetNX("qps:auto_unban", time.Now().Unix(), 4*time.Minute) {
-			continue
-		}
+	// 多实例只需一个实例扫描：删除本身是幂等的，但没必要 N 个实例同时扫全表
+	if facade.Cache != nil && !facade.Cache.SetNX("qps:auto_unban", time.Now().Unix(), 4*time.Minute) {
+		return
+	}
 
-		var expiredIPs []model.IpBlack
-		now := time.Now().Unix()
-		facade.DB.Model(&model.IpBlack{}).
-			Where("is_permanent = ?", false).
-			Where("expire_time > 0").
-			Where("expire_time < ?", now).
-			Scan(&expiredIPs)
+	var expiredIPs []model.IpBlack
+	now := time.Now().Unix()
+	facade.DB.Model(&model.IpBlack{}).
+		Where("is_permanent = ?", false).
+		Where("expire_time > 0").
+		Where("expire_time < ?", now).
+		Scan(&expiredIPs)
 
-		for _, ipBlack := range expiredIPs {
-			// 按主键删除：Delete 的参数必须是 id 或 id 切片。
-			// 之前传的是 &model.IpBlack{}，会拼成 `id = <struct>` 这种非法条件导致删除失败，
-			// 行删不掉 → 每 5 分钟又会被扫出来「重复解封」一次。
-			if _, err := facade.DB.Model(&model.IpBlack{}).Delete([]int{ipBlack.Id}); err != nil {
-				facade.Log.Error(map[string]any{
-					"error": err.Error(),
-					"id":    ipBlack.Id,
-					"ip":    ipBlack.Ip,
-				}, "IP自动解封失败")
-				continue
-			}
-			facade.Log.Info(map[string]any{
+	for _, ipBlack := range expiredIPs {
+		// 按主键删除：Delete 的参数必须是 id 或 id 切片。
+		// 之前传的是 &model.IpBlack{}，会拼成 `id = <struct>` 这种非法条件导致删除失败，
+		// 行删不掉 → 每 5 分钟又会被扫出来「重复解封」一次。
+		if _, err := facade.DB.Model(&model.IpBlack{}).Delete([]int{ipBlack.Id}); err != nil {
+			facade.Log.Error(map[string]any{
+				"error": err.Error(),
+				"id":    ipBlack.Id,
 				"ip":    ipBlack.Ip,
-				"level": ipBlack.Level,
-			}, "IP自动解封")
+			}, "IP自动解封失败")
+			continue
 		}
+		facade.Log.Info(map[string]any{
+			"ip":    ipBlack.Ip,
+			"level": ipBlack.Level,
+		}, "IP自动解封")
+	}
 
-		cacheState := cast.ToBool(facade.CacheToml.Get("open"))
-		if cacheState {
-			facade.Cache.Del("[GET][ip-black][column]")
-		}
-		// 解封后同步失效进程内快照，否则已解封的 IP 还会被拦最多 30 秒
-		if len(expiredIPs) > 0 {
-			ResetIpBanCache()
-		}
+	cacheState := cast.ToBool(facade.CacheToml.Get("open"))
+	if cacheState {
+		facade.Cache.Del("[GET][ip-black][column]")
+	}
+	// 解封后同步失效进程内快照，否则已解封的 IP 还会被拦最多 30 秒
+	if len(expiredIPs) > 0 {
+		ResetIpBanCache()
 	}
 }
 

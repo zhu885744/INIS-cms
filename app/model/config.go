@@ -21,6 +21,11 @@ const SiteInfoConfigKey = "SITE_INFO"
 // 侧栏 / 布局 / 悬浮按钮等主题专属字段仍留在各自的 key。
 const SiteMenusConfigKey = "SITE_MENUS"
 
+// SearchConfigKey - 全文检索后端（mysql_like 本地 LIKE / 可扩展外部后端）
+//
+// value 为后端注册名，非法 / 缺失时 facade 回退到 mysql_like。
+const SearchConfigKey = "SYSTEM_SEARCH"
+
 type Config struct {
 	Id     int    `gorm:"type:int(32); comment:主键;" json:"id"`
 	Key    string `gorm:"size:32; comment:唯一键; default:Null;" json:"key"`
@@ -66,6 +71,9 @@ func InitConfig() {
 			},
 			"exempt_paths": []string{},
 		}), Remark: "内置 WAF（观察/拦截模式 + 规则开关 + 豁免路径）"},
+		// 全文检索后端：默认 mysql_like（本地 LIKE，行为与改造前一致）；
+		// 外部后端自行在 facade.Register 注册，改这里即可切换。
+		{Key: SearchConfigKey, Value: "mysql_like", Json: utils.Json.Encode(facade.H{}), Remark: "全文检索后端（mysql_like / 可扩展外部）"},
 		{Key: "SYSTEM_MAIL_NOTIFY", Value: "1", Json: utils.Json.Encode(MailNotifyDefaultConfig()), Remark: "统一邮件通知（各场景开关 + 管理员收件邮箱）"},
 		// 账号（用户名）修改规则：开关 / 冷却天数 / 是否要求绑定联系方式与身份验证
 		// （见 model/account-change.go，前台接口在 api/controller/users-account.go）

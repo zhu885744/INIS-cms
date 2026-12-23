@@ -146,7 +146,10 @@ export const ADMIN_MENU_GROUPS = [
           '/admin/auth/rules', '/admin/auth/group', '/admin/api/keys',
           '/admin/ip/black', '/admin/ip/white', '/admin/qps/warn',
           // 后台页面管理：维护菜单/页面权限点
-          '/admin/auth/pages'
+          '/admin/auth/pages',
+          // 运维增强：任务日志 / 运行指标 / 一致性审计 / 复审工作台 / Webhook / 备份迁移
+          '/admin/security/consistency',
+          '/admin/security/audit-queue', '/admin/security/webhooks', '/admin/security/backup'
         ]
       }
     ]

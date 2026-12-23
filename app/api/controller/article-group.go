@@ -50,8 +50,6 @@ func (this *ArticleGroup) scopeIds(ctx *gin.Context) ([]int, bool) {
 			ids = append(ids, g.Id)
 		}
 	}
-	// 排查用：可见范围过滤结果（匿名 uid=0 时登录可见分类应被剔除）
-	facade.Log.Debug(map[string]any{"uid": uid, "total": len(groups), "visible": len(ids), "path": ctx.Request.URL.Path}, "article-group scopeIds")
 	return ids, false
 }
 

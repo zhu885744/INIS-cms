@@ -3,13 +3,14 @@ package controller
 import (
 	"inis/app/facade"
 	"inis/app/model"
+	// 触发 mysql_like 后端在 init() 里注册到 facade；控制器只依赖 facade 抽象
+	_ "inis/app/search"
 	"math"
 	"regexp"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
-	"gorm.io/gorm"
 )
 
 // 搜索参数边界
@@ -93,46 +94,13 @@ func (this *Search) parseSearchArgs(ctx *gin.Context) (keyword string, page, lim
 	return keyword, page, limit, true
 }
 
-// searchTable - 通用「多列 LIKE + 分页 + 总数」查询
+// searchTable - 兼容内部调用的薄包装
 //
-// term 必须是 normalizeSearchKeyword 产出的已转义模式串；
-// extraWhere 是追加的可见性条件（如 `audit = ?`），其占位符参数按顺序放在 extraArgs。
-// 字段名统一加反引号：pages 的 key 这类保留字不加会直接语法错误。
-func searchTable[T any](
-	db *gorm.DB,
-	term string,
-	fields []string,
-	extraWhere string,
-	extraArgs []any,
-	order string,
-	page, limit int,
-) ([]T, int64) {
-
-	var items []T
-
-	conditions := make([]string, 0, len(fields))
-	args := make([]any, 0, len(fields)+len(extraArgs))
-	for _, field := range fields {
-		conditions = append(conditions, "`"+field+"` LIKE ?")
-		args = append(args, term)
-	}
-
-	where := "(" + strings.Join(conditions, " OR ") + ")"
-	if extraWhere != "" {
-		where += " AND " + extraWhere
-	}
-	args = append(args, extraArgs...)
-
-	base := db.Model(new(T)).Where(where, args...)
-
-	var count int64
-	if err := base.Session(&gorm.Session{}).Count(&count).Error; err != nil || count == 0 {
-		return items, 0
-	}
-
-	_ = base.Order(order).Limit(limit).Offset((page - 1) * limit).Find(&items)
-
-	return items, count
+// 真正的查询逻辑已迁到 app/search 的 mysql_like 后端，控制器统一走 facade.Current()；
+// 保留本函数只为了兼容可能的包内调用，避免调用方直接依赖具体后端。
+func searchTable(kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) ([]map[string]any, int64) {
+	rows, count, _ := facade.Current().Search(kind, term, fields, extraWhere, order, page, limit)
+	return rows, count
 }
 
 // highlightKeyword 关键词高亮（大小写不敏感）
@@ -340,6 +308,9 @@ func (this *Search) processSearchResult(items any, count int64, limit int, searc
 	}
 
 	switch v := items.(type) {
+	case []map[string]any:
+		// 检索后端统一返回 map 形态，按 kind 复用同一套字段映射 / 脱敏 / 摘要规则
+		data = this.buildSearchDataFromRows(v, searchType, word)
 	case []model.Article:
 		for _, article := range v {
 			// snippet 为「内容预览」：摘要为空时前端会退化成展示这段正文片段。
@@ -454,6 +425,95 @@ func (this *Search) processSearchResult(items any, count int64, limit int, searc
 		"page":  math.Ceil(float64(count) / float64(limit)),
 		"type":  searchType,
 	}
+}
+
+// buildSearchDataFromRows - 把后端返回的 map 行按 kind 映射成搜索结果
+//
+// 字段与可见范围口径与下方各 []model.XXX 分支完全一致，差异只在数据来源：
+// 这里是「后端已查好的行」，那里是「控制器直查出来的结构体」。
+func (this *Search) buildSearchDataFromRows(rows []map[string]any, searchType, word string) []map[string]any {
+	data := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		switch searchType {
+		case "article":
+			snippet := ""
+			if model.ScopeNormalize(cast.ToInt(row["scope"])) == model.ScopePublic {
+				snippet = this.snippetKeyword(cast.ToString(row["content"]), word, 40, 100)
+			}
+			data = append(data, map[string]any{
+				"id":             cast.ToInt(row["id"]),
+				"title":          cast.ToString(row["title"]),
+				"covers":         cast.ToString(row["covers"]),
+				"abstract":       cast.ToString(row["abstract"]),
+				"snippet":        snippet,
+				"create_time":    cast.ToInt64(row["create_time"]),
+				"tags":           cast.ToString(row["tags"]),
+				"views":          cast.ToInt(row["views"]),
+				"audit":          cast.ToInt(row["audit"]),
+				"scope":          model.ScopeNormalize(cast.ToInt(row["scope"])),
+				"scope_integral": cast.ToInt(row["scope_integral"]),
+			})
+		case "pages":
+			snippet := ""
+			if model.ScopeNormalize(cast.ToInt(row["scope"])) == model.ScopePublic {
+				snippet = this.snippetKeyword(cast.ToString(row["content"]), word, 40, 100)
+			}
+			data = append(data, map[string]any{
+				"id":             cast.ToInt(row["id"]),
+				"key":            cast.ToString(row["key"]),
+				"title":          cast.ToString(row["title"]),
+				"snippet":        snippet,
+				"create_time":    cast.ToInt64(row["create_time"]),
+				"views":          cast.ToInt(row["views"]),
+				"audit":          cast.ToInt(row["audit"]),
+				"scope":          model.ScopeNormalize(cast.ToInt(row["scope"])),
+				"scope_integral": cast.ToInt(row["scope_integral"]),
+			})
+		case "tags":
+			data = append(data, map[string]any{
+				"id":          cast.ToInt(row["id"]),
+				"name":        cast.ToString(row["name"]),
+				"avatar":      cast.ToString(row["avatar"]),
+				"description": cast.ToString(row["description"]),
+			})
+		case "users":
+			data = append(data, map[string]any{
+				"id":          cast.ToInt(row["id"]),
+				"user_no":     cast.ToInt64(row["user_no"]),
+				"nickname":    cast.ToString(row["nickname"]),
+				"avatar":      cast.ToString(row["avatar"]),
+				"description": cast.ToString(row["description"]),
+				"title":       cast.ToString(row["title"]),
+				"email":       model.HideContact(cast.ToString(row["email"])),
+			})
+		case "links":
+			data = append(data, map[string]any{
+				"id":          cast.ToInt(row["id"]),
+				"nickname":    cast.ToString(row["nickname"]),
+				"avatar":      cast.ToString(row["avatar"]),
+				"description": cast.ToString(row["description"]),
+				"url":         cast.ToString(row["url"]),
+				"audit":       cast.ToInt(row["audit"]),
+			})
+		case "moments":
+			content, images := cast.ToString(row["content"]), cast.ToString(row["images"])
+			if model.ScopeNormalize(cast.ToInt(row["scope"])) != model.ScopePublic {
+				content, images = "", ""
+			}
+			data = append(data, map[string]any{
+				"id":             cast.ToInt(row["id"]),
+				"content":        content,
+				"images":         images,
+				"location":       cast.ToString(row["location"]),
+				"create_time":    cast.ToInt64(row["create_time"]),
+				"audit":          cast.ToInt(row["audit"]),
+				"status":         cast.ToInt(row["status"]),
+				"scope":          model.ScopeNormalize(cast.ToInt(row["scope"])),
+				"scope_integral": cast.ToInt(row["scope_integral"]),
+			})
+		}
+	}
+	return data
 }
 
 // IGET - GET请求本体
@@ -608,13 +668,9 @@ func (this *Search) searchArticle(keyword string, page, limit int, fields ...str
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("article", fields, []string{"title", "content", "abstract", "tags"})
 
-	items, count := searchTable[model.Article](
-		facade.DB.Drive(), term, searchFields,
-		"audit = ? AND status = ?", []any{1, 1},
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("article", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "article", word)
+	return this.processSearchResult(rows, count, limit, "article", word)
 }
 
 // searchPages - 搜索独立页面（独立页面没有草稿概念，只看审核状态）
@@ -622,13 +678,9 @@ func (this *Search) searchPages(keyword string, page, limit int, fields ...strin
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("pages", fields, []string{"title", "content", "key"})
 
-	items, count := searchTable[model.Pages](
-		facade.DB.Drive(), term, searchFields,
-		"audit = ?", []any{1},
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("pages", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "pages", word)
+	return this.processSearchResult(rows, count, limit, "pages", word)
 }
 
 // searchTags - 搜索标签
@@ -636,13 +688,9 @@ func (this *Search) searchTags(keyword string, page, limit int, fields ...string
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("tags", fields, []string{"name", "description"})
 
-	items, count := searchTable[model.Tags](
-		facade.DB.Drive(), term, searchFields,
-		"", nil,
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("tags", term, searchFields, nil, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "tags", word)
+	return this.processSearchResult(rows, count, limit, "tags", word)
 }
 
 // searchUsers - 搜索用户
@@ -661,13 +709,9 @@ func (this *Search) searchUsers(keyword string, page, limit int, fields ...strin
 	}
 	searchFields := this.pickSearchFields("users", fields, defaults)
 
-	items, count := searchTable[model.Users](
-		facade.DB.Drive(), term, searchFields,
-		"status = ?", []any{0},
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("users", term, searchFields, map[string]any{"status": 0}, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "users", word)
+	return this.processSearchResult(rows, count, limit, "users", word)
 }
 
 // isUserNoQuery - 关键词像不像用户号：6 ~ 12 位纯数字
@@ -691,13 +735,9 @@ func (this *Search) searchLinks(keyword string, page, limit int, fields ...strin
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("links", fields, []string{"nickname", "description", "url"})
 
-	items, count := searchTable[model.Links](
-		facade.DB.Drive(), term, searchFields,
-		"audit = ?", []any{1},
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("links", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "links", word)
+	return this.processSearchResult(rows, count, limit, "links", word)
 }
 
 // searchMoments - 搜索动态
@@ -707,13 +747,9 @@ func (this *Search) searchMoments(keyword string, page, limit int, fields ...str
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("moments", fields, []string{"content", "location"})
 
-	items, count := searchTable[model.Moments](
-		facade.DB.Drive(), term, searchFields,
-		"audit = ? AND status = ?", []any{1, 1},
-		"create_time desc", page, limit,
-	)
+	rows, count, _ := facade.Current().Search("moments", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
 
-	return this.processSearchResult(items, count, limit, "moments", word)
+	return this.processSearchResult(rows, count, limit, "moments", word)
 }
 
 // searchAll - 全局搜索

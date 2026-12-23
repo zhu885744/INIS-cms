@@ -660,6 +660,12 @@ func (this *Comment) all(ctx *gin.Context) {
 	query := this.withTrashOptions(facade.DB.Model(&result), params)
 	query = this.buildQuery(query, params)
 
+	// 可选游标分页：传了 after_id 才追加 id > after_id，用主键索引替代深 OFFSET。
+	// 不传时查询条件与改造前完全一致（order 也保持原样）。
+	if afterId := facade.ParseAfterId(params); afterId > 0 {
+		query = query.IWhere(map[string]any{"id": map[string]any{"$gt": afterId}})
+	}
+
 	// 非管理员只看「审核通过」的评论（审核未通过 / 待审核的评论对前台不可见，口径同文章 / 动态）
 	query = this.withAuditFilter(query, ctx)
 
@@ -667,6 +673,7 @@ func (this *Comment) all(ctx *gin.Context) {
 	// v=2 是「列表 + count」的新结构，旧 key 里的纯列表数据不再命中
 	cacheName := this.auditCacheName(ctx) + "&v=2"
 	count := int64(0)
+	nextAfterId := int64(0)
 
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
@@ -676,12 +683,14 @@ func (this *Comment) all(ctx *gin.Context) {
 		} else {
 			data = cached
 		}
+		nextAfterId = facade.LastItemID(data)
 	}
 
 	if data == nil {
 		count, _ = query.Where(table).Count()
 		item, _ := query.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
+		nextAfterId = facade.LastItemID(item)
 		this.setCache(ctx, cacheName, map[string]any{"data": data, "count": count})
 	}
 
@@ -696,9 +705,10 @@ func (this *Comment) all(ctx *gin.Context) {
 	}
 
 	this.json(ctx, gin.H{
-		"data":  data,
-		"count": count,
-		"page":  math.Ceil(float64(count) / float64(limit)),
+		"data":          data,
+		"count":         count,
+		"page":          math.Ceil(float64(count) / float64(limit)),
+		"next_after_id": nextAfterId,
 	}, facade.Lang(ctx, strings.Join(msg, "")), code)
 }
 
@@ -848,6 +858,57 @@ func notifyCommentAudit(uid int, content string, audit int, reason, bindType str
 		model.MailNotifyUser(uid, "comment.rejected", title, lines...)
 		model.CreateUserNotify(uid, 0, model.NotificationTypeComment, title, notifyContent, bindType, bindId)
 	}
+}
+
+// commentNotifyData - 评论通知链路一次性预加载的用户 / 父评论
+type commentNotifyData struct {
+	users         map[int]map[string]any
+	parentComment map[string]any
+}
+
+// loadCommentNotifyData - 批量取齐评论通知所需的用户与父评论，避免逐条查库
+//
+// 原实现在邮件 / 站内信两个协程里分别按 id 逐条查（评论者被查了两次，另有作者、
+// 被回复人、父评论），这里合并为「一次父评论 + 一次 WhereIn 用户」，
+// 通知内容、收件人与跳过规则完全不变。
+func loadCommentNotifyData(userId, authorId, pid int, needReply bool) commentNotifyData {
+	data := commentNotifyData{users: make(map[int]map[string]any)}
+
+	ids := []any{userId}
+	if authorId > 0 {
+		ids = append(ids, authorId)
+	}
+
+	if needReply && pid > 0 {
+		parent, _ := facade.DB.Model(&model.Comment{}).Where("id", pid).Find()
+		if !utils.Is.Empty(parent) {
+			data.parentComment = parent
+			if parentUid := cast.ToInt(parent["uid"]); parentUid > 0 {
+				ids = append(ids, parentUid)
+			}
+		}
+	}
+
+	// 去重，避免同一个 uid 在 IN 列表里重复
+	seen := make(map[int]bool, len(ids))
+	unique := make([]any, 0, len(ids))
+	for _, raw := range ids {
+		id := cast.ToInt(raw)
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			unique = append(unique, id)
+		}
+	}
+	if len(unique) == 0 {
+		return data
+	}
+
+	var users []model.Users
+	rows, _ := facade.DB.Model(&users).WhereIn("id", unique).Select()
+	for _, row := range rows {
+		data.users[cast.ToInt(row["id"])] = row
+	}
+	return data
 }
 
 func (this *Comment) create(ctx *gin.Context) {
@@ -1085,6 +1146,11 @@ func (this *Comment) create(ctx *gin.Context) {
 		return
 	}
 
+	// Webhook：评论提交事件（异步非阻塞，订阅方按 event 路由）
+	model.WebhookDispatch("comment.created", map[string]any{
+		"id": table.Id, "uid": user.Id, "bind_type": table.BindType, "bind_id": table.BindId,
+	})
+
 	// 云端文本审核（百度）：评论高频，走异步队列消费，结果命中 block / review 时回写 audit。
 	// 只有「本地审核关闭」时才需要机审兜底：开启审核时评论本来就会进人工队列
 	if !commentAuditSwitch {
@@ -1095,6 +1161,16 @@ func (this *Comment) create(ctx *gin.Context) {
 	// 站内信始终发，邮件受「系统设置 → 邮件通知 → 内容审核 → 评论待审核」控制
 	if cast.ToInt(table.Audit) == AuditPending {
 		go notifyCommentAudit(user.Id, table.Content, AuditPending, "", table.BindType, table.BindId)
+	}
+
+	// 通知链路（邮件 + 站内信）需要的用户信息一次性批量取齐：
+	// 评论者、内容作者、被回复人共用一次 WhereIn，父评论只查一次。
+	authorId := cast.ToInt(bindTarget["uid"])
+	needMailNotify := model.MailNotifyEnabled("")
+	needReplyNotify := table.Pid > 0 && cast.ToInt(table.Scope) != model.ScopeAuthor
+	var notifyData commentNotifyData
+	if needMailNotify || (authorId > 0 && authorId != user.Id) {
+		notifyData = loadCommentNotifyData(user.Id, authorId, table.Pid, needReplyNotify)
 	}
 
 	go func() {
@@ -1129,9 +1205,9 @@ func (this *Comment) create(ctx *gin.Context) {
 		// 评论 / 回复的邮件开关已统一到「系统设置 → 邮件通知」：
 		// 总开关 + 场景开关（comment.notify / comment.reply），分批投递与失败重试由邮箱队列负责；
 		// 这里只组装邮件内容并交给对应场景发送（model.MailNotifyComment / MailNotifyReply）
-		if model.MailNotifyEnabled("") {
+		if needMailNotify {
 
-			userInfo, _ := facade.DB.Model(&model.Users{}).Where("id", user.Id).Find()
+			userInfo := notifyData.users[user.Id]
 			userEmail := cast.ToString(cast.ToStringMap(userInfo)["email"])
 			facade.Log.Info(map[string]any{"user_id": user.Id, "user_email": facade.Comm.MaskEmail(userEmail), "user_name": cast.ToString(cast.ToStringMap(userInfo)["name"])}, "获取评论用户信息")
 
@@ -1166,10 +1242,10 @@ func (this *Comment) create(ctx *gin.Context) {
 			}
 			facade.Log.Info(map[string]any{"comment_id": table.Id, "bind_type": table.BindType, "bind_id": table.BindId}, "评论通知处理")
 
-			// 内容作者：bindTarget 已带 uid，这里只需要一次用户查询
+			// 内容作者：bindTarget 已带 uid，用户数据已在通知前批量取齐
 			var authorEmail string
 			if authorId := cast.ToInt(bindTarget["uid"]); authorId > 0 {
-				author, _ := facade.DB.Model(&model.Users{}).Where("id", authorId).Find()
+				author := notifyData.users[authorId]
 				authorEmail = cast.ToString(cast.ToStringMap(author)["email"])
 				facade.Log.Info(map[string]any{"bind_id": table.BindId, "author_id": authorId, "author_email": facade.Comm.MaskEmail(authorEmail)}, "获取内容作者信息")
 			}
@@ -1184,10 +1260,10 @@ func (this *Comment) create(ctx *gin.Context) {
 			// 回复自己、或被回复人没有邮箱时不发；
 			// 「仅作者可见」的评论只应让内容作者看到，不能让被回复的其他人拿到正文
 			if table.Pid > 0 && cast.ToInt(table.Scope) != model.ScopeAuthor {
-				parentComment, _ := facade.DB.Model(&model.Comment{}).Where("id", table.Pid).Find()
+				parentComment := notifyData.parentComment
 				if !utils.Is.Empty(parentComment) {
 					parentUid := cast.ToInt(cast.ToStringMap(parentComment)["uid"])
-					parentUser, _ := facade.DB.Model(&model.Users{}).Where("id", parentUid).Find()
+					parentUser := notifyData.users[parentUid]
 					parentEmail := cast.ToString(cast.ToStringMap(parentUser)["email"])
 
 					if utils.Is.Email(parentEmail) && parentUid != user.Id {
@@ -1217,7 +1293,7 @@ func (this *Comment) create(ctx *gin.Context) {
 
 		if authorId > 0 && authorId != user.Id {
 			title := "收到新回复"
-			notifUserInfo, _ := facade.DB.Model(&model.Users{}).Where("id", user.Id).Find()
+			notifUserInfo := notifyData.users[user.Id]
 			notifContent := cast.ToString(cast.ToStringMap(notifUserInfo)["nickname"]) + " 回复了你"
 			if bindTitle != "" {
 				notifContent += "的" + bindTitle

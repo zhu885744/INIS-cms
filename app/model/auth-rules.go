@@ -987,7 +987,7 @@ func createAuthRules() (result []AuthRules) {
 				"path=pack-remove&type=default&name=卸载主题包",
 			},
 		},
-		"article": standardModule(),
+		"article": standardModule("path=batch&type=common&name=批量获取文章"),
 		"placard": standardModule(),
 		// 评论：任何人的评论都能看，写 / 改 / 删自己的评论登录即可
 		"comment": {
@@ -1367,6 +1367,59 @@ func createAuthRules() (result []AuthRules) {
 			},
 		},
 		"qps-warn": permModule(),
+		// 运维增强：任务执行日志 / 运行指标 / 一致性审计（均归安全中心，只读）
+		"audit-consistency": {
+			"GET": {
+				"path=snapshot&type=default&name=一致性快照",
+				"path=driver&type=default&name=缓存驱动",
+			},
+		},
+		// 审核闭环：复审工作台（写留痕 + 回写内容审核状态）
+		"audit-queue": {
+			"GET": {
+				"path=all&type=default&name=审核留痕列表",
+				"path=count&type=default&name=审核留痕数量",
+				"path=pending&type=default&name=待审列表",
+			},
+			"POST": {
+				"path=review&type=default&name=复审处置",
+			},
+			"DELETE": {
+				"path=cancel&type=default&name=撤销留痕",
+			},
+		},
+		// Webhook 开放平台：订阅管理 + 投递日志
+		"webhook": {
+			"GET": {
+				"path=all&type=default&name=Webhook列表",
+				"path=count&type=default&name=Webhook数量",
+				"path=deliveries&type=default&name=投递日志",
+			},
+			"POST": {
+				"path=create&type=default&name=创建Webhook",
+				"path=test&type=default&name=测试投递",
+			},
+			"PUT": {
+				"path=update&type=default&name=更新Webhook",
+				"path=restore&type=default&name=恢复Webhook",
+			},
+			"DELETE": {
+				"path=remove&type=default&name=移入回收站",
+				"path=delete&type=default&name=彻底删除",
+				"path=clear&type=default&name=清空回收站",
+			},
+		},
+		// 站点备份与迁移：导出 / 校验 / 恢复（恢复额外要求 root）
+		"backup": {
+			"GET": {
+				"path=preview&type=default&name=备份预览",
+				"path=export&type=default&name=导出备份",
+			},
+			"POST": {
+				"path=validate&type=default&name=校验备份包",
+				"path=restore&type=default&name=恢复备份",
+			},
+		},
 		// 聊天审核：私信 / 群聊命中词库的留证记录。
 		// 只提供列表 / 数量 / 标记处理 / 删除 —— 禁言、封禁、撤回各有专门接口，这里不重复实现。
 		"chat-moderation": {
@@ -1554,6 +1607,10 @@ func createAuthRules() (result []AuthRules) {
 		"ip-black":           "【IP黑名单 API】",
 		"ip-white":           "【IP白名单 API】",
 		"qps-warn":           "【QPS预警 API】",
+		"audit-consistency":  "【一致性审计 API】",
+		"audit-queue":        "【复审工作台 API】",
+		"webhook":            "【Webhook API】",
+		"backup":             "【备份与迁移 API】",
 		"api-keys":           "【接口密钥 API】",
 		"auth-group":         "【权限分组 API】",
 		"auth-pages":         "【页面权限 API】",

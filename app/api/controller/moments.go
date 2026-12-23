@@ -268,6 +268,12 @@ func (this *Moments) all(ctx *gin.Context) {
 	query := this.withTrashOptions(facade.DB.Model(&result), params)
 	query = this.buildQuery(query, params)
 
+	// 可选游标分页：传了 after_id 才追加 id > after_id，用主键索引替代深 OFFSET。
+	// 不传时查询条件与改造前完全一致（order 也保持原样）。
+	if afterId := facade.ParseAfterId(params); afterId > 0 {
+		query = query.IWhere(map[string]any{"id": map[string]any{"$gt": afterId}})
+	}
+
 	// 非管理员默认只能看已审核内容；但查询"自己的动态"时放开，
 	// 以便用户在「我的动态」中管理草稿与待审核内容。
 	// 这里用 permit()（与权限中间件同一口径，见 meta.permit 注释）而不是 root()：
@@ -279,13 +285,16 @@ func (this *Moments) all(ctx *gin.Context) {
 
 	count, _ := query.Where(table).Count()
 
+	nextAfterId := int64(0)
 	cacheName := this.cache.name(ctx)
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {
 		msg[1] = "（来自缓存）"
 		data = cached
+		nextAfterId = facade.LastItemID(data)
 	} else {
 		item, _ := query.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
+		nextAfterId = facade.LastItemID(item)
 		this.setCache(ctx, cacheName, data)
 	}
 
@@ -298,9 +307,10 @@ func (this *Moments) all(ctx *gin.Context) {
 	data = applyScopeData(ctx, data, "moments")
 
 	this.json(ctx, gin.H{
-		"data":  data,
-		"count": count,
-		"page":  math.Ceil(float64(count) / float64(limit)),
+		"data":          data,
+		"count":         count,
+		"page":          math.Ceil(float64(count) / float64(limit)),
+		"next_after_id": nextAfterId,
 	}, facade.Lang(ctx, strings.Join(msg, "")), code)
 }
 

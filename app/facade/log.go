@@ -130,12 +130,18 @@ func NewLog(mode any) *LogRequest {
 	return item
 }
 
-// logTomlValue - 安全读取日志配置（LogToml 可能因配置初始化失败而为 nil）
-func logTomlValue(key string, def any) any {
+// LogTomlValue - 安全读取日志配置（LogToml 可能因配置初始化失败而为 nil）
+// 导出给 timer 等包复用（如日志目录清理读取保留天数 age）
+func LogTomlValue(key string, def any) any {
 	if LogToml == nil {
 		return def
 	}
 	return LogToml.Get(key, def)
+}
+
+// logTomlValue - 包内别名，保持既有调用不变
+func logTomlValue(key string, def any) any {
+	return LogTomlValue(key, def)
 }
 
 // logLevel - 创建日志通道
@@ -174,18 +180,46 @@ func logLevel(Level string) *zap.Logger {
 	return zap.New(core)
 }
 
+// logTimer - 定时任务专用日志通道（runtime/logs/<日期>/timer.log）
+//
+// 与 logLevel 共用同一套编码器、轮转参数（log.toml 的 age/size/backups），
+// 但文件名固定为 timer、级别固定 Info（「timer」不是 zap 级别名，不能直接走 logLevel）。
+// 这样定时任务执行记录与 info/warn/error 分离，排查时单独看 timer.log 即可。
+func logTimer() *zap.Logger {
+	path := fmt.Sprintf("runtime/logs/%s/timer.log", time.Now().Format("2006-01-02"))
+
+	write := zapcore.AddSync(&lumberjack.Logger{
+		Filename:   path,
+		MaxAge:     cast.ToInt(logTomlValue("age", 7)),
+		MaxSize:    cast.ToInt(logTomlValue("size", 2)),
+		MaxBackups: cast.ToInt(logTomlValue("backups", 20)),
+	})
+
+	encoderConfig := zap.NewProductionEncoderConfig()
+	encoderConfig.TimeKey = "time"
+	encoderConfig.EncodeTime = func(t time.Time, enc zapcore.PrimitiveArrayEncoder) {
+		enc.AppendString(t.Local().Format("2006-01-02 15:04:05"))
+	}
+	encoderConfig.EncodeCaller = zapcore.ShortCallerEncoder
+
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encoderConfig), write, zapcore.InfoLevel)
+	return zap.New(core)
+}
+
 // InitLog - 初始化日志
 func InitLog() {
 	LogInfo = logLevel("info")
 	LogWarn = logLevel("warn")
 	LogError = logLevel("error")
 	LogDebug = logLevel("debug")
+	LogTimer = logTimer()
 
 	Log = &log{
 		Info:  Info,
 		Warn:  Warn,
 		Error: Error,
 		Debug: Debug,
+		Timer: Timer,
 	}
 }
 
@@ -201,12 +235,16 @@ var LogError *zap.Logger
 // LogDebug - debug日志通道
 var LogDebug *zap.Logger
 
+// LogTimer - 定时任务专用日志通道（timer.log）
+var LogTimer *zap.Logger
+
 // log - 日志结构体
 type log struct {
 	Info  func(data map[string]any, msg ...any)
 	Warn  func(data map[string]any, msg ...any)
 	Error func(data map[string]any, msg ...any)
 	Debug func(data map[string]any, msg ...any)
+	Timer func(data map[string]any, msg ...any)
 }
 
 // Log - 日志
@@ -315,4 +353,27 @@ func Debug(data map[string]any, msg ...any) {
 
 		LogDebug.Debug(cast.ToString(msg[0]), slice...)
 	}
+}
+
+// Timer - 写定时任务专用日志（runtime/logs/<日期>/timer.log）
+// 与 Info 同口径，但输出到独立的 LogTimer 通道，不污染 info.log。
+func Timer(data map[string]any, msg ...any) {
+	if len(msg) == 0 {
+		msg = append(msg, "timer")
+	}
+	if LogTimer == nil || len(data) == 0 {
+		return
+	}
+
+	keys := make([]string, 0, len(data))
+	for key := range data {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+
+	slice := make([]zap.Field, 0, len(keys))
+	for _, key := range keys {
+		slice = append(slice, zap.Any(key, data[key]))
+	}
+	LogTimer.Info(cast.ToString(msg[0]), slice...)
 }

@@ -38,9 +38,10 @@ import (
 
 // 审核状态取值（内容表 audit 字段）
 const (
-	AuditPending = 0 // 待审核
-	AuditPassed  = 1 // 审核通过
-	AuditReject  = 2 // 审核未通过
+	AuditPending  = 0 // 待审核
+	AuditPassed   = 1 // 审核通过
+	AuditReject   = 2 // 审核未通过
+	AuditReviewing = 3 // 复审中（被驳回后重新编辑提交，转人工复核）
 )
 
 // contentAuditSwitch 读取某个内容模块的审核开关（config 表 json.audit）
@@ -99,6 +100,27 @@ func auditForUpdate(auditSwitch bool, draft bool, prevDraft bool, prevAudit int)
 		return AuditPending, true
 	}
 
-	// 已有内容二次编辑：原本就是待审核的显式写回，其余（已通过 / 未通过）沿用原状态
+	// 被驳回后重新编辑提交：转入复审队列（3），由后台复核后再决定通过 / 驳回。
+	// 原行为是「沿用驳回状态」，作者改完仍旧是不可见；改成复审中后，后台审核工作台
+	// 能按 audit=3 捞出这些条目，形成「驳回 → 修改 → 复审 → 定案」的闭环。
+	if prevAudit == AuditReject {
+		return AuditReviewing, true
+	}
+
+	// 已有内容二次编辑：原本就是待审核的显式写回，其余（已通过）沿用原状态
 	return AuditPending, prevAudit == AuditPending
+}
+
+// AuditOnResubmit - 被驳回后重新编辑提交时应写入的审核状态
+//
+// 供尚未接入 auditForUpdate 的调用方（如独立的申诉入口）显式使用：
+//   - prevAudit == AuditReject（2）→ AuditReviewing（3），进入复审队列；
+//   - 其余状态原样返回，由调用方决定是否覆盖。
+//
+// 与 auditForUpdate 里的「驳回 → 复审」分支保持同一口径，避免两处判定漂移。
+func AuditOnResubmit(prevAudit int) int {
+	if prevAudit == AuditReject {
+		return AuditReviewing
+	}
+	return prevAudit
 }

@@ -1,5 +1,12 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.1.7
+
+### 新增
+
+- 安全中心新增一致性审计、复审工作台、Webhook、备份迁移
+- 定时任务执行记录写入专用日志 timer.log（runtime/logs），每 3 天清理一次过期日志
+
 ## INIS-cms v1.1.6
 
 ### 新增
@@ -61,6 +68,7 @@
 
 ### 修复
 
+- 移除分类可见范围排查用的 debug 刷屏日志
 - 修复 Windows 压缩的中文文件名 zip 导入文档乱码与入库失败
 - 移除未启用的权限点 `cost` 字段，后台不再展示与提交
 - 修复权限规则页分组视图热更新时的 undefined 渲染报错

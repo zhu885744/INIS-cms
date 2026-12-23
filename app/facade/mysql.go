@@ -982,6 +982,23 @@ func (this *ModelStruct) Page(page ...any) *ModelStruct {
 	return this
 }
 
+// Cursor - 游标分页条件（语义封装，内部复用 IWhere 的 $gt / $lt）
+//
+// dir 为 asc（默认）时追加 field > value，desc 时追加 field < value；
+// 与 Page/Limit 完全独立，不改动既有分页行为。field 走白名单校验，
+// value 为空时不追加条件，避免误把全表过滤成空集。
+func (this *ModelStruct) Cursor(field string, value any, dir string) *ModelStruct {
+	name := sanitizeColumn(field)
+	if name == "" || utils.Is.Empty(value) {
+		return this
+	}
+	op := "$gt"
+	if strings.EqualFold(strings.TrimSpace(dir), "desc") {
+		op = "$lt"
+	}
+	return this.IWhere(map[string]any{name: map[string]any{op: value}})
+}
+
 // Field - 查询字段范围
 func (this *ModelStruct) Field(args ...any) *ModelStruct {
 

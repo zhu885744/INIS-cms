@@ -137,6 +137,10 @@ func InitTable() {
 		// 续期不再单独建表：档位分别挂在 badges.renew / decorations.renew 上（见 model/renew-plan.go）
 		{"IntegralCard", InitIntegralCard},
 		{"RewardCard", InitRewardCard},
+		// 运维增强：任务执行日志 / 审核留痕 / Webhook 订阅与投递记录
+		{"AuditQueue", InitAuditQueue},
+		{"Webhook", InitWebhook},
+		{"WebhookDelivery", InitWebhookDelivery},
 	}
 
 	for _, item := range allow {

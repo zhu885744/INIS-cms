@@ -3,6 +3,7 @@ package timer
 import (
 	"fmt"
 	"inis/app/facade"
+	"inis/app/middleware"
 	"inis/app/model"
 	"sync"
 	"time"
@@ -74,17 +75,32 @@ func Run() {
 // 一旦 DB / Cache 尚未就绪（如安装向导刚写完配置、任务抢在初始化完成前执行），
 // 整个进程会直接退出（现象：打印完「服务已启动」立刻 SIGSEGV）。
 // 维护任务本身幂等，失败下次启动会重试，不能让服务跟着一起挂掉。
+//
+// 执行结果统一写定时任务专用日志（facade.Log.Timer → runtime/logs/<日期>/timer.log），
+// 带 task / status / cost_ms 字段；成功与失败/panic 都记在同一份 timer.log，不污染 info.log。
 func runSafely(name string, fn func()) {
+	startedAt := time.Now()
+
 	defer func() {
-		if err := recover(); err != nil {
+		endedAt := time.Now()
+		cost := endedAt.Sub(startedAt).Milliseconds()
+		if recovered := recover(); recovered != nil {
 			if facade.Log != nil {
+				facade.Log.Timer(map[string]any{
+					"task": name, "status": "panic", "cost_ms": cost, "error": fmt.Sprintf("%v", recovered),
+				}, "定时任务执行失败")
 				facade.Log.Error(map[string]any{
-					"task":  name,
-					"error": err,
-				}, "启动维护任务发生panic，已跳过")
+					"task": name, "error": recovered,
+				}, "定时任务执行发生panic")
 			} else {
-				fmt.Printf("启动维护任务 %s 发生panic：%v\n", name, err)
+				fmt.Printf("定时任务 %s 执行失败：%v\n", name, recovered)
 			}
+			return
+		}
+		if facade.Log != nil {
+			facade.Log.Timer(map[string]any{
+				"task": name, "status": "success", "cost_ms": cost,
+			}, "定时任务执行完成")
 		}
 	}()
 
@@ -118,6 +134,7 @@ func start() {
 	})
 
 	Log.Run()
+	LogClean.Run()
 	Device.Run()
 	Ban.Run()
 	Notification.Run()
@@ -129,6 +146,9 @@ func start() {
 
 	// 定时系统通知任务：每分钟检查一次到期的预约推送
 	every("notification-jobs", time.Minute, func() { model.ProcessPendingNotificationJobs() })
+
+	// QPS 自动解封：原为 qps.go 内 5 分钟裸 ticker，现纳入统一调度（锁 key qps:auto_unban 保持不变）
+	every("qps-auto-unban", 5*time.Minute, func() { middleware.QpsAutoUnbanTick() })
 
 	if Timer != nil {
 		Timer.Start()
