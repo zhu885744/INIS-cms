@@ -1,5 +1,12 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.1.8
+
+### 优化
+
+- 优化了默认主题mellow个人资料页 UI
+
+
 ## INIS-cms v1.1.7
 
 ### 新增

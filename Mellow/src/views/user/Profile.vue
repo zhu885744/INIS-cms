@@ -5,9 +5,12 @@
       <div class="profile-col">
         <section class="card card-pad">
           <header class="block-head">
-            <h2 class="block-title">头像</h2>
+            <span class="block-icon" aria-hidden="true"><i class="bi bi-person-bounding-box" /></span>
+            <div class="block-head-text">
+              <h2 class="block-title">头像</h2>
+              <p class="block-desc">上传后可拖动、缩放裁切，圆形区域即最终展示效果</p>
+            </div>
           </header>
-          <p class="block-desc">上传后可拖动、缩放裁切，圆形区域即最终展示效果</p>
 
           <div class="avatar-top">
             <div class="avatar-preview">
@@ -49,7 +52,7 @@
                 <button
                   v-if="form.avatar"
                   type="button"
-                  class="btn btn-sm btn-ghost"
+                  class="btn btn-sm btn-ghost remove-avatar"
                   :disabled="uploading"
                   @click="removeAvatar"
                 >
@@ -82,9 +85,14 @@
                 class="preset-item"
                 :class="{ 'is-selected': form.avatar === url }"
                 :title="`默认头像 ${idx + 1}`"
+                :aria-label="`默认头像 ${idx + 1}`"
+                :aria-pressed="form.avatar === url"
                 @click="selectDefaultAvatar(url)"
               >
                 <img :src="thumbUrl(url, 112)" :alt="`默认头像 ${idx + 1}`" loading="lazy" decoding="async" />
+                <span v-if="form.avatar === url" class="preset-check" aria-hidden="true">
+                  <i class="bi bi-check-lg" />
+                </span>
               </button>
             </div>
           </div>
@@ -93,21 +101,25 @@
         <!-- 主页封面（存 users.json.cover）：自定义图片 / 自定义颜色 二选一，用户主页顶部横幅使用 -->
         <section class="card card-pad">
           <header class="block-head">
-            <h2 class="block-title">主页封面</h2>
+            <span class="block-icon" aria-hidden="true"><i class="bi bi-image" /></span>
+            <div class="block-head-text">
+              <h2 class="block-title">主页封面</h2>
+              <p class="block-desc">显示在你的个人主页顶部，图片会按 3:1 裁切</p>
+            </div>
             <button v-if="hasCover" type="button" class="btn btn-xs btn-ghost" @click="clearCover">
               <i class="bi bi-arrow-counterclockwise" aria-hidden="true" /> 恢复默认
             </button>
           </header>
-          <p class="block-desc">显示在你的个人主页顶部，图片会按 3:1 裁切</p>
 
           <!-- 封面类型：图片 / 颜色 -->
-          <div class="cover-mode">
+          <div class="cover-mode" role="group" aria-label="封面类型">
             <button
               v-for="m in COVER_MODES"
               :key="m.key"
               type="button"
               class="cover-mode-item"
               :class="{ 'is-active': coverMode === m.key }"
+              :aria-pressed="coverMode === m.key"
               @click="switchCoverMode(m.key)"
             >
               <i :class="m.icon" aria-hidden="true" /> {{ m.label }}
@@ -125,7 +137,7 @@
                 decoding="async"
               />
               <div v-else class="cover-empty">
-                <i class="bi bi-image" aria-hidden="true" />
+                <span class="cover-empty-icon" aria-hidden="true"><i class="bi bi-image" /></span>
                 <span>未设置封面，将使用主题色渐变</span>
               </div>
               <span v-if="form.cover" class="cover-ratio">3:1</span>
@@ -160,6 +172,7 @@
               <span class="cover-color-hex">{{ coverColorValue }}</span>
             </div>
             <div class="cover-color-row">
+              <span class="cover-color-label">主题色</span>
               <ColorPicker v-model="form.coverColor" :show-alpha="false" :presets="COVER_COLOR_PRESETS" />
             </div>
             <p class="hint">用取色器或直接填色值都可以；保存修改后生效。</p>
@@ -179,82 +192,113 @@
       <div class="profile-col">
         <section class="card card-pad">
           <header class="block-head">
-            <h2 class="block-title">个人信息</h2>
+            <span class="block-icon" aria-hidden="true"><i class="bi bi-card-text" /></span>
+            <div class="block-head-text">
+              <h2 class="block-title">个人信息</h2>
+              <p class="block-desc">这些内容会展示在你的个人主页</p>
+            </div>
           </header>
-          <p class="block-desc">这些内容会展示在你的个人主页</p>
 
-          <form id="profile-form" novalidate @submit.prevent="save">
-            <div class="form-item">
-              <label class="form-label" for="profile-nickname">昵称</label>
-              <FormInput
-                id="profile-nickname"
-                v-model="form.nickname"
-                placeholder="请输入昵称"
-                maxlength="20"
-                autocomplete="nickname" />
-            </div>
+          <form id="profile-form" class="profile-form" novalidate @submit.prevent="save">
+            <div class="form-section">
+              <h3 class="form-section-title"><i class="bi bi-person-lines-fill" aria-hidden="true" /> 基础资料</h3>
+              <div class="form-item">
+                <label class="form-label" for="profile-nickname">昵称</label>
+                <FormInput
+                  id="profile-nickname"
+                  v-model="form.nickname"
+                  placeholder="请输入昵称"
+                  maxlength="20"
+                  autocomplete="nickname" />
+              </div>
 
-            <div class="form-item">
-              <label class="form-label">性别</label>
-              <div class="radio-row">
-                <label class="radio-item"><FormRadio v-model="form.gender" :value="1" /> 男</label>
-                <label class="radio-item"><FormRadio v-model="form.gender" :value="2" /> 女</label>
-                <label class="radio-item"><FormRadio v-model="form.gender" :value="0" /> 保密</label>
+              <div class="form-item">
+                <label class="form-label">性别</label>
+                <div class="radio-row">
+                  <label class="radio-item" :class="{ 'is-active': form.gender === 1 }"><FormRadio v-model="form.gender" :value="1" /> 男</label>
+                  <label class="radio-item" :class="{ 'is-active': form.gender === 2 }"><FormRadio v-model="form.gender" :value="2" /> 女</label>
+                  <label class="radio-item" :class="{ 'is-active': form.gender === 0 }"><FormRadio v-model="form.gender" :value="0" /> 保密</label>
+                </div>
+              </div>
+
+              <div class="form-item">
+                <label class="form-label">头衔</label>
+                <!-- 只读展示当前头衔：佩戴 / 卸下 / 换字统一在「我的装扮」里操作 -->
+                <div class="current-title-row">
+                  <span class="current-title-label"><i class="bi bi-award" aria-hidden="true" /> 当前头衔</span>
+                  <!-- 佩戴了装扮头衔时用 TitleBadge 还原后台配色（文字色 / 背景 / 边框 / 发光 / 图标 / 动效） -->
+                  <TitleBadge
+                    v-if="form.title || currentTitlePayload"
+                    :payload="currentTitlePayload || {}"
+                    :text="form.title"
+                  />
+                  <span v-else class="current-title empty">未设置</span>
+                  <RouterLink to="/user/decorations" class="decoration-link">
+                    去更换 <i class="bi bi-chevron-right" aria-hidden="true" />
+                  </RouterLink>
+                </div>
+                <p class="hint">头衔与头像框统一在「我的装扮」中佩戴、卸下。</p>
+              </div>
+
+              <div class="form-item">
+                <label class="form-label" for="profile-desc">个人简介</label>
+                <div class="textarea-wrap">
+                  <FormTextarea
+                    id="profile-desc"
+                    v-model="form.description"
+                    rows="4"
+                    maxlength="200"
+                    placeholder="介绍一下自己吧" />
+                  <div class="char-count" :class="{ 'is-full': form.description.length >= 200 }">
+                    {{ form.description.length }}/200
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="form-item">
-              <label class="form-label">头衔</label>
-              <!-- 只读展示当前头衔：佩戴 / 卸下 / 换字统一在「我的装扮」里操作 -->
-              <div class="current-title-row">
-                <span class="current-title-label">当前头衔</span>
-                <!-- 佩戴了装扮头衔时用 TitleBadge 还原后台配色（文字色 / 背景 / 边框 / 发光 / 图标 / 动效） -->
-                <TitleBadge
-                  v-if="form.title || currentTitlePayload"
-                  :payload="currentTitlePayload || {}"
-                  :text="form.title"
-                />
-                <span v-else class="current-title empty">未设置</span>
-                <RouterLink to="/user/decorations" class="decoration-link">去更换</RouterLink>
+            <div class="form-section">
+              <h3 class="form-section-title"><i class="bi bi-globe2" aria-hidden="true" /> 主页展示</h3>
+              <div class="form-item">
+                <label class="form-label">个人网站</label>
+                <div class="website-row">
+                  <FormInput v-model="form.websiteName" placeholder="网站名称" maxlength="50" aria-label="网站名称" />
+                  <FormInput
+                    v-model="form.websiteUrl"
+                    placeholder="https://blog.example.com"
+                    maxlength="100"
+                    inputmode="url"
+                    aria-label="网站网址" />
+                </div>
+                <p class="hint">展示在你的个人主页上，两项都留空表示不展示</p>
               </div>
-              <p class="hint">头衔与头像框统一在「我的装扮」中佩戴、卸下。</p>
-            </div>
 
-            <div class="form-item">
-              <label class="form-label" for="profile-desc">个人简介</label>
-              <FormTextarea
-                id="profile-desc"
-                v-model="form.description"
-                rows="4"
-                maxlength="200"
-                placeholder="介绍一下自己吧" />
-              <div class="char-count" :class="{ 'is-full': form.description.length >= 200 }">
-                {{ form.description.length }}/200
+              <div class="form-item form-item-last">
+                <label class="form-label">联系方式</label>
+                <div class="contact-readonly">
+                  <div class="contact-tile">
+                    <span class="contact-icon" aria-hidden="true"><i class="bi bi-phone" /></span>
+                    <span class="contact-body">
+                      <span class="contact-label">手机号</span>
+                      <span class="contact-value" :class="{ 'is-empty': !userStore.user?.phone }">
+                        {{ userStore.user?.phone || '未设置' }}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="contact-tile">
+                    <span class="contact-icon" aria-hidden="true"><i class="bi bi-envelope" /></span>
+                    <span class="contact-body">
+                      <span class="contact-label">邮箱</span>
+                      <span class="contact-value" :class="{ 'is-empty': !userStore.user?.email }">
+                        {{ userStore.user?.email || '未设置' }}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <p class="hint">
+                  邮箱和手机号是登录凭证，修改入口在
+                  <RouterLink to="/user/security" class="hint-link">账号安全</RouterLink>
+                </p>
               </div>
-            </div>
-
-            <div class="form-item">
-              <label class="form-label">个人网站</label>
-              <FormInput v-model="form.websiteName" placeholder="网站名称" maxlength="50" />
-              <FormInput
-                v-model="form.websiteUrl"
-                class="website-url"
-                placeholder="https://blog.example.com"
-                maxlength="100"
-                inputmode="url" />
-              <p class="hint">展示在你的个人主页上，两项都留空表示不展示</p>
-            </div>
-
-            <div class="form-item">
-              <label class="form-label">联系方式</label>
-              <div class="contact-readonly">
-                <div class="input is-disabled"><i class="bi bi-phone" aria-hidden="true" /> {{ userStore.user?.phone || '未设置' }}</div>
-                <div class="input is-disabled"><i class="bi bi-envelope" aria-hidden="true" /> {{ userStore.user?.email || '未设置' }}</div>
-              </div>
-              <p class="hint">
-                邮箱和手机号是登录凭证，修改入口在
-                <RouterLink to="/user/security" class="hint-link">账号安全</RouterLink>
-              </p>
             </div>
           </form>
         </section>
@@ -774,32 +818,49 @@ watch(() => userStore.user, (nu) => {
 }
 @media (min-width: 1080px) {
   .profile-layout {
-    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
   }
 }
 
 /* ---------- 区块标题 ---------- */
 .block-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 10px;
-  margin-bottom: 4px;
+  margin-bottom: 16px;
+}
+.block-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 16px;
+}
+.block-head-text {
+  flex: 1;
+  min-width: 0;
 }
 .block-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--text);
 }
 .block-desc {
-  margin: 6px 0 16px;
+  margin: 2px 0 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-muted);
 }
-.block-head + .block-desc {
-  margin-top: 4px;
+.block-head .btn {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 /* ---------- 头像 ---------- */
@@ -809,8 +870,9 @@ watch(() => userStore.user, (nu) => {
   gap: 18px;
   padding: 16px;
   background: var(--bg-muted);
+  background: linear-gradient(135deg, var(--bg-muted), var(--bg-card));
   border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   margin-bottom: 16px;
 }
 .avatar-preview {
@@ -818,10 +880,13 @@ watch(() => userStore.user, (nu) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 96px;
-  height: 96px;
+  width: 106px;
+  height: 106px;
+  padding: 4px;
   border-radius: 50%;
   background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-sm);
 }
 .avatar-controls {
   flex: 1;
@@ -829,23 +894,27 @@ watch(() => userStore.user, (nu) => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 .avatar-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+.remove-avatar:hover {
+  color: var(--danger);
+}
 
 /* ---------- 默认头像 ---------- */
 .preset-section {
-  margin-bottom: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-soft);
 }
 .preset-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-soft);
   margin-bottom: 10px;
@@ -864,7 +933,7 @@ watch(() => userStore.user, (nu) => {
   --preset-size: 56px;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--preset-size));
-  gap: 8px;
+  gap: 10px;
 }
 .preset-item {
   position: relative;
@@ -872,10 +941,9 @@ watch(() => userStore.user, (nu) => {
   height: var(--preset-size);
   padding: 3px;
   background: var(--bg-card);
-  border: 2px solid var(--border);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
   cursor: pointer;
-  overflow: hidden;
   transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
     box-shadow var(--dur-fast) var(--ease);
 }
@@ -895,30 +963,53 @@ watch(() => userStore.user, (nu) => {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
+.preset-check {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  border: 2px solid var(--bg-card);
+  font-size: 10px;
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+}
 
 /* ---------- 主页封面 ---------- */
 .cover-mode {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  margin-bottom: 12px;
-  border-radius: 999px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
   background: var(--bg-muted);
 }
 .cover-mode-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
   border: none;
-  border-radius: 999px;
+  border-radius: calc(var(--radius) - 2px);
   background: transparent;
   color: var(--text-soft);
   font-size: 12px;
   font-family: inherit;
-  line-height: 1.5;
+  line-height: 1;
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 .cover-mode-item:hover {
   color: var(--primary);
@@ -927,7 +1018,7 @@ watch(() => userStore.user, (nu) => {
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 /* 3:1 预览：与个人主页横幅比例一致，所见即所得 */
 .cover-preview {
@@ -938,9 +1029,9 @@ watch(() => userStore.user, (nu) => {
   width: 100%;
   aspect-ratio: 3 / 1;
   max-height: 180px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--bg-muted);
   overflow: hidden;
 }
@@ -950,25 +1041,34 @@ watch(() => userStore.user, (nu) => {
   height: 100%;
   object-fit: cover;
 }
-/* 未设置封面：虚线框 + 说明，明确会回落到主题色渐变（虚线用更弱的浅描边） */
+/* 未设置封面：虚线框 + 主题色渐变，暗示实际会回落到主题主色 */
 .cover-preview.is-empty {
   border-style: dashed;
   border-color: var(--border-soft);
+  background: linear-gradient(135deg, var(--primary-soft), var(--bg-muted) 72%);
 }
 .cover-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   padding: 0 12px;
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-muted);
   text-align: center;
 }
-.cover-empty .bi {
-  font-size: 18px;
-  color: var(--text-light);
+.cover-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--primary);
+  font-size: 15px;
+  box-shadow: var(--shadow-sm);
 }
 /* 比例角标：让用户知道会被裁成 3:1 */
 .cover-ratio {
@@ -981,6 +1081,7 @@ watch(() => userStore.user, (nu) => {
   color: #fff;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
 }
 .cover-actions {
   display: flex;
@@ -1001,9 +1102,22 @@ watch(() => userStore.user, (nu) => {
   color: #fff;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
 }
 .cover-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
   margin-bottom: 8px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.cover-color-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* ---------- 当前头衔：只读展示 ---------- */
@@ -1012,14 +1126,20 @@ watch(() => userStore.user, (nu) => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
 }
 .current-title-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   color: var(--text-muted);
+}
+.current-title-label .bi {
+  color: var(--primary);
 }
 .current-title {
   display: inline-flex;
@@ -1037,36 +1157,97 @@ watch(() => userStore.user, (nu) => {
   font-weight: 400;
 }
 .decoration-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 500;
   color: var(--primary);
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease);
 }
 .decoration-link:hover {
-  text-decoration: underline;
+  background: var(--primary-soft);
+}
+.decoration-link .bi {
+  font-size: 10px;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.decoration-link:hover .bi {
+  transform: translateX(2px);
 }
 
 /* ---------- 表单 ---------- */
+.profile-form .form-section + .form-section {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--border-soft);
+}
+.form-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-soft);
+}
+.form-section-title .bi {
+  font-size: 13px;
+  color: var(--primary);
+}
+.form-item-last {
+  margin-bottom: 0;
+}
 .radio-row {
   display: flex;
-  gap: 16px;
-  padding: 4px 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
 }
 .radio-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-muted);
   font-size: 13px;
   color: var(--text-soft);
   cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
-.radio-item input {
+.radio-item:hover {
+  background: var(--bg-card);
+}
+.radio-item.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-weight: 600;
+}
+.radio-item .form-radio {
+  gap: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.radio-item :deep(.form-radio-input) {
   accent-color: var(--primary);
   cursor: pointer;
 }
+.textarea-wrap {
+  position: relative;
+}
 .char-count {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 11px;
   color: var(--text-muted);
   text-align: right;
@@ -1075,13 +1256,15 @@ watch(() => userStore.user, (nu) => {
 .char-count.is-full {
   color: var(--warning);
 }
-/* 个人网站：名称 + 网址上下两行，第二个输入框留一点间距 */
-.website-url {
-  margin-top: 8px;
+/* 个人网站：网站名称 + 网址同一行，窄屏再叠成两行 */
+.website-row {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+  gap: 8px;
 }
 .hint {
   margin: 6px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--text-muted);
 }
@@ -1094,26 +1277,54 @@ watch(() => userStore.user, (nu) => {
 }
 .contact-readonly {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-/* 只读展示：这两格是 <div>，不是 <input>。
-   .input 的垂直居中原本依赖 <input> 自身的行内居中，div 只会把这一行按 line-height
-   排在盒顶（看起来「偏上」），所以这里手动用 flex 居中。 */
-.input.is-disabled {
+.contact-tile {
   display: flex;
   align-items: center;
-  gap: 6px;
-  /* 只读值可能较长（尤其手机端两列更窄）：保持单行，右侧裁掉，不撑破固定高度 */
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.contact-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--primary);
+  font-size: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.contact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.contact-label {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+.contact-value {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
-  background: var(--bg-muted);
-  color: var(--text-muted);
-  cursor: not-allowed;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
-.input.is-disabled i {
-  flex-shrink: 0;
-  color: var(--text-light);
+.contact-value.is-empty {
+  color: var(--text-muted);
 }
 
 /* ---------- 底部保存条 ---------- */
@@ -1124,18 +1335,19 @@ watch(() => userStore.user, (nu) => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   /* 老浏览器不认 color-mix 时退回实色，避免保存条变透明 */
   background: var(--bg-card);
-  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
   transition: border-color var(--dur-fast) var(--ease);
 }
 .save-bar.is-dirty {
   border-color: var(--accent-ring);
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
 }
 .save-state {
   display: inline-flex;
@@ -1148,8 +1360,18 @@ watch(() => userStore.user, (nu) => {
   white-space: nowrap;
   overflow: hidden;
 }
+.save-state .bi {
+  flex-shrink: 0;
+}
+.save-bar:not(.is-dirty) .save-state .bi {
+  color: var(--success);
+  opacity: 0.85;
+}
 .save-bar.is-dirty .save-state {
   color: var(--primary-deep);
+}
+.save-bar.is-dirty .save-state .bi {
+  color: var(--warning);
 }
 .save-actions {
   display: flex;
@@ -1161,17 +1383,25 @@ watch(() => userStore.user, (nu) => {
 @media (max-width: 768px) {
   .avatar-top {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 14px;
+    text-align: center;
   }
   .avatar-controls {
-    align-items: flex-start;
+    align-items: center;
+    width: 100%;
+  }
+  .avatar-actions {
+    justify-content: center;
   }
   .preset-grid {
     --preset-size: 48px;
   }
 }
 @media (max-width: 640px) {
+  .profile-page .card-pad {
+    padding: 18px 16px;
+  }
   /* 给悬浮 Dock + 凸出的发布圆钮让位（Dock 顶边 68 + 间隙），保存条别被压住 */
   .save-bar {
     bottom: calc(82px + env(safe-area-inset-bottom));
@@ -1179,13 +1409,18 @@ watch(() => userStore.user, (nu) => {
   .save-state {
     font-size: 11px;
   }
-  .contact-readonly {
+  .contact-readonly,
+  .website-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .preset-item,
   .cover-preview.is-color,
+  .cover-mode-item,
+  .radio-item,
+  .decoration-link,
+  .decoration-link .bi,
   .save-bar {
     transition: none;
   }
