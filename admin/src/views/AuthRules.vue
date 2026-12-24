@@ -157,7 +157,7 @@
 
       <div v-if="loading" class="is-loading"><span class="spinner" /> 加载中...</div>
 
-      <div v-else-if="!list.length" class="empty-row">
+      <div v-else-if="!hasRows" class="empty-row">
         <EmptyState :icon="trash ? 'bi bi-trash3' : 'bi bi-shield-check'" :text="emptyText" />
       </div>
 
@@ -497,6 +497,12 @@ const emptyText = computed(() => {
   if (trash.value) return '回收站是空的'
   return '暂无权限规则'
 })
+
+// 空态按当前视图的数据源判断：分组视图取 moduleList，列表视图取 list
+// （分组视图不写 list，误用 list 会在首次进入时把已加载的分组吞成空态）
+const hasRows = computed(() =>
+  viewMode.value === 'module' ? moduleList.value.length > 0 : list.value.length > 0
+)
 
 // ---------- 展示辅助 ----------
 function typeClass(item) {
