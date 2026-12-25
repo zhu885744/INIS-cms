@@ -86,6 +86,9 @@
           <template v-if="loading">
             正在搜索 <span class="result-keyword">{{ submitted }}</span>…
           </template>
+          <template v-else-if="searchError">
+            搜索 <span class="result-keyword">{{ submitted }}</span> 失败
+          </template>
           <template v-else-if="previewMode && results.length">
             预览 <strong>{{ results.length }}</strong> 条与
             <span class="result-keyword">{{ submitted }}</span>
@@ -118,6 +121,15 @@
         </div>
       </div>
 
+      <div v-else-if="searchError" class="card">
+        <EmptyState
+          icon="bi bi-exclamation-triangle"
+          :text="searchError"
+          action-text="重新搜索"
+          @action="retrySearch"
+        />
+      </div>
+
       <div v-else-if="!results.length" class="card">
         <EmptyState icon="bi bi-search" text="没有找到相关内容，换个关键词试试" />
       </div>
@@ -130,6 +142,14 @@
               <i :class="group.icon" /> {{ group.label }}
             </h3>
             <span class="group-count">{{ group.items.length }}</span>
+            <button
+              v-if="moreTypes[group.key]"
+              type="button"
+              class="group-more"
+              @click="changeScope(group.key)"
+            >
+              查看全部 <i class="bi bi-chevron-right" aria-hidden="true" />
+            </button>
           </header>
           <ul class="card result-list" role="listbox" aria-label="搜索结果">
             <li
@@ -192,14 +212,14 @@
  *
  * 由原来的搜索弹窗改成独立页面：
  * - 关键词与搜索范围同步到地址栏（/search?q=xxx&scope=article），可分享、可刷新、可后退；
- * - scope=all 时并行查询全部类型并按「文章 / 页面 / 用户 / 友链 / 动态 / 话题」分组展示，
- *   指定范围时只查该类型；
+ * - scope=all 时一次调用 /api/search/all 取回全部类型并按「文章 / 页面 / 用户 / 友链 / 动态 / 话题」分组展示，
+ *   指定范围时只查该类型（后端已做缓存与并发保护，请求失败给本地重试而不是直接空态）；
  * - 键盘可用：↑↓ 选择、Enter 打开（Enter 在输入框内触发提交，选中项优先）；
- * - 后端接口：search/{article,pages,tags,links,users,moments}（type=common，无需登录）。
+ * - 后端接口：search/{article,pages,tags,links,users,moments,all}（type=common，无需登录）。
  */
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { escapeHtml } from '@/utils/emoji'
+import { escapeHtml, unescapeHtml } from '@/utils/emoji'
 import { parseLiveItem } from '@/utils/livePhoto'
 import FormInput from '@/components/form/FormInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -223,7 +243,7 @@ const SCOPES = [
   { key: 'moments', label: '动态', icon: 'bi bi-chat-square-text', api: 'moments' }
 ]
 
-// 结果分组顺序（scope=all 时的合并顺序，与后端返回的字段命名一致）
+// 结果分组顺序（scope=all 时的合并顺序）
 const GROUP_ORDER = [
   { key: 'article', label: '文章', icon: 'bi bi-file-text' },
   { key: 'page', label: '页面', icon: 'bi bi-file-earmark' },
@@ -262,6 +282,13 @@ const loading = ref(false)
 const results = ref([])
 const history = ref([])
 const selected = ref(-1)
+// 搜索失败文案（限流 429 / 网络异常等）：展示重试入口，不伪装成「没有结果」
+const searchError = ref('')
+// 分组视图里哪些类型后端还有下一页（点击「查看全部」切到该类型范围继续看）
+const moreTypes = ref({})
+
+// 请求序号：快速输入 / 切换范围时丢弃过期的旧响应，避免旧结果覆盖新结果
+let searchSeq = 0
 
 // 输入联想的条数上限：联想阶段只查文章这么几条，
 // 正式搜索（Enter / 点搜索 / 选历史）才按 50 条全量取
@@ -351,11 +378,19 @@ function clearKeyword() {
 }
 
 function resetResults() {
+  searchSeq += 1
   submitted.value = ''
   results.value = []
   selected.value = -1
   previewMode.value = false
+  searchError.value = ''
+  moreTypes.value = {}
   syncQuery('', scope.value)
+}
+
+function retrySearch() {
+  const word = submitted.value || keyword.value.trim()
+  if (word) runSearch(word)
 }
 
 function changeScope(key) {
@@ -398,50 +433,77 @@ function syncQuery(word, nextScope) {
  */
 async function runSearch(word, options = {}) {
   const preview = options?.preview === true
+  const seq = ++searchSeq
   previewMode.value = preview
 
   submitted.value = word
   selected.value = -1
+  searchError.value = ''
+  moreTypes.value = {}
   loading.value = true
   syncQuery(word, scope.value)
 
   try {
     const limit = preview ? PREVIEW_LIMIT : 50
-    const list =
-      scope.value === 'all' ? await searchAll(word, limit) : await searchType(scope.value, word, limit)
+    let list = []
+    let more = {}
+    if (scope.value === 'all') {
+      const result = await searchAll(word, limit)
+      list = result.list
+      more = result.more
+    } else {
+      list = await searchType(scope.value, word, limit)
+    }
+
+    // 过期响应直接丢弃（用户已经输入了新关键词或切换了范围）
+    if (seq !== searchSeq) return
+
     // 补 _index 供键盘选中（分组后仍能定位到扁平数组里的位置）
     results.value = list.map((item, index) => ({ ...item, _index: index }))
+    moreTypes.value = more
     // 历史只记正式搜索：联想阶段的半截词（「搜」「搜索」）不该进搜索历史
     if (!preview && results.value.length) saveHistory(word)
-  } catch {
+  } catch (err) {
+    if (seq !== searchSeq) return
     results.value = []
+    // 后端搜索有独立限流 / 并发保护，超限会返回 429；显式提示并给重试入口
+    searchError.value = err?.msg || '搜索失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (seq === searchSeq) loading.value = false
   }
 }
 
-// 全部范围：并行查询 + 合并去重（话题最多 3 条，避免刷屏）
+// 全部范围：正式搜索走一次 /api/search/all（后端统一做各类型缓存与并发合并），
+// 再按原顺序合并去重（话题最多 3 条，避免刷屏）。
 //
 // limit 小于等于 PREVIEW_LIMIT 时只查文章：那是「输入联想」阶段的调用，
-// 每敲一个字就并发六类 × 50 条既浪费流量也让输入卡顿
+// 每敲一个字就查全类型既浪费流量也让输入卡顿。
 async function searchAll(word, limit = 50) {
   if (limit <= PREVIEW_LIMIT) {
-    return searchType('article', word, limit)
+    return { list: await searchType('article', word, limit), more: {} }
   }
 
-  const [articles, pages, tags, links, users, moments] = await Promise.all([
-    searchType('article', word, limit),
-    searchType('page', word, limit),
-    searchType('tag', word, limit),
-    searchType('links', word, limit),
-    searchType('users', word, limit),
-    searchType('moments', word, limit)
-  ])
-
+  const res = await call('search', 'all', {
+    method: 'GET',
+    params: { keyword: word, page: 1, limit },
+    config: { silent: true }
+  })
+  const data = res.data || {}
   const seen = new Set()
   const merged = []
-  const push = (items, max) => {
-    ;(items || []).slice(0, max || items.length).forEach((item) => {
+  const more = {}
+
+  // 后端分组键 → 前端 scope / _type 命名（page 对应 pages、tag 对应 tags）
+  const push = (frontKey, backendKey, max) => {
+    const payload = data[backendKey] || {}
+    const raw = Array.isArray(payload.data) ? payload.data : []
+    if (payload.has_more) more[frontKey] = true
+
+    const items = raw
+      .slice(0, max || raw.length)
+      .map((item) => ({ ...item, _type: frontKey }))
+
+    items.forEach((item) => {
       // 去重键必须带类型：文章 id=1 与用户 id=1 是两条不同结果，
       // 只用 id 会把后面的整类都吞掉（例如「用户」「友链」全空）
       const dedupeKey = `${item._type}-${item.id}`
@@ -451,14 +513,14 @@ async function searchAll(word, limit = 50) {
     })
   }
 
-  push(articles)
-  push(pages)
-  push(users)
-  push(links)
-  push(moments)
-  push(tags, 3)
+  push('article', 'article')
+  push('page', 'pages')
+  push('users', 'users')
+  push('links', 'links')
+  push('moments', 'moments')
+  push('tag', 'tags', 3)
 
-  return merged
+  return { list: merged, more }
 }
 
 // 按范围查询：scope 是前端命名，api 是后端方法名
@@ -466,22 +528,17 @@ function apiOf(scopeKey) {
   return SCOPES.find((item) => item.key === scopeKey)?.api || scopeKey
 }
 
+// 单类型查询：失败直接抛出，交给 runSearch 统一展示错误与重试入口
 async function searchType(scopeKey, word, limit = 50) {
-  try {
-    // limit 默认 50，是后端单类结果的上限（app/api/controller/search.go 的 searchLimitMax）：
-    // 传更大也会被夹到 50，本页不做翻页，提交时一次取满即可；
-    // 输入联想阶段由 runSearch 传 PREVIEW_LIMIT，只取极少几条
-    const res = await call('search', apiOf(scopeKey), {
-      method: 'GET',
-      params: { keyword: word, page: 1, limit }
-    })
-    // INIS 列表返回：data 可能直接是数组，也可能包在 data.data 里
-    const arr = res.data?.data || res.data
-    if (!Array.isArray(arr)) return []
-    return arr.map((item) => ({ ...item, _type: scopeKey }))
-  } catch {
-    return []
-  }
+  const res = await call('search', apiOf(scopeKey), {
+    method: 'GET',
+    params: { keyword: word, page: 1, limit },
+    config: { silent: true }
+  })
+  // data 可能是数组，也可能包在 data.data 里
+  const payload = res.data
+  const arr = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : []
+  return arr.map((item) => ({ ...item, _type: scopeKey }))
 }
 
 // ---------- 结果展示 ----------
@@ -502,7 +559,7 @@ function titleText(item) {
 
 // 纯文本标题（用于 img 的 alt / 无障碍）
 function titlePlain(item) {
-  return stripTags(titleText(item))
+  return unescapeHtml(stripTags(titleText(item)))
 }
 
 function stripTags(text) {
@@ -611,17 +668,17 @@ function metaOf(item) {
 }
 
 /**
- * 搜索结果安全化：整体转义，只放行后端注入的 `<mark>` 高亮
+ * 搜索结果安全化：只放行后端注入的 `<mark>` 高亮
  *
- * 后端 search.go 的 highlightResult 只在命中处加 <mark>/</mark>，其余全是用户内容
- * （标题 / 摘要 / 动态正文 / 简介），且后端不做 XSS 清洗，所以必须在渲染前转义，
- * 否则一条 `<img src=x onerror=...>` 的动态被别人搜到就会执行。
+ * 后端 search.go 现在会先对字段做 HTML 转义再包 `<mark>`；这里先反转义再统一转义：
+ * - 后端已转义时：反转义回原文再转义，不会出现 `&amp;lt;` 这样的双重转义；
+ * - 兜底旧后端 / 未转义字段：仍会整体转义，避免 `<img onerror>` 之类内容执行。
  */
 function safeHtml(text) {
-  return escapeHtml(text).replace(/&lt;(\/?mark)&gt;/g, '<$1>')
+  return escapeHtml(unescapeHtml(String(text ?? ''))).replace(/&lt;(\/?mark)&gt;/g, '<$1>')
 }
 
-// 截断带 <mark> 高亮的文本（保留标签闭合，避免截断破坏高亮）
+// 截断带 <mark> 高亮的文本（保留标签闭合，避免截断破坏高亮；同时避免把 HTML 实体切成半截）
 function truncateHtml(text, max = 100) {
   if (!text) return ''
   const plain = text.replace(/<[^>]*>/g, '')
@@ -645,6 +702,8 @@ function truncateHtml(text, max = 100) {
     out += text[i]
     count++
   }
+  // 截断位置可能落在 &amp; / &lt; 这类实体中间，去掉未闭合的实体尾巴
+  out = out.replace(/&[#a-zA-Z0-9]*$/, '')
   while (open-- > 0) out += '</mark>'
   return `${out}...`
 }
@@ -1084,6 +1143,30 @@ onMounted(() => {
   font-size: 11px;
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
+}
+/* 分组还有下一页时：切到该类型范围看更多 */
+.group-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.group-more:hover {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+}
+.group-more .bi {
+  font-size: 10px;
 }
 
 .result-list {

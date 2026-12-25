@@ -464,7 +464,7 @@ func (this *Users) changePassword(ctx *gin.Context) {
 
 	var token string
 	var valid int64
-	if sid, expire, err := facade.SessionLogin(user.Id, utils.Hash.Sum32(hashed), ctx.ClientIP(), ctx.Request.UserAgent()); err != nil {
+	if sid, expire, err := facade.SessionLogin(user.Id, utils.Hash.Sum32(hashed), ctx.ClientIP(), ctx.Request.UserAgent(), "改密后重新登录"); err != nil {
 		facade.Log.Error(map[string]any{"error": err.Error(), "uid": user.Id}, "改密后签发新会话失败")
 	} else {
 		token, valid = sid, expire

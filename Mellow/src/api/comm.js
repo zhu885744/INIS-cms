@@ -9,6 +9,15 @@ export const getSocketStatus = () =>
 export const getMyTrend = (days = 7) =>
   call('comm', 'my-trend', { method: 'GET', params: { days }, config: { silent: true } })
 
+// ===== 登录会话管理（安全页 /user/security「登录会话」模块） =====
+// 列表：{ list: [{ id, current, device, login_time, last_active, ip, method }], max_sessions, single_login }
+export const getMySessions = () =>
+  call('comm', 'sessions', { method: 'GET', config: { silent: true, dedupe: false } })
+
+// 踢出登录会话：传 { id } 踢单条，传 { all: true } 踢出除当前会话外的全部
+export const kickSession = (data) =>
+  call('comm', 'session-kick', { method: 'POST', data })
+
 /**
  * 获取服务器 unix 时间戳（用于加密盐派生）
  * 接口路径为 /dev/info/time（不带 /api 前缀，属于 dev 类接口）

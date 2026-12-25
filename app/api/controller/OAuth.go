@@ -814,7 +814,7 @@ func (this *OAuth) loginResult(ctx *gin.Context, uid int, extra facade.H) bool {
 	}
 
 	// 签发服务端会话（Redis）：与密码登录、验证码登录同一套
-	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent())
+	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent(), "第三方登录")
 	if err != nil {
 		facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "创建登录会话失败")
 		this.json(ctx, nil, facade.Lang(ctx, "登录失败，请稍后重试！"), 500)

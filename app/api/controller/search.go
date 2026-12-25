@@ -1,11 +1,11 @@
 package controller
 
 import (
+	"context"
 	"inis/app/facade"
 	"inis/app/model"
 	// 触发 mysql_like 后端在 init() 里注册到 facade；控制器只依赖 facade 抽象
 	_ "inis/app/search"
-	"math"
 	"regexp"
 	"strings"
 
@@ -22,6 +22,9 @@ const (
 	searchLimitDefault = 10
 	// searchLimitMax - 单类结果每页上限（limit 传 10000 会把整表拉出来）
 	searchLimitMax = 50
+	// searchAllDefaultLimit - 全局搜索未传 limit 时的默认值
+	// 旧实现沿用单类默认 10，perTypeLimit = limit/6 后每类只剩 1 条；全局搜索给 30（每类 5 条）
+	searchAllDefaultLimit = 30
 )
 
 // Search - 搜索控制器
@@ -76,41 +79,84 @@ func clampSearchPage(page, limit int) (int, int) {
 
 // parseSearchArgs - 统一解析搜索入口的关键词与分页参数
 //
+// defaultLimit 可选：全局搜索（all）未传 limit 时使用单独默认值（每类更均衡）。
 // ok=false 表示已经写过 400 响应，调用方直接 return 即可。
-func (this *Search) parseSearchArgs(ctx *gin.Context) (keyword string, page, limit int, ok bool) {
+func (this *Search) parseSearchArgs(ctx *gin.Context, defaultLimit ...int) (keyword string, page, limit int, fields string, ok bool) {
+	limitDefault := searchLimitDefault
+	if len(defaultLimit) > 0 && defaultLimit[0] > 0 {
+		limitDefault = defaultLimit[0]
+	}
+
 	params := this.params(ctx, map[string]any{
 		"keyword": "",
 		"page":    1,
-		"limit":   searchLimitDefault,
+		"limit":   limitDefault,
 	})
 
 	keyword, _ = normalizeSearchKeyword(cast.ToString(params["keyword"]))
 	if keyword == "" {
 		this.json(ctx, nil, facade.Lang(ctx, "搜索关键词不能为空！"), 400)
-		return "", 0, 0, false
+		return "", 0, 0, "", false
 	}
 
 	page, limit = clampSearchPage(cast.ToInt(params["page"]), cast.ToInt(params["limit"]))
-	return keyword, page, limit, true
+	return keyword, page, limit, cast.ToString(params["fields"]), true
 }
 
-// searchTable - 兼容内部调用的薄包装
+// escapeSearchHTML - 搜索文本的 HTML 转义
 //
-// 真正的查询逻辑已迁到 app/search 的 mysql_like 后端，控制器统一走 facade.Current()；
-// 保留本函数只为了兼容可能的包内调用，避免调用方直接依赖具体后端。
-func searchTable(kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) ([]map[string]any, int64) {
-	rows, count, _ := facade.Current().Search(kind, term, fields, extraWhere, order, page, limit)
-	return rows, count
+// 结果字段会被 `<mark>` 高亮后原样返回给前端（很多主题直接 v-html 渲染），
+// 用户内容里的标签必须先转义，否则一条 `<img onerror=...>` 的动态被别人搜到就会执行。
+// 转义表与 Mellow 的 escapeHtml 保持一致，前端再做转义时不会出现双重转义。
+func escapeSearchHTML(text string) string {
+	replacer := strings.NewReplacer(
+		"&", "&amp;",
+		"<", "&lt;",
+		">", "&gt;",
+		`"`, "&quot;",
+		"'", "&#39;",
+	)
+	return replacer.Replace(text)
+}
+
+// compileHighlightRegexp 编译大小写不敏感的关键词匹配正则（关键词已 HTML 转义后传入）
+func compileHighlightRegexp(keyword string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)` + regexp.QuoteMeta(keyword))
 }
 
 // highlightKeyword 关键词高亮（大小写不敏感）
+//
+// 先转义 HTML 再包裹 `<mark>`：返回内容可以安全交给前端 v-html。
+// 关键词同样做 HTML 转义后再参与匹配，保证含 `&` / `<` 等字符的关键词能命中转义后的文本。
 func (this *Search) highlightKeyword(text string, keyword string) string {
 	if text == "" || keyword == "" {
-		return text
+		return escapeSearchHTML(text)
 	}
-	// 转义正则特殊字符；(?i) 让英文关键词大小写都能命中
+
+	escapedText := escapeSearchHTML(text)
+	escapedKeyword := escapeSearchHTML(keyword)
+	if escapedKeyword == "" {
+		return escapedText
+	}
+
+	re := compileHighlightRegexp(escapedKeyword)
+	return re.ReplaceAllString(escapedText, `<mark>$0</mark>`)
+}
+
+// findFoldByteIndex 在原串中按大小写不敏感查找关键词，返回原始字节下标（找不到返回 -1）
+//
+// 用正则的 FindStringIndex 直接在原串定位，避免 strings.ToLower 改变个别 Unicode 字符长度后
+// 字节偏移与原文对不上的问题。
+func findFoldByteIndex(text, keyword string) int {
+	if text == "" || keyword == "" {
+		return -1
+	}
 	re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(keyword))
-	return re.ReplaceAllString(text, `<mark>$0</mark>`)
+	loc := re.FindStringIndex(text)
+	if len(loc) < 2 {
+		return -1
+	}
+	return loc[0]
 }
 
 // 搜索结果「内容预览」用的清理规则（见 cleanSearchText）
@@ -158,7 +204,7 @@ func searchSnippetWindow(content, keyword string, size int) string {
 
 	index := -1
 	if keyword != "" {
-		if byteIndex := strings.Index(strings.ToLower(content), strings.ToLower(keyword)); byteIndex >= 0 {
+		if byteIndex := findFoldByteIndex(content, keyword); byteIndex >= 0 {
 			index = len([]rune(content[:byteIndex]))
 		}
 	}
@@ -204,7 +250,7 @@ func (this *Search) snippetKeyword(content string, keyword string, before, after
 	// 用字节索引定位，再换算成 rune 索引，避免把多字节字符切坏
 	index := -1
 	if keyword != "" {
-		if byteIndex := strings.Index(strings.ToLower(text), strings.ToLower(keyword)); byteIndex >= 0 {
+		if byteIndex := findFoldByteIndex(text, keyword); byteIndex >= 0 {
 			index = len([]rune(text[:byteIndex]))
 		}
 	}
@@ -238,8 +284,8 @@ func (this *Search) highlightResult(data []map[string]any, keyword string) []map
 		return data
 	}
 
-	// 需要高亮的字段
-	highlightFields := []string{"title", "content", "abstract", "description", "name", "nickname"}
+	// 需要高亮的字段（这些字段同时会做 HTML 转义，直接输出给前端 v-html 是安全的）
+	highlightFields := []string{"title", "content", "abstract", "description", "name", "nickname", "tags", "location"}
 
 	for _, item := range data {
 		for _, field := range highlightFields {
@@ -298,7 +344,12 @@ func (this *Search) pickSearchFields(kind string, fields []string, def []string)
 }
 
 // processSearchResult 处理搜索结果
-func (this *Search) processSearchResult(items any, count int64, limit int, searchType string, keyword ...string) map[string]interface{} {
+//
+// 响应保留 count / page 字段兼容旧前端：
+//   - count 为本页返回条数（后端已去掉全表精确 COUNT）；
+//   - page 为当前页码（不再表示总页数）；
+//   - has_more 表示后面还有没有下一页。
+func (this *Search) processSearchResult(items any, hasMore bool, limit, page int, searchType string, keyword ...string) map[string]interface{} {
 	var data []map[string]any
 
 	// 内容预览要从正文里截，这里先把关键词取出来
@@ -418,12 +469,17 @@ func (this *Search) processSearchResult(items any, count int64, limit int, searc
 	if limit < 1 {
 		limit = searchLimitDefault
 	}
+	if page < 1 {
+		page = 1
+	}
 
 	return map[string]interface{}{
-		"data":  data,
-		"count": count,
-		"page":  math.Ceil(float64(count) / float64(limit)),
-		"type":  searchType,
+		"data":     data,
+		"count":    len(data),
+		"page":     page,
+		"has_more": hasMore,
+		"keyword":  word,
+		"type":     searchType,
 	}
 }
 
@@ -530,6 +586,15 @@ func (this *Search) IGET(ctx *gin.Context) {
 		"moments": this.moments,
 		"all":     this.all,
 	}
+	// 搜索专用保护（按 IP 限速 + 全局并发上限），仅对真实搜索方法生效；
+	// 未知方法仍走原来的 405，不消耗搜索额度。
+	if _, ok := allow[method]; ok {
+		release, admitted := this.searchGuard(ctx)
+		if !admitted {
+			return
+		}
+		defer release()
+	}
 	err := this.call(allow, method, ctx)
 
 	if err != nil {
@@ -572,92 +637,78 @@ func (this *Search) INDEX(ctx *gin.Context) {
 
 // article - 文章搜索
 func (this *Search) article(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchArticle(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchArticle(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
 // pages - 页面搜索
 func (this *Search) pages(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchPages(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchPages(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
 // tags - 标签搜索
 func (this *Search) tags(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchTags(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchTags(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
 // users - 用户搜索
 func (this *Search) users(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchUsers(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchUsers(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
 // links - 友链搜索
 func (this *Search) links(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchLinks(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchLinks(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
 // moments - 动态搜索
 func (this *Search) moments(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, fields, ok := this.parseSearchArgs(ctx)
 	if !ok {
 		return
 	}
 
-	result := this.searchMoments(keyword, page, limit, cast.ToString(ctx.Query("fields")))
-	result["keyword"] = keyword
-
+	result := this.searchMoments(keyword, page, limit, fields)
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
-// all - 全局搜索
+// all - 全局搜索（未传 limit 时用更均衡的默认值 30，每类 5 条）
 func (this *Search) all(ctx *gin.Context) {
-	keyword, page, limit, ok := this.parseSearchArgs(ctx)
+	keyword, page, limit, _, ok := this.parseSearchArgs(ctx, searchAllDefaultLimit)
 	if !ok {
 		return
 	}
 
 	result := this.searchAll(keyword, page, limit)
-	result["keyword"] = keyword
-
 	this.json(ctx, result, facade.Lang(ctx, "搜索成功！"), 200)
 }
 
@@ -668,9 +719,14 @@ func (this *Search) searchArticle(keyword string, page, limit int, fields ...str
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("article", fields, []string{"title", "content", "abstract", "tags"})
 
-	rows, count, _ := facade.Current().Search("article", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
-
-	return this.processSearchResult(rows, count, limit, "article", word)
+	return this.cachedSearch("article", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "article", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("article", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "article", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "article", word), true
+	})
 }
 
 // searchPages - 搜索独立页面（独立页面没有草稿概念，只看审核状态）
@@ -678,9 +734,14 @@ func (this *Search) searchPages(keyword string, page, limit int, fields ...strin
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("pages", fields, []string{"title", "content", "key"})
 
-	rows, count, _ := facade.Current().Search("pages", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
-
-	return this.processSearchResult(rows, count, limit, "pages", word)
+	return this.cachedSearch("pages", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "pages", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("pages", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "pages", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "pages", word), true
+	})
 }
 
 // searchTags - 搜索标签
@@ -688,9 +749,14 @@ func (this *Search) searchTags(keyword string, page, limit int, fields ...string
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("tags", fields, []string{"name", "description"})
 
-	rows, count, _ := facade.Current().Search("tags", term, searchFields, nil, "create_time desc", page, limit)
-
-	return this.processSearchResult(rows, count, limit, "tags", word)
+	return this.cachedSearch("tags", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "tags", term, searchFields, nil, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("tags", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "tags", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "tags", word), true
+	})
 }
 
 // searchUsers - 搜索用户
@@ -703,15 +769,50 @@ func (this *Search) searchTags(keyword string, page, limit int, fields ...string
 func (this *Search) searchUsers(keyword string, page, limit int, fields ...string) map[string]interface{} {
 	word, term := normalizeSearchKeyword(keyword)
 
+	// 用原始关键词判断是否用户号：term 是带 % 的 LIKE 模式串，永远不可能是纯数字
+	numericQuery := isUserNoQuery(word)
 	defaults := []string{"nickname", "email", "description", "title"}
-	if isUserNoQuery(term) {
+	if numericQuery {
 		defaults = append(defaults, "user_no")
 	}
 	searchFields := this.pickSearchFields("users", fields, defaults)
 
-	rows, count, _ := facade.Current().Search("users", term, searchFields, map[string]any{"status": 0}, "create_time desc", page, limit)
+	// 客户端显式传 fields=user_no 也不能绕过「仅纯数字才搜用户号」的限制：
+	// 非数字查询一律移除 user_no，移除后为空则回退默认字段。
+	if !numericQuery {
+		searchFields = withoutSearchField(searchFields, "user_no")
+		if len(searchFields) == 0 {
+			searchFields = []string{"nickname", "email", "description", "title"}
+		}
+	}
 
-	return this.processSearchResult(rows, count, limit, "users", word)
+	return this.cachedSearch("users", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "users", term, searchFields, map[string]any{"status": 0}, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("users", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "users", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "users", word), true
+	})
+}
+
+// withoutSearchField 从字段列表里移除指定列（保持原顺序）
+func withoutSearchField(fields []string, target string) []string {
+	result := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if field != target {
+			result = append(result, field)
+		}
+	}
+	return result
+}
+
+// logSearchError 记录搜索后端失败（响应仍按旧行为返回空结果，但不再静默吞掉）
+func (this *Search) logSearchError(kind string, err error) {
+	facade.Log.Error(map[string]any{
+		"kind":  kind,
+		"error": err.Error(),
+	}, "搜索查询失败")
 }
 
 // isUserNoQuery - 关键词像不像用户号：6 ~ 12 位纯数字
@@ -735,9 +836,14 @@ func (this *Search) searchLinks(keyword string, page, limit int, fields ...strin
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("links", fields, []string{"nickname", "description", "url"})
 
-	rows, count, _ := facade.Current().Search("links", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
-
-	return this.processSearchResult(rows, count, limit, "links", word)
+	return this.cachedSearch("links", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "links", term, searchFields, map[string]any{"audit": 1}, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("links", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "links", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "links", word), true
+	})
 }
 
 // searchMoments - 搜索动态
@@ -747,12 +853,21 @@ func (this *Search) searchMoments(keyword string, page, limit int, fields ...str
 	word, term := normalizeSearchKeyword(keyword)
 	searchFields := this.pickSearchFields("moments", fields, []string{"content", "location"})
 
-	rows, count, _ := facade.Current().Search("moments", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
-
-	return this.processSearchResult(rows, count, limit, "moments", word)
+	return this.cachedSearch("moments", word, searchFields, page, limit, func(ctx context.Context) (map[string]interface{}, bool) {
+		rows, hasMore, err := facade.Current().Search(ctx, "moments", term, searchFields, map[string]any{"audit": 1, "status": 1}, "create_time desc", page, limit)
+		if err != nil {
+			this.logSearchError("moments", err)
+			return this.processSearchResult([]map[string]any{}, false, limit, page, "moments", word), false
+		}
+		return this.processSearchResult(rows, hasMore, limit, page, "moments", word), true
+	})
 }
 
 // searchAll - 全局搜索
+//
+// 各类型结果分别走缓存；相同子查询的并发请求会通过 cachedSearch 合并为一次数据库查询。
+// 本方法内部按顺序逐个类型查询（不并发）：避免一次全局搜索同时占用 6 个数据库连接。
+// total 为本次各类型返回条数之和（不再做全表 COUNT）。
 func (this *Search) searchAll(keyword string, page, limit int) map[string]interface{} {
 	perTypeLimit := limit / 6
 	if perTypeLimit < 1 {
@@ -766,14 +881,28 @@ func (this *Search) searchAll(keyword string, page, limit int) map[string]interf
 	linksResult := this.searchLinks(keyword, page, perTypeLimit)
 	momentsResult := this.searchMoments(keyword, page, perTypeLimit)
 
+	results := []map[string]interface{}{
+		articleResult, pagesResult, tagsResult, usersResult, linksResult, momentsResult,
+	}
+	total := cast.ToInt64(0)
+	hasMore := false
+	for _, item := range results {
+		total += cast.ToInt64(item["count"])
+		if cast.ToBool(item["has_more"]) {
+			hasMore = true
+		}
+	}
+
 	return map[string]interface{}{
-		"article": articleResult,
-		"pages":   pagesResult,
-		"tags":    tagsResult,
-		"users":   usersResult,
-		"links":   linksResult,
-		"moments": momentsResult,
-		"total":   cast.ToInt64(articleResult["count"]) + cast.ToInt64(pagesResult["count"]) + cast.ToInt64(tagsResult["count"]) + cast.ToInt64(usersResult["count"]) + cast.ToInt64(linksResult["count"]) + cast.ToInt64(momentsResult["count"]),
-		"type":    "all",
+		"article":  articleResult,
+		"pages":    pagesResult,
+		"tags":     tagsResult,
+		"users":    usersResult,
+		"links":    linksResult,
+		"moments":  momentsResult,
+		"total":    total,
+		"has_more": hasMore,
+		"keyword":  keyword,
+		"type":     "all",
 	}
 }

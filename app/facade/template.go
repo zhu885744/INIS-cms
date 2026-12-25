@@ -417,5 +417,9 @@ const TempCrypt = `# ======== 加密配置 ========
 expire   = "${session.expire}"
 # 后台管理会话有效期(秒) - 与前台会话完全独立，默认 2 小时
 # 后台会话能调管理接口，有效期刻意更短；过期后需在后台重新输入一次密码
-admin_expire = "2 * 60 * 60"
+admin_expire = "${session.admin_expire}"
+# 唯一登录：开启后同一账号仅允许一处在线，后登录的会话会踢掉先前的会话
+single_login = ${session.single_login}
+# 同一账号最多同时在线的设备数（0 表示不限制；开启唯一登录后本项不生效，默认 5）
+max_sessions = ${session.max_sessions}
 `

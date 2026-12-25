@@ -50,7 +50,10 @@ func initCryptToml() {
 	// 文件不存在时按模板生成（只含登录会话配置）
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		content := utils.Replace(TempCrypt, map[string]any{
-			"${session.expire}": DefaultSessionExpire,
+			"${session.expire}":       DefaultSessionExpire,
+			"${session.admin_expire}": DefaultAdminSessionExpire,
+			"${session.single_login}": "false",
+			"${session.max_sessions}": DefaultSessionMaxDevices,
 		})
 		if err := os.WriteFile(filePath, []byte(content), 0600); err != nil {
 			Log.Error(map[string]any{
@@ -76,6 +79,16 @@ func initCryptToml() {
 	}
 
 	CryptToml = &item
+}
+
+// ReloadCryptToml 立即重读 crypt.toml（保存配置后同步生效，避免等 fsnotify 异步回调）
+func ReloadCryptToml() {
+	if CryptToml == nil || CryptToml.Viper == nil {
+		return
+	}
+	if err := CryptToml.Viper.ReadInConfig(); err == nil {
+		CryptToml.Result = CryptToml.Viper.AllSettings()
+	}
 }
 
 func initCrypt() {

@@ -279,6 +279,83 @@
       </form>
     </div>
 
+    <!-- 登录会话：查看当前登录设备并在个人中心踢出其他设备 -->
+    <div id="sessions" class="card card-pad">
+      <div class="session-head">
+        <div>
+          <h2 class="block-title session-title">
+            登录会话
+            <span class="title-tip">{{ sessionRuleText }}</span>
+          </h2>
+          <p class="session-desc">
+            当前共有 {{ sessions.length }} 个在线会话{{ otherSessionCount ? `，其中 ${otherSessionCount} 个其他设备` : '' }}；
+            如发现不认识的设备，请及时下线并修改密码。
+          </p>
+        </div>
+        <button
+          v-if="otherSessionCount > 0"
+          type="button"
+          class="btn btn-sm btn-outline-danger"
+          :disabled="sessionKicking"
+          @click="askKickOthers"
+        >
+          <i class="bi bi-box-arrow-right" aria-hidden="true" /> 踢出其他设备
+        </button>
+      </div>
+
+      <div v-if="sessionsLoading" class="session-loading"><span class="spinner" /> 加载中…</div>
+      <p v-else-if="!sessions.length" class="session-empty">暂无登录会话</p>
+      <ul v-else class="session-list">
+        <li
+          v-for="item in sessions"
+          :key="item.id"
+          class="session-item"
+          :class="{ 'is-current': item.current }"
+        >
+          <span class="session-icon">
+            <i :class="deviceIcon(item.device)" aria-hidden="true" />
+          </span>
+          <div class="session-main">
+            <div class="session-device">
+              <span class="session-device-name">{{ deviceLabel(item.device) }}</span>
+              <span v-if="item.current" class="session-current">当前设备</span>
+            </div>
+            <dl class="session-meta">
+              <div class="session-meta-row session-meta-agent">
+                <dt>登录设备：</dt>
+                <dd :title="item.device || '未知设备'">{{ item.device || '未知设备' }}</dd>
+              </div>
+              <div class="session-meta-row">
+                <dt>登录时间：</dt>
+                <dd>{{ formatTime(item.login_time) || '—' }}</dd>
+              </div>
+              <div class="session-meta-row">
+                <dt>最后活跃时间：</dt>
+                <dd>{{ formatTime(item.last_active) || '—' }}</dd>
+              </div>
+              <div class="session-meta-row">
+                <dt>登录IP：</dt>
+                <dd>{{ item.ip || '未知' }}</dd>
+              </div>
+              <div class="session-meta-row">
+                <dt>登录方式：</dt>
+                <dd>{{ item.method || '密码登录' }}</dd>
+              </div>
+            </dl>
+          </div>
+          <button
+            v-if="!item.current"
+            type="button"
+            class="btn btn-sm btn-outline-danger session-kick"
+            :disabled="sessionKicking"
+            @click="askKickSession(item)"
+          >
+            下线
+          </button>
+        </li>
+      </ul>
+    </div>
+
     <!-- 安全提示 -->
     <div class="card card-pad">
       <h2 class="block-title">安全提示</h2>
@@ -431,6 +508,18 @@
     :loading="!!oauthActing"
     @confirm="doUnbind"
   />
+
+  <!-- 踢出登录会话确认 -->
+  <ConfirmDialog
+    v-model:visible="sessionConfirmVisible"
+    :title="sessionConfirmTitle"
+    :message="sessionConfirmMessage"
+    :confirm-text="sessionConfirmMode === 'all' ? '全部下线' : '确认下线'"
+    cancel-text="取消"
+    loading-text="处理中..."
+    :loading="sessionKicking"
+    @confirm="confirmKickSession"
+  />
 </template>
 
 <script setup>
@@ -441,6 +530,8 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { changeAccount, changePassword, destroy, destroySendCode, getAccountRule, updateEmail, updatePhone } from '@/api/users'
 import { getMyOauth, oauthUnbind } from '@/api/oauth'
+import { getMySessions, kickSession } from '@/api/comm'
+import { formatTime } from '@/utils/time'
 import { enabledPlatforms, platformIcon, startOauth } from '@/utils/oauth'
 import { useIdentityVerify } from '@/utils/identity-verify'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -487,6 +578,124 @@ async function loadOauthMine() {
     oauthAvailable.value = []
   } finally {
     oauthLoading.value = false
+  }
+}
+
+// ===== 登录会话（设备管理） =====
+// 列表来自 /api/comm/sessions；超出设备上限的旧会话会被后端顶替，
+// 这里展示当前仍在线的会话并支持踢出其他设备。
+const sessions = ref([])
+const sessionsLoading = ref(false)
+const sessionConfig = reactive({ max_sessions: 5, single_login: false })
+const sessionKicking = ref(false)
+const sessionConfirmVisible = ref(false)
+const sessionConfirmMode = ref('one') // one = 踢单条；all = 踢出其他全部
+const sessionConfirmItem = ref(null)
+
+const otherSessionCount = computed(() => sessions.value.filter((item) => !item.current).length)
+const sessionRuleText = computed(() => {
+  if (sessionConfig.single_login) return '已开启唯一登录'
+  const max = Number(sessionConfig.max_sessions)
+  if (!max || max <= 0) return '设备数量不限'
+  return `最多同时在线 ${max} 台设备`
+})
+const sessionConfirmTitle = computed(() =>
+  sessionConfirmMode.value === 'all' ? '踢出其他登录设备' : '下线该登录会话'
+)
+const sessionConfirmMessage = computed(() => {
+  if (sessionConfirmMode.value === 'all') {
+    return `确定将其他 ${otherSessionCount.value} 个登录会话全部踢下线吗？这些设备需要重新登录。`
+  }
+  const item = sessionConfirmItem.value
+  if (!item) return ''
+  return `确定将「${deviceLabel(item.device)}」下线吗？该设备需要重新登录。`
+})
+
+// 把 UA 解析成可读的设备 / 浏览器名；解析不出来时退化为原始 UA（过长截断）
+function deviceMeta(agent) {
+  const ua = String(agent || '')
+  const mobile = /iPhone|iPad|iPod|Android|Mobile/i.test(ua)
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? 'iOS'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/.test(ua)
+          ? 'macOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : ''
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\//.test(ua)
+      ? 'Opera'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : ''
+  const label = [browser, os].filter(Boolean).join(' · ')
+  return {
+    icon: mobile ? 'bi bi-phone' : 'bi bi-laptop',
+    label: label || '未知设备'
+  }
+}
+function deviceLabel(agent) {
+  return deviceMeta(agent).label
+}
+function deviceIcon(agent) {
+  return deviceMeta(agent).icon
+}
+
+async function loadSessions() {
+  sessionsLoading.value = true
+  try {
+    const res = await getMySessions()
+    const data = res?.data && typeof res.data === 'object' ? res.data : {}
+    sessions.value = Array.isArray(data.list) ? data.list : []
+    const max = Number(data.max_sessions)
+    sessionConfig.max_sessions = Number.isFinite(max) && max >= 0 ? max : 5
+    sessionConfig.single_login =
+      data.single_login === true || data.single_login === 1 || data.single_login === '1'
+  } catch {
+    // 接口失败时不弹错（静默接口），保留空态即可
+    sessions.value = []
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+function askKickSession(item) {
+  if (!item || item.current || sessionKicking.value) return
+  sessionConfirmMode.value = 'one'
+  sessionConfirmItem.value = item
+  sessionConfirmVisible.value = true
+}
+
+function askKickOthers() {
+  if (otherSessionCount.value <= 0 || sessionKicking.value) return
+  sessionConfirmMode.value = 'all'
+  sessionConfirmItem.value = null
+  sessionConfirmVisible.value = true
+}
+
+async function confirmKickSession() {
+  if (sessionKicking.value) return
+  sessionKicking.value = true
+  try {
+    const payload = sessionConfirmMode.value === 'all' ? { all: true } : { id: sessionConfirmItem.value?.id }
+    await kickSession(payload)
+    toast.success(sessionConfirmMode.value === 'all' ? '已踢出其他登录会话' : '已下线该登录会话')
+    sessionConfirmVisible.value = false
+    sessionConfirmItem.value = null
+    await loadSessions()
+  } catch {
+    // 错误已由拦截器提示
+  } finally {
+    sessionKicking.value = false
   }
 }
 
@@ -944,6 +1153,8 @@ async function doChangePassword() {
     pwdErrors.oldPassword = ''
     pwdErrors.password = ''
     pwdErrors.verifyPwd = ''
+    // 改密会让全部旧会话失效并签发当前设备的新会话，刷新会话列表的「当前设备」标记
+    loadSessions()
   } catch {
     // 错误已由拦截器提示（如「密码错误！」「新密码不能与当前密码相同！」）
   } finally {
@@ -1039,9 +1250,13 @@ onMounted(() => {
   fetchUserInfo()
   loadOauthMine()
   loadAccountRule()
+  loadSessions()
 })
 // 刷新页面时 user 可能晚于组件挂载，登录态就绪后补填一次
-watch(() => userStore.user?.id, () => fetchUserInfo())
+watch(() => userStore.user?.id, () => {
+  fetchUserInfo()
+  loadSessions()
+})
 onUnmounted(() => {
   if (codeTimer) clearInterval(codeTimer)
   if (emailTimer) clearInterval(emailTimer)
@@ -1522,5 +1737,165 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ===== 登录会话 ===== */
+.session-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.session-title {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.session-desc {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+.session-head .btn {
+  flex-shrink: 0;
+}
+.session-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.session-empty {
+  margin: 0;
+  padding: 20px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.session-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.session-item.is-current {
+  background: var(--bg-card);
+  border-color: var(--accent-ring);
+}
+.session-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--primary);
+  font-size: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.session-item.is-current .session-icon {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+}
+.session-main {
+  flex: 1;
+  min-width: 0;
+}
+.session-device {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.session-device-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.session-current {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.session-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+}
+.session-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.session-meta-row dt {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.session-meta-row dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* 原始 UA 通常较长：占满整行，悬停可看完整值 */
+.session-meta-agent {
+  grid-column: 1 / -1;
+}
+.session-kick {
+  flex-shrink: 0;
+  align-self: center;
+}
+@media (max-width: 640px) {
+  .session-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .session-head .btn {
+    align-self: flex-start;
+  }
+  .session-item {
+    flex-wrap: wrap;
+  }
+  .session-main {
+    flex-basis: calc(100% - 50px);
+  }
+  .session-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .session-meta-agent {
+    grid-column: auto;
+  }
+  .session-kick {
+    margin-left: 50px;
+  }
 }
 </style>

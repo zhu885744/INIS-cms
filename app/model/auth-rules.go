@@ -799,6 +799,8 @@ func createAuthRules() (result []AuthRules) {
 				"path=socket&name=实时连接状态&type=common",
 				// 我的发布趋势：创作中心的近 7 天小柱图，只能看自己的数据
 				"path=my-trend&name=我的发布趋势&type=login",
+				// 安全页「登录会话」模块：列表 + 踢出指定/其他会话
+				"path=sessions&name=我的登录会话&type=login",
 			},
 			"POST": {
 				"path=login&name=传统和加密登录&type=common",
@@ -814,6 +816,7 @@ func createAuthRules() (result []AuthRules) {
 				"path=admin-login&name=签发后台管理会话&type=common",
 				"path=admin-check&name=校验后台管理会话&type=common",
 				"path=admin-logout&name=退出后台管理会话&type=common",
+				"path=session-kick&name=踢出登录会话&type=login",
 			},
 			"DELETE": {
 				"path=logout&name=退出登录&type=common",

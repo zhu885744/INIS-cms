@@ -35,6 +35,7 @@ func (this *Comm) IGET(ctx *gin.Context) {
 		"captcha-image": this.captchaImage, // 图片验证题（图片题型下换图用）
 		"socket":        this.socket,       // 实时连接是否可用（前端建连前探测）
 		"my-trend":      this.myTrend,      // 我的发布趋势（创作中心的趋势小柱图）
+		"sessions":      this.sessions,     // 我的登录会话列表（安全页踢出其他设备用）
 	}
 	err := this.call(allow, method, ctx)
 
@@ -64,8 +65,64 @@ func (this *Comm) socket(ctx *gin.Context) {
 	}, facade.Lang(ctx, "查询成功！"), 200)
 }
 
-// myTrend - 当前用户近 N 天的发布量（文章 / 动态）
-//
+// currentUserToken 提取当前请求携带的前台会话 token（Header 优先，其次 cookie）
+func currentUserToken(ctx *gin.Context) string {
+	tokenName := cast.ToString(facade.AppToml.Get("app.token_name", "INIS_LOGIN_TOKEN"))
+	token := strings.TrimSpace(ctx.Request.Header.Get("Authorization"))
+	if token == "" {
+		token, _ = ctx.Cookie(tokenName)
+	}
+	return strings.TrimSpace(token)
+}
+
+// sessions - 我的登录会话列表（前台 /user/security「登录会话」模块）
+func (this *Comm) sessions(ctx *gin.Context) {
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	this.json(ctx, gin.H{
+		"list":         facade.SessionList(uid, currentUserToken(ctx)),
+		"max_sessions": facade.SessionMaxDevices(),
+		"single_login": facade.SessionSingleLogin(),
+	}, facade.Lang(ctx, "查询成功！"), 200)
+}
+
+// sessionKick - 踢出登录会话（单条按 id，或 all=true 踢出除当前会话外的全部）
+func (this *Comm) sessionKick(ctx *gin.Context) {
+	uid := this.user(ctx).Id
+	if uid <= 0 {
+		this.json(ctx, nil, facade.Lang(ctx, "请先登录！"), 401)
+		return
+	}
+
+	params := this.params(ctx)
+	token := currentUserToken(ctx)
+
+	if cast.ToBool(params["all"]) {
+		removed := facade.SessionKickOthers(uid, token)
+		this.json(ctx, gin.H{"removed": removed}, facade.Lang(ctx, "已踢出其他登录会话！"), 200)
+		return
+	}
+
+	id := strings.TrimSpace(cast.ToString(params["id"]))
+	if utils.Is.Empty(id) {
+		this.json(ctx, nil, facade.Lang(ctx, "缺少会话标识！"), 400)
+		return
+	}
+
+	removed, err := facade.SessionKick(uid, id, token)
+	if err != nil {
+		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
+		return
+	}
+
+	this.json(ctx, gin.H{"removed": removed}, facade.Lang(ctx, "已踢出该登录会话！"), 200)
+}
+
+// myTrend - 当前用户近 N 天的发布量（文章 / 动态）//
 // 创作中心的「近 7 天发布」小柱图用：只统计自己发布的内容（含草稿与待审核，
 // 那是「我写了多少」的口径），软删除的不计入。
 func (this *Comm) myTrend(ctx *gin.Context) {
@@ -161,6 +218,8 @@ func (this *Comm) IPOST(ctx *gin.Context) {
 		"admin-login":  this.adminLogin,
 		"admin-check":  this.adminCheck,
 		"admin-logout": this.adminLogout,
+		// 登录会话管理：踢出指定会话 / 踢出其他全部会话
+		"session-kick": this.sessionKick,
 	}
 	err := this.call(allow, method, ctx)
 
@@ -346,7 +405,7 @@ func (this *Comm) login(ctx *gin.Context) {
 	canAdmin := backendUser(table.Id)
 
 	// 签发服务端会话（Redis）：token 只是随机会话 id，可随时撤销
-	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent())
+	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent(), "密码登录")
 	if err != nil {
 		facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "创建登录会话失败")
 		this.json(ctx, nil, facade.Lang(ctx, "登录失败，请稍后重试！"), 500)
@@ -638,7 +697,7 @@ func (this *Comm) signCode(ctx *gin.Context) {
 	}
 
 	// 签发服务端会话（Redis）：token 只是随机会话 id，可随时撤销
-	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent())
+	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent(), "验证码登录")
 	if err != nil {
 		facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "创建登录会话失败")
 		this.json(ctx, nil, facade.Lang(ctx, "登录失败，请稍后重试！"), 500)
@@ -947,7 +1006,7 @@ func (this *Comm) register(ctx *gin.Context) {
 	}
 
 	// 注册即登录：签发服务端会话（token 只是随机 id）
-	token, valid, err := facade.SessionLogin(table.Id, sessionHash, ctx.ClientIP(), ctx.Request.UserAgent())
+	token, valid, err := facade.SessionLogin(table.Id, sessionHash, ctx.ClientIP(), ctx.Request.UserAgent(), "注册登录")
 	if err != nil {
 		facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "创建登录会话失败")
 		this.json(ctx, nil, facade.Lang(ctx, "注册成功，请稍后登录！"), 200)
@@ -1262,14 +1321,14 @@ func (this *Comm) checkToken(ctx *gin.Context) {
 
 	// 续签：作废旧会话、签发新会话；旧 JWT 在这里也会转成 session
 	if cast.ToBool(params["renew"]) {
-		newToken, newValid, err := facade.SessionLogin(table.Id, identity.Hash, ctx.ClientIP(), ctx.Request.UserAgent())
+		newToken, newValid, err := facade.SessionLoginReplace(
+			table.Id, identity.Hash, ctx.ClientIP(), ctx.Request.UserAgent(), identity.Method, identity.Sid,
+		)
 		if err != nil {
 			this.json(ctx, nil, facade.Lang(ctx, "续签失败，请重新登录！"), 500)
 			return
 		}
-		if !utils.Is.Empty(identity.Sid) {
-			facade.SessionDestroy(identity.Sid)
-		}
+		// 旧会话已由 SessionLoginReplace 一并销毁
 		token = newToken
 		valid = newValid
 		// 往客户端写入cookie - 存储登录token
@@ -1395,6 +1454,7 @@ func issueAdminSession(ctx *gin.Context, table model.Users) (int64, error) {
 		utils.Hash.Sum32(table.Password),
 		ctx.ClientIP(),
 		ctx.Request.UserAgent(),
+		"后台密码验证",
 	)
 	if err != nil {
 		return 0, err
@@ -1491,6 +1551,7 @@ func (this *Comm) adminLogin(ctx *gin.Context) {
 		utils.Hash.Sum32(table.Password),
 		ctx.ClientIP(),
 		ctx.Request.UserAgent(),
+		"后台密码验证",
 	)
 	if err != nil {
 		facade.Log.Error(map[string]any{"uid": table.Id, "error": err.Error()}, "创建后台管理会话失败")

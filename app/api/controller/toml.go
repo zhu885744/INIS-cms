@@ -246,6 +246,8 @@ func (this *Toml) saveTomlConfig(ctx *gin.Context, content string, path string, 
 		facade.ReloadSMSToml()
 	case "config/audit.toml":
 		facade.ReloadAuditToml()
+	case "config/crypt.toml":
+		facade.ReloadCryptToml()
 	}
 
 	this.json(ctx, nil, facade.Lang(ctx, successMsg), 200)
@@ -519,6 +521,13 @@ func (this *Toml) getCrypt(ctx *gin.Context) {
 	if utils.Is.Empty(result["expire"]) {
 		result["expire"] = facade.DefaultSessionExpire
 	}
+	// 唯一登录 / 最多同时在线的设备数：老配置文件里没有这两项，按实际生效的默认值返回
+	if facade.SessionSingleLogin() {
+		result["single_login"] = "1"
+	} else {
+		result["single_login"] = "0"
+	}
+	result["max_sessions"] = facade.SessionMaxDevices()
 
 	payload := gin.H{"session": result}
 
@@ -1290,26 +1299,52 @@ func (this *Toml) testSMSTencent(ctx *gin.Context) {
 
 // putCryptSession - 修改登录会话配置
 //
-// JWT 已彻底移除，crypt.toml 只剩 [session] expire；
+// JWT 已彻底移除，crypt.toml 只剩 [session]；
 // 保存时会用新模板重写文件，老站点里的 [jwt] 段随之清理掉。
 func (this *Toml) putCryptSession(ctx *gin.Context) {
 
 	// 请求参数
 	params := this.params(ctx)
 
-	if utils.Is.Empty(params["expire"]) {
+	expire := strings.TrimSpace(cast.ToString(params["expire"]))
+	if utils.Is.Empty(expire) {
 		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "expire"), 400)
 		return
 	}
 
 	// 有效期必须是可计算的表达式且大于 0（否则会话一创建就过期）
-	if cast.ToInt64(utils.Calc(cast.ToString(params["expire"]))) <= 0 {
+	if cast.ToInt64(utils.Calc(expire)) <= 0 {
 		this.json(ctx, nil, facade.Lang(ctx, "%s 格式不正确！", "expire"), 400)
 		return
 	}
 
+	// 唯一登录：未提交时沿用原值，避免老前端只传 expire 时把它意外关掉
+	singleLogin := facade.SessionSingleLogin()
+	if raw, ok := params["single_login"]; ok && !utils.Is.Empty(raw) {
+		singleLogin = cast.ToBool(raw)
+	}
+
+	// 最多同时在线的设备数：0 表示不限制，默认 5；开启唯一登录后本项不生效
+	maxSessions := facade.SessionMaxDevices()
+	if raw, ok := params["max_sessions"]; ok && !utils.Is.Empty(raw) {
+		value, err := strconv.Atoi(strings.TrimSpace(cast.ToString(raw)))
+		if err != nil || value < 0 {
+			this.json(ctx, nil, facade.Lang(ctx, "%s 格式不正确！", "max_sessions"), 400)
+			return
+		}
+		maxSessions = value
+	}
+
+	adminExpire := strings.TrimSpace(cast.ToString(facade.CryptToml.Get("session.admin_expire", facade.DefaultAdminSessionExpire)))
+	if utils.Is.Empty(adminExpire) {
+		adminExpire = facade.DefaultAdminSessionExpire
+	}
+
 	temp := utils.Replace(facade.TempCrypt, map[string]any{
-		"${session.expire}": params["expire"],
+		"${session.expire}":       expire,
+		"${session.admin_expire}": adminExpire,
+		"${session.single_login}": strconv.FormatBool(singleLogin),
+		"${session.max_sessions}": strconv.Itoa(maxSessions),
 	})
 	temp = this.replaceTomlVars(temp, facade.CryptToml.Result)
 

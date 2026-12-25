@@ -224,6 +224,21 @@
                 <FormInput v-model="toml.session.expire" type="text" placeholder="如 15 * 24 * 60 * 60" />
                 <p class="form-hint">滑动续期（最后活跃时间 + 有效期），默认 15 天；修改后只影响新登录 / 续期的会话，已签发的会话保持原时长</p>
               </div>
+              <div class="form-item">
+                <label class="form-label">唯一登录</label>
+                <FormSelect v-model="toml.session.single_login" :options="ON_OFF" />
+                <p class="form-hint">开启后同一账号仅允许一处在线，后登录的会话会踢掉先前的会话；开启后「最多同时在线的设备数」不生效</p>
+              </div>
+              <div class="form-item">
+                <label class="form-label">最多同时在线的设备数</label>
+                <FormInput
+                  v-model.number="toml.session.max_sessions"
+                  type="number"
+                  min="0"
+                  step="1"
+                  :disabled="toml.session.single_login === '1'" />
+                <p class="form-hint">0 表示不限制，默认 5；超出时最旧的会话被顶替下线。用户可在前台「账号安全」里查看并踢出其他登录会话；开启唯一登录后本项不生效</p>
+              </div>
             </div>
             <div class="config-foot">
               <button class="btn btn-primary btn-sm" :disabled="isSaving('session')" @click="saveSession">
@@ -1743,7 +1758,7 @@ function defaultMailQueue() {
 }
 
 const toml = reactive({
-  session: { expire: '' },
+  session: { expire: '', single_login: '0', max_sessions: 5 },
   cache: {
     openValue: '0',
     default: 'file',
@@ -2079,9 +2094,16 @@ async function loadTomlAll() {
     getTomlLog().catch(() => null)
   ])
 
-  // crypt 返回 { session: { expire } }；兼容老版本返回的内层结构
+  // crypt 返回 { session: { expire, single_login, max_sessions } }；兼容老版本返回的内层结构
   const sessionData = session?.data?.session || session?.data?.jwt || session?.data || {}
-  toml.session = { expire: toText(sessionData.expire) }
+  const singleRaw = sessionData.single_login
+  const singleOn = singleRaw === true || singleRaw === 1 || singleRaw === '1' || String(singleRaw).toLowerCase() === 'true'
+  const maxDevices = Number(sessionData.max_sessions)
+  toml.session = {
+    expire: toText(sessionData.expire),
+    single_login: singleOn ? '1' : '0',
+    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? maxDevices : 5
+  }
 
   const cacheData = cache?.data || {}
   toml.cache.openValue = cacheData.open ? '1' : '0'
@@ -2520,8 +2542,11 @@ async function saveTomlItem(key, method, data, okText = '已保存') {
 }
 
 function saveSession() {
+  const maxDevices = Number(toml.session.max_sessions)
   return saveTomlItem('session', 'crypt-session', {
-    expire: toml.session.expire
+    expire: toml.session.expire,
+    single_login: toml.session.single_login === '1' ? '1' : '0',
+    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? Math.floor(maxDevices) : 5
   })
 }
 

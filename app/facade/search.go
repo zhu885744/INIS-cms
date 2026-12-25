@@ -1,6 +1,7 @@
 package facade
 
 import (
+	"context"
 	"strings"
 	"sync"
 
@@ -24,8 +25,9 @@ const (
 // extraWhere：可见性条件（如 {"audit": 1, "status": 1}），键为列名、值为等值条件
 // order：排序表达式（来自控制器常量，非用户输入）
 // rows：统一返回 map 形态，避免把具体 model 类型泄漏到后端实现之外
+// hasMore：是否还有下一页（多取一条判断，后端不再做精确的全表 COUNT）
 type SearchBackend interface {
-	Search(kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) (rows []map[string]any, count int64, err error)
+	Search(ctx context.Context, kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) (rows []map[string]any, hasMore bool, err error)
 }
 
 var (
@@ -91,8 +93,8 @@ func searchBackendName() string {
 // fallbackSearchBackend - 注册表为空时的兜底：返回空结果，保证调用方不会 panic
 type fallbackSearchBackend struct{}
 
-func (fallbackSearchBackend) Search(kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) ([]map[string]any, int64, error) {
-	return []map[string]any{}, 0, nil
+func (fallbackSearchBackend) Search(ctx context.Context, kind, term string, fields []string, extraWhere map[string]any, order string, page, limit int) ([]map[string]any, bool, error) {
+	return []map[string]any{}, false, nil
 }
 
 // Current - 当前生效的检索后端
