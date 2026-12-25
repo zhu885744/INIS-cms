@@ -508,6 +508,7 @@ import { blockUser, unblockUser, blockStatus } from '@/api/user-blocks'
 import { createReport } from '@/api/report'
 import { getUser, getUserByNo } from '@/api/users'
 import { authorPath } from '@/utils/author'
+import { setRouteTitle } from '@/utils/pageTitle'
 import ShareDialog from '@/components/ShareDialog.vue'
 import { getAuthorArticles } from '@/api/article'
 import { myLikes, myCollects } from '@/api/tags'
@@ -986,12 +987,13 @@ async function loadProfile() {
     // 用 replace 而不是 push：不进历史栈，刷新 / 复制地址拿到的都是用户号，
     // 站内仍可以继续用 /author/{id} 的旧链接（进来后自动纠正）。
     if (!byUserNo.value && profile.value.user_no) {
-      router.replace({
+      await router.replace({
         name: 'author',
         params: { id: `n${profile.value.user_no}` },
         query: route.query
       })
     }
+    setRouteTitle(profile.value.nickname ? `${profile.value.nickname}的主页` : '用户主页')
 
     // 等级：兼容 result.level.current 与 users_rating.grade 两种结构
     const lv = u.result?.level?.current || u.users_rating?.users_grade
@@ -1015,6 +1017,7 @@ async function loadProfile() {
     // 用户号 / id 都查不到：把 uid 清掉，别让后续请求带着上一个人的 id 跑
     uid.value = 0
     profile.value = { nickname: '用户不存在', avatar: '', description: '' }
+    setRouteTitle('用户主页')
   }
 }
 

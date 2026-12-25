@@ -100,6 +100,7 @@ import { categoryPath } from '@/utils/categoryUrl'
 import { likeStates } from '@/api/tags'
 import { useUserStore } from '@/stores/user'
 import { openAuth } from '@/auth/useAuth'
+import { setRouteTitle } from '@/utils/pageTitle'
 
 const route = useRoute()
 const router = useRouter()
@@ -318,8 +319,10 @@ async function init() {
   needLogin.value = false
   const matched = await loadCategory()
   if (matched) {
-    document.title = categoryInfo.value?.seo_title || categoryInfo.value?.name || document.title
+    setRouteTitle(categoryInfo.value?.seo_title || categoryInfo.value?.name || '文章分类')
     await Promise.all([loadArticles(), loadExtras()])
+  } else {
+    setRouteTitle('文章分类')
   }
   loading.value = false
 }

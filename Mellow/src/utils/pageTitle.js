@@ -50,3 +50,13 @@ export function applyRouteTitle(route) {
   routeTitle = String(title || '').trim()
   sync()
 }
+
+/**
+ * 异步页面拿到数据后补设标题（例如独立页面拿到后端返回的 page.title）
+ *
+ * 仅修改当前页面标题，不改路由；下一次路由切换时 applyRouteTitle 会重新覆盖。
+ */
+export function setRouteTitle(title) {
+  routeTitle = String(title || '').trim()
+  sync()
+}

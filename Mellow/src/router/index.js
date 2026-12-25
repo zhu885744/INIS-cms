@@ -12,6 +12,7 @@ const routes = [
     {
       path: '/docs',
       component: () => import('@/views/docs/Layout.vue'),
+      meta: { title: '文档' },
       children: [
         { path: '', name: 'docs', component: () => import('@/views/docs/Projects.vue') },
         {
@@ -83,35 +84,35 @@ const routes = [
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
     children: [
-      { path: '', name: 'home', component: () => import('@/views/home/Index.vue') },
-      { path: 'articles', name: 'articles', component: () => import('@/views/article/List.vue') },
-      { path: 'archives/:id', name: 'article-detail', component: () => import('@/views/article/Detail.vue') },
-      { path: 'archives', name: 'archives', component: () => import('@/views/article/Archives.vue') },
+      { path: '', name: 'home', component: () => import('@/views/home/Index.vue'), meta: { title: '首页' } },
+      { path: 'articles', name: 'articles', component: () => import('@/views/article/List.vue'), meta: { title: '文章' } },
+      { path: 'archives/:id', name: 'article-detail', component: () => import('@/views/article/Detail.vue'), meta: { title: '文章' } },
+      { path: 'archives', name: 'archives', component: () => import('@/views/article/Archives.vue'), meta: { title: '归档' } },
       // 独立的话题云页已并入话题广场（/topics：热度榜 + 搜索 + 我关注的，侧栏的「话题广场」入口也指向它）
       // 旧地址保留重定向，避免老书签 / 站内自定义导航链接失效
       { path: 'tags', name: 'tags', redirect: '/topics' },
       // 话题（Hashtag）：广场 + 聚合页
       // 旧的 /tag/:key 统一重定向到话题页（话题页同时含动态与文章，是话题页的超集）
-      { path: 'topics', name: 'topics', component: () => import('@/views/topic/Index.vue') },
-      { path: 'topic/:key', name: 'topic', component: () => import('@/views/topic/Detail.vue'), props: true },
+      { path: 'topics', name: 'topics', component: () => import('@/views/topic/Index.vue'), meta: { title: '话题广场' } },
+      { path: 'topic/:key', name: 'topic', component: () => import('@/views/topic/Detail.vue'), props: true, meta: { title: '话题' } },
       { path: 'tag/:key', name: 'tag', redirect: (to) => ({ path: `/topic/${to.params.key}` }) },
-      { path: 'categories', name: 'categories', component: () => import('@/views/article/CategoryList.vue') },
+      { path: 'categories', name: 'categories', component: () => import('@/views/article/CategoryList.vue'), meta: { title: '文章分类' } },
       // 二级分类：/category/父key/子key（必须在单段 :key 之前，否则会被单段路由吃掉）
-      { path: 'category/:parent/:key', name: 'category-child', component: () => import('@/views/article/CategoryDetail.vue'), props: true },
+      { path: 'category/:parent/:key', name: 'category-child', component: () => import('@/views/article/CategoryDetail.vue'), props: true, meta: { title: '文章分类' } },
       // 单段兼容：顶层分类 /category/key，以及旧链接 /category/riji
-      { path: 'category/:key', name: 'category', component: () => import('@/views/article/CategoryDetail.vue'), props: true },
+      { path: 'category/:key', name: 'category', component: () => import('@/views/article/CategoryDetail.vue'), props: true, meta: { title: '文章分类' } },
       // 动态列表页已下线（views/moments 只保留详情页）：列表场景由首页「发现」与 /feed 聚合流承担。
       // 旧地址 /moments 原本是「发动态」页，所以重定向到首页并带 compose=1，落地直接打开发布弹窗
       // （首页 onMounted / watch 处理，见 views/home/Index.vue 的 openComposeFromQuery）
       { path: 'moments', name: 'moments', redirect: { name: 'home', query: { compose: '1' } } },
-      { path: 'moments/:id', name: 'moment-detail', component: () => import('@/views/moments/Detail.vue'), props: true },
+      { path: 'moments/:id', name: 'moment-detail', component: () => import('@/views/moments/Detail.vue'), props: true, meta: { title: '动态详情' } },
       // 聚合流（关注 / 推荐 / 热门）：按关注关系算的个性化数据，必须登录
       // （后端 feed 接口同样是 path=all&type=login，见 app/model/auth-rules.go）
-      { path: 'feed', name: 'feed', component: () => import('@/views/feed/Index.vue'), meta: { auth: true } },
-      { path: 'links', name: 'links', component: () => import('@/views/links/Index.vue') },
+      { path: 'feed', name: 'feed', component: () => import('@/views/feed/Index.vue'), meta: { auth: true, title: '发现' } },
+      { path: 'links', name: 'links', component: () => import('@/views/links/Index.vue'), meta: { title: '友情链接' } },
       // 搜索 / 签到：原先是弹窗，现改为独立页面（支持 /search?q=xxx&scope=article 直达）
-      { path: 'search', name: 'search', component: () => import('@/views/Search.vue') },
-      { path: 'checkin', name: 'checkin', component: () => import('@/views/Checkin.vue') },
+      { path: 'search', name: 'search', component: () => import('@/views/Search.vue'), meta: { title: '搜索' } },
+      { path: 'checkin', name: 'checkin', component: () => import('@/views/Checkin.vue'), meta: { title: '每日签到' } },
       // 消息通知：从用户中心独立出来，不再套 /user 的侧边导航，改为挂在 MainLayout 下
       // —— 这样站点的顶部导航与手机底部 Tab Bar 都会正常显示。
       // 旧地址 /user/notifications 保留重定向。
@@ -122,9 +123,9 @@ const routes = [
         meta: { auth: true, title: '消息通知' }
       },
       // 勋章馆 / 佩戴榜：公开的荣誉墙（按稀有度分组，带持有人数与正在佩戴的用户）
-      { path: 'badges', name: 'badges', component: () => import('@/views/badge/Index.vue') },
-      { path: 'goods', name: 'goods', component: () => import('@/views/goods/Index.vue') },
-      { path: 'about', name: 'about', component: () => import('@/views/page/Index.vue'), props: { pageKey: 'about' } },
+      { path: 'badges', name: 'badges', component: () => import('@/views/badge/Index.vue'), meta: { title: '勋章馆' } },
+      { path: 'goods', name: 'goods', component: () => import('@/views/goods/Index.vue'), meta: { title: '积分商城' } },
+      { path: 'about', name: 'about', component: () => import('@/views/page/Index.vue'), props: { pageKey: 'about' }, meta: { title: '关于' } },
       // 用户协议 / 隐私协议：内容取自站点配置 Mellow_functions.auth_dialog_agreement
       // （与登录弹窗里的协议弹窗同一份内容；必须注册在下面的 /:key 兜底路由之前）
       {
@@ -143,13 +144,13 @@ const routes = [
         meta: { title: '隐私协议' }
       },
       // 社区成员列表 /members（必须在 /:key 兜底之前）
-      { path: 'members', name: 'members', component: () => import('@/views/member/Index.vue') },
+      { path: 'members', name: 'members', component: () => import('@/views/member/Index.vue'), meta: { title: '社区成员' } },
       // 用户主页 /author/:id（必须在 /:key 之前，避免被兜底路由拦截）
-      { path: 'author/:id', name: 'author', component: () => import('@/views/user/Author.vue'), props: true },
+      { path: 'author/:id', name: 'author', component: () => import('@/views/user/Author.vue'), props: true, meta: { title: '用户主页' } },
       // 独立页面 /page/:id：按 id 直达（作者页 / 评论通知 / 打赏通知都用 id 形式）
-      { path: 'page/:id', name: 'page-detail', component: () => import('@/views/page/Index.vue'), props: true },
+      { path: 'page/:id', name: 'page-detail', component: () => import('@/views/page/Index.vue'), props: true, meta: { title: '页面' } },
       // 独立页面 /:key（必须放在最后，避免与其他固定路径冲突）
-      { path: ':key', name: 'page', component: () => import('@/views/page/Index.vue'), props: (route) => ({ pageKey: route.params.key }) },
+      { path: ':key', name: 'page', component: () => import('@/views/page/Index.vue'), props: (route) => ({ pageKey: route.params.key }), meta: { title: '页面' } },
     ]
   },
   // 用户中心：与 /admin 一样是独立于前台 MainLayout 的顶级路由，拥有自己的完整布局
@@ -160,20 +161,20 @@ const routes = [
     children: [
       // 「我的」聚合页：手机端底栏「我的」的落地页（导航入口 + 信息展示，不承载具体的设置表单）
     { path: '', name: 'user-home', component: () => import('@/views/user/Index.vue'), meta: { title: '我的' } },
-      { path: 'profile', name: 'user-profile', component: () => import('@/views/user/Profile.vue') },
-      { path: 'settings', name: 'user-settings', component: () => import('@/views/user/Settings.vue') },
+      { path: 'profile', name: 'user-profile', component: () => import('@/views/user/Profile.vue'), meta: { title: '个人资料' } },
+      { path: 'settings', name: 'user-settings', component: () => import('@/views/user/Settings.vue'), meta: { title: '隐私设置' } },
       // 「联系方式」页已下线：邮箱 / 手机号改绑并入「账号安全」，个人网站设置并入「个人资料」；
       // 旧地址保留为重定向，避免书签 / 外部链接 404
       { path: 'contact', name: 'user-contact', redirect: '/user/profile' },
-      { path: 'security', name: 'user-security', component: () => import('@/views/user/Security.vue') },
-      { path: 'exp', name: 'user-exp', component: () => import('@/views/user/Exp.vue') },
-      { path: 'integral', name: 'user-integral', component: () => import('@/views/user/Integral.vue') },
+      { path: 'security', name: 'user-security', component: () => import('@/views/user/Security.vue'), meta: { title: '账号安全' } },
+      { path: 'exp', name: 'user-exp', component: () => import('@/views/user/Exp.vue'), meta: { title: '等级经验' } },
+      { path: 'integral', name: 'user-integral', component: () => import('@/views/user/Integral.vue'), meta: { title: '我的积分' } },
       // 我的装扮：查看/佩戴已拥有的头像框与头衔（商城只负责兑换，管理集中在这里）
-      { path: 'decorations', name: 'user-decorations', component: () => import('@/views/user/Decorations.vue') },
+      { path: 'decorations', name: 'user-decorations', component: () => import('@/views/user/Decorations.vue'), meta: { title: '我的装扮' } },
       // 我的勋章：已获得的勋章 + 未完成的任务条件与进度
-      { path: 'badges', name: 'user-badges', component: () => import('@/views/user/Badges.vue') },
+      { path: 'badges', name: 'user-badges', component: () => import('@/views/user/Badges.vue'), meta: { title: '我的勋章' } },
       // 我的认证：按后台配置的认证类型提交申请、查看审核进度与已通过的认证信息
-      { path: 'verification', name: 'user-verification', component: () => import('@/views/user/Verification.vue') },
+      { path: 'verification', name: 'user-verification', component: () => import('@/views/user/Verification.vue'), meta: { title: '我的认证' } },
       // 消息通知已独立为 /notifications（挂在站点布局下，不带用户中心侧栏），旧地址保留重定向
       { path: 'notifications', redirect: '/notifications' },
       // 消息已合并为 /chat：旧地址保留重定向，
@@ -183,7 +184,7 @@ const routes = [
         redirect: (to) => (to.query.to ? `/chat/${to.query.to}` : '/chat')
       },
       // 拉黑与举报：我的拉黑列表（可解除）+ 我提交的举报与处理进展（可撤回）
-      { path: 'blocks', name: 'user-blocks', component: () => import('@/views/user/Blocks.vue') },
+      { path: 'blocks', name: 'user-blocks', component: () => import('@/views/user/Blocks.vue'), meta: { title: '拉黑与举报' } },
       // 站点配置（管理员）：已迁至后台 /admin/system 的「网站设置」模块，旧地址保留为重定向
       {
         path: 'site',
@@ -199,12 +200,12 @@ const routes = [
     component: () => import('@/views/manage/Layout.vue'),
     meta: { auth: true },
     children: [
-      { path: '', name: 'manage', component: () => import('@/views/manage/Index.vue') },
-      { path: 'moments', name: 'manage-moments', component: () => import('@/views/manage/Moments.vue') },
-      { path: 'posts', name: 'manage-posts', component: () => import('@/views/manage/Posts.vue') },
-      { path: 'posts/write', name: 'manage-post-write', component: () => import('@/views/manage/PostWrite.vue') },
-      { path: 'posts/edit/:id', name: 'manage-post-edit', component: () => import('@/views/manage/PostWrite.vue') },
-      { path: 'links', name: 'manage-links', component: () => import('@/views/manage/Links.vue') }
+      { path: '', name: 'manage', component: () => import('@/views/manage/Index.vue'), meta: { title: '创作中心' } },
+      { path: 'moments', name: 'manage-moments', component: () => import('@/views/manage/Moments.vue'), meta: { title: '动态管理' } },
+      { path: 'posts', name: 'manage-posts', component: () => import('@/views/manage/Posts.vue'), meta: { title: '我的文章' } },
+      { path: 'posts/write', name: 'manage-post-write', component: () => import('@/views/manage/PostWrite.vue'), meta: { title: '写文章' } },
+      { path: 'posts/edit/:id', name: 'manage-post-edit', component: () => import('@/views/manage/PostWrite.vue'), meta: { title: '编辑文章' } },
+      { path: 'links', name: 'manage-links', component: () => import('@/views/manage/Links.vue'), meta: { title: '友链管理' } }
     ]
   },
   // 认证统一使用 <AuthDialog /> 弹窗；/auth/* 是 admin 提供的系统页，
@@ -214,7 +215,7 @@ const routes = [
   { path: '/blackroom', name: 'blackroom', component: () => import('@/views/Blackroom.vue'), meta: { title: '小黑屋' } },
   // 统一回调域回跳后的登录完成页：兑换一次性票据并写入本地登录态
   { path: '/auth/oauth/finish', name: 'oauth-finish', component: () => import('@/views/auth/OAuthFinish.vue'), meta: { title: '登录完成' } },
-  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFound.vue') }
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFound.vue'), meta: { title: '页面不存在' } }
 ]
 
 const router = createRouter({

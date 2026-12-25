@@ -215,6 +215,7 @@ import {
 } from '@/api/topics'
 import { useUserStore } from '@/stores/user'
 import { uploadAttachments } from '@/api/attachment'
+import { setRouteTitle } from '@/utils/pageTitle'
 import { likeStates } from '@/api/tags'
 import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import { isAdmin, copyText } from '@/utils/helper'
@@ -302,6 +303,7 @@ async function loadTopic() {
   } catch {
     topic.value = null
   }
+  setRouteTitle(topic.value?.name ? `#${topic.value.name}#` : '话题')
 }
 
 // ---------- 话题内容 ----------

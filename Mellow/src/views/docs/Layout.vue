@@ -117,6 +117,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call } from '@/api/request'
 import { listDocsProjects, searchDocs } from '@/api/docs'
+import { setRouteTitle } from '@/utils/pageTitle'
 import NavNode from './NavNode.vue'
 
 const route = useRoute()
@@ -213,6 +214,16 @@ const pageTitle = computed(() => {
   const hit = projects.value.find((item) => item.slug === version.value)
   return hit?.name || '文档'
 })
+
+// 文档首页 / 项目概览的标签标题跟随项目名；文档正文页由 docs/Page.vue 自己设置文档标题
+watch(
+  [pageTitle, () => route.name],
+  ([title, name]) => {
+    if (name === 'docs-detail') return
+    setRouteTitle(title || '文档')
+  },
+  { immediate: true }
+)
 
 async function loadTree() {
   if (!version.value) {

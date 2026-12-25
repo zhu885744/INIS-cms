@@ -220,6 +220,7 @@ import DeclarationBadge from '@/components/DeclarationBadge.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import WearingBadge from '@/components/WearingBadge.vue'
 import { getArticle } from '@/api/article'
+import { setRouteTitle } from '@/utils/pageTitle'
 import {
   like, unlike, isLiked,
   collect, uncollect, isCollected
@@ -360,12 +361,14 @@ async function load() {
   try {
     const res = await getArticle(route.params.id)
     article.value = res.data
+    setRouteTitle(article.value?.title || '文章')
 
     // 评论数直接取详情返回里的 result.comment.count
     // （comment/count 不支持 bind_id/bind_type 过滤，会返回全站评论总数）
     commentsCount.value = res.data?.result?.comment?.count || 0
   } catch {
     article.value = null
+    setRouteTitle('文章')
   } finally {
     loading.value = false
   }

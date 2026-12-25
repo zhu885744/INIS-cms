@@ -882,6 +882,7 @@ import { useChatStore } from '@/stores/chat'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { fromNow, formatTime } from '@/utils/time'
+import { setRouteTitle } from '@/utils/pageTitle'
 import { openLightbox } from '@/utils/lightbox'
 import { getFullUrl, renderEmojiWithBreaks } from '@/utils/emoji'
 import EmojiPicker from '@/components/EmojiPicker.vue'
@@ -1456,6 +1457,7 @@ async function loadInfo() {
     if (res?.code !== 200) return
 
     room.value = res.data?.room || {}
+    setRouteTitle(room.value?.name || '群聊')
     isAdmin.value = !!res.data?.is_admin
     isModerator.value = !!res.data?.is_moderator
     muted.value = !!res.data?.muted

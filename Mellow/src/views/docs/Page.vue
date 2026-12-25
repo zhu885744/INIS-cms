@@ -126,6 +126,7 @@ import CommentTree from '@/components/CommentTree.vue'
 import { renderMarkdown } from '@/utils/markdown'
 import { openLightbox } from '@/utils/lightbox'
 import { formatDate } from '@/utils/time'
+import { setRouteTitle } from '@/utils/pageTitle'
 
 const props = defineProps({
   version: { type: String, default: 'latest' },
@@ -337,6 +338,7 @@ async function load() {
     page.value = null
   } finally {
     loading.value = false
+    setRouteTitle(page.value?.title || '文档')
   }
 }
 

@@ -1,5 +1,12 @@
 <template>
-  <div v-if="page" class="article-detail">
+  <!-- 专属独立页面（由 Mellow 的 special 注册表按 page.key 匹配）：后台页面记录负责开关与标题/说明 -->
+  <component
+    v-if="page && specialComponent"
+    :is="specialComponent"
+    :page="page"
+  />
+
+  <div v-else-if="page" class="article-detail">
     <h1 class="title">
       <EmojiText :text="page.title" :size="24" />
     </h1>
@@ -138,6 +145,8 @@ import ShareDialog from '@/components/ShareDialog.vue'
 import ContentLock from '@/components/ContentLock.vue'
 import { call } from '@/api/request'
 import { getUser } from '@/api/users'
+import { resolveSpecialPage } from './special'
+import { setRouteTitle } from '@/utils/pageTitle'
 import {
   like, unlike, isLiked, likesCount,
   collect, uncollect, isCollected, collectsCount
@@ -178,6 +187,10 @@ const collectIcon = ref(null)
 
 const contentHtml = computed(() => renderMarkdown(page.value?.content || ''))
 const abstractText = computed(() => stripArticleMarkup(page.value?.remark || ''))
+
+// 后台「独立页面」的 key 命中 Mellow 注册表时，渲染对应的专属页面组件；
+// 页面记录不存在 / 未审核通过时后端不会返回 page，自然落到下方「页面不存在」
+const specialComponent = computed(() => (page.value ? resolveSpecialPage(page.value.key) : null))
 
 // 可见范围：scope_state 为 login / pay 时说明后端已按可见范围清空正文
 const pageLocked = computed(() => {
@@ -303,6 +316,9 @@ async function load() {
   } finally {
     loading.value = false
   }
+
+  // 独立页面标题以后端返回的 page.title 为准（路由 meta 没有为 /:key 配置标题）
+  setRouteTitle(page.value ? page.value.title || '页面' : '页面不存在')
 
   if (!page.value) return
   loadAuthor()

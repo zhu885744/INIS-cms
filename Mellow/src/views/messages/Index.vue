@@ -511,6 +511,7 @@ import { useChatStore } from '@/stores/chat'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { fromNow, formatTime } from '@/utils/time'
+import { setRouteTitle } from '@/utils/pageTitle'
 import { openLightbox } from '@/utils/lightbox'
 import { authorPath } from '@/utils/author'
 import { getFullUrl, renderEmojiWithBreaks } from '@/utils/emoji'
@@ -1088,6 +1089,10 @@ async function loadMessages(beforeId = 0) {
     }
     hasMore.value = !!res.data?.has_more
     target.value = res.data?.target || target.value
+    {
+      const peer = target.value?.nickname || target.value?.name || ''
+      setRouteTitle(peer ? `与 ${peer} 的私信` : '私信')
+    }
     online.value = !!res.data?.online
     canSend.value = res.data?.can_send !== false
     // 不能发的原因（拉黑 / 未互关）由服务端给出，避免前端各写一套文案
