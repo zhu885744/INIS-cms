@@ -539,7 +539,7 @@
               <header class="config-head">
                 <div>
                   <h3 class="config-title">默认存储</h3>
-                  <p class="config-desc">决定附件上传使用的驱动；切换后会自动重载存储配置</p>
+                  <p class="config-desc">决定未在权限分组里单独指定存储方式的用户上传附件时使用的驱动；各云存储配置始终同时生效，切换后会自动重载存储配置</p>
                 </div>
               </header>
               <div class="form-item">
@@ -667,6 +667,72 @@
                   <i class="bi bi-plug" /> 测试连接
                 </button>
                 <button class="btn btn-primary btn-sm" :disabled="isSaving('storageCos')" @click="saveStorageCos">
+                  <i class="bi bi-check2" /> 保存
+                </button>
+              </div>
+            </section>
+
+            <section class="card card-pad">
+              <header class="config-head">
+                <div>
+                  <h3 class="config-title">多吉云存储</h3>
+                  <p class="config-desc">通过多吉云临时密钥（S3 兼容接口）上传文件，适用于希望免去自有 COS 配置的场景</p>
+                </div>
+              </header>
+              <div class="form-grid">
+                <div class="form-item">
+                  <label class="form-label">AccessKey</label>
+                  <FormInput v-model="toml.storage.dogecloud.access_key" type="text" />
+                  <p class="form-hint">多吉云用户中心 → 密钥管理中的 AccessKey</p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">SecretKey</label>
+                  <FormInput v-model="toml.storage.dogecloud.secret_key" type="text" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">存储空间名称</label>
+                  <FormInput v-model="toml.storage.dogecloud.bucket" type="text" placeholder="如 mybucket" />
+                  <p class="form-hint">
+                    控制台「空间管理」中的存储空间名称，不是 s3Bucket；底层 s3Bucket / s3Endpoint 由临时密钥接口自动返回
+                  </p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">访问域名</label>
+                  <FormInput v-model="toml.storage.dogecloud.domain" type="text" placeholder="https://cdn.example.com" />
+                  <p class="form-hint">
+                    多吉云需绑定 CDN 加速域名才能访问文件；可留空，补上域名后历史附件地址会自动跟随
+                  </p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">路径前缀</label>
+                  <FormInput v-model="toml.storage.dogecloud.path" type="text" placeholder="如 inis" />
+                  <p class="form-hint">对象键前缀，留空则键直接从目录命名规则开始（不带前导 /）</p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">目录命名规则</label>
+                  <FormInput v-model="toml.storage.dogecloud.dir_rule" type="text" placeholder="{Y}-{m}/{d}" />
+                  <p class="form-hint">对象键的目录结构，可多层（用 / 分隔）；不想分目录就填 /</p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">文件命名规则</label>
+                  <FormInput v-model="toml.storage.dogecloud.file_rule" type="text" placeholder="{timestamp}{str-random-10}" />
+                  <p class="form-hint">不含扩展名，扩展名会按原文件自动追加</p>
+                </div>
+              </div>
+              <p class="form-hint">
+                上传到：<code class="rule-preview">{{ uploadRulePreview(toml.storage.dogecloud.path, toml.storage.dogecloud.dir_rule, toml.storage.dogecloud.file_rule) }}</code>
+              </p>
+              <p class="form-hint">
+                可用占位符（与本地存储一致）：
+                <span v-for="item in UPLOAD_RULE_TOKENS" :key="item.token" class="rule-token">
+                  <code>{{ item.token }}</code> {{ item.desc }}
+                </span>
+              </p>
+              <div class="config-foot">
+                <button class="btn btn-sm" :disabled="isSaving('testDogeCloud')" @click="testStorage('dogecloud')">
+                  <i class="bi bi-plug" /> 测试连接
+                </button>
+                <button class="btn btn-primary btn-sm" :disabled="isSaving('storageDogeCloud')" @click="saveStorageDogeCloud">
                   <i class="bi bi-check2" /> 保存
                 </button>
               </div>
@@ -1334,11 +1400,12 @@ const CACHE_DRIVERS = [
 
 const STORAGE_DRIVERS = [
   { value: 'local', label: '本地' },
-  { value: 'cos', label: '腾讯云 COS' }
+  { value: 'cos', label: '腾讯云 COS' },
+  { value: 'dogecloud', label: '多吉云存储' }
 ]
 
 /**
- * 上传命名规则（config/storage.toml 的 [local] / [cos] 段：dir_rule / file_rule）
+ * 上传命名规则（config/storage.toml 的 [local] / [cos] / [dogecloud] 段：dir_rule / file_rule）
  *
  * 与后端 app/facade/storage-rule.go 的 DefaultStorageDirRule / DefaultStorageFileRule、
  * StorageRulePlaceholders 一一对应，改动默认值或占位符时两边必须同步。
@@ -1768,7 +1835,7 @@ const toml = reactive({
     ram: { expire: '' }
   },
   storage: {
-    // 仅支持 local（本地）与 cos（腾讯云 COS）两种驱动
+    // 支持 local（本地）、cos（腾讯云 COS）、dogecloud（多吉云存储）三种驱动
     default: 'local',
     // dir_rule / file_rule：上传命名规则（自定义目录结构与文件名），默认值与后端一致
     local: { domain: '', path: '', dir_rule: DEFAULT_DIR_RULE, file_rule: DEFAULT_FILE_RULE },
@@ -1778,6 +1845,15 @@ const toml = reactive({
       app_id: '',
       bucket: '',
       region: '',
+      domain: '',
+      path: '',
+      dir_rule: DEFAULT_DIR_RULE,
+      file_rule: DEFAULT_FILE_RULE
+    },
+    dogecloud: {
+      access_key: '',
+      secret_key: '',
+      bucket: '',
       domain: '',
       path: '',
       dir_rule: DEFAULT_DIR_RULE,
@@ -2164,16 +2240,17 @@ async function loadTomlAll() {
   }
 
   // 存储按分组读取（不带 name 的接口不脱敏，不能直接用于表单回填）
-  const names = ['local', 'cos', 'attachment']
+  const names = ['local', 'cos', 'dogecloud', 'attachment']
   const groups = await Promise.all(names.map((name) => getStorageGroup(name).catch(() => null)))
   const picked = {}
   groups.forEach((res, index) => {
     picked[names[index]] = res?.data || {}
   })
-  toml.storage.default = toText(picked.local?.default || picked.cos?.default || 'local', 'local')
+  toml.storage.default = toText(picked.local?.default || picked.cos?.default || picked.dogecloud?.default || 'local', 'local')
   // 命名规则（dir_rule / file_rule）：老配置文件里没有这两项，缺项时回填与后端一致的默认值
   const localData = picked.local || {}
   const cosData = picked.cos || {}
+  const dogeCloudData = picked.dogecloud || {}
   toml.storage.local = {
     domain: '',
     path: '',
@@ -2192,6 +2269,16 @@ async function loadTomlAll() {
     ...cosData,
     dir_rule: toText(cosData.dir_rule, DEFAULT_DIR_RULE),
     file_rule: toText(cosData.file_rule, DEFAULT_FILE_RULE)
+  }
+  toml.storage.dogecloud = {
+    access_key: '',
+    secret_key: '',
+    bucket: '',
+    domain: '',
+    path: '',
+    ...dogeCloudData,
+    dir_rule: toText(dogeCloudData.dir_rule, DEFAULT_DIR_RULE),
+    file_rule: toText(dogeCloudData.file_rule, DEFAULT_FILE_RULE)
   }
   // 附件配置只取真正生效的 3 个字段：历史配置里已废弃的 limit_per_* 不再带回来，
   // 否则保存时会把它们又写回 config/storage.toml
@@ -2582,6 +2669,10 @@ function saveStorageCos() {
   return saveTomlItem('storageCos', 'storage-cos', { ...toml.storage.cos })
 }
 
+function saveStorageDogeCloud() {
+  return saveTomlItem('storageDogeCloud', 'storage-dogecloud', { ...toml.storage.dogecloud })
+}
+
 function saveStorageAttachment() {
   return saveTomlItem('storageAttachment', 'storage-attachment', { ...toml.storage.attachment })
 }
@@ -2637,7 +2728,7 @@ function testRedis() {
 }
 
 function testStorage(kind) {
-  // 仅保留腾讯云 COS 的连通性测试（本地存储无需测试连接）
+  // 本地存储无需测试连接；云存储（COS / 多吉云）测试不会修改实际配置
   if (kind === 'cos') {
     return runTest('testCos', 'test-cos', {
       secret_id: toml.storage.cos.secret_id,
@@ -2646,6 +2737,13 @@ function testStorage(kind) {
       bucket: toml.storage.cos.bucket,
       region: toml.storage.cos.region
     }, 'COS 连接成功')
+  }
+  if (kind === 'dogecloud') {
+    return runTest('testDogeCloud', 'test-dogecloud', {
+      access_key: toml.storage.dogecloud.access_key,
+      secret_key: toml.storage.dogecloud.secret_key,
+      bucket: toml.storage.dogecloud.bucket
+    }, '多吉云存储连接成功')
   }
 }
 

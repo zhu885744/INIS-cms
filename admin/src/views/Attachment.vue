@@ -9,10 +9,10 @@
             <span
               v-if="storage.name"
               class="store-badge"
-              :class="{ 'is-cloud': storage.driver === 'cos' }"
+              :class="{ 'is-cloud': storage.driver === 'cos' || storage.driver === 'dogecloud' }"
               :title="`当前启用的存储方式：${storage.name}（新上传的文件会存到这里）`"
             >
-              <i :class="storage.driver === 'cos' ? 'bi bi-cloud-check' : 'bi bi-hdd'" />
+              <i :class="storage.driver === 'cos' || storage.driver === 'dogecloud' ? 'bi bi-cloud-check' : 'bi bi-hdd'" />
               {{ storage.name }}
             </span>
           </h2>
@@ -289,7 +289,7 @@
         </div>
         <div class="preview-row">
           <dt>存储</dt>
-          <dd>{{ preview.driver || '—' }}</dd>
+          <dd>{{ driverLabel(preview.driver) }}</dd>
         </div>
         <div class="preview-row">
           <dt>上传者</dt>
@@ -449,6 +449,13 @@ const stats = reactive({ total: 0, size: 0, image: 0, trash: 0 })
 
 // 当前启用的存储方式（后端读 config/storage.toml 的 default，未知值回退本地存储）
 const storage = reactive({ driver: '', name: '' })
+
+// 附件记录里的 storage_driver 展示名（历史数据可能残留已下线的 oss / kodo，原样显示）
+function driverLabel(driver) {
+  const map = { local: '本地存储', cos: '腾讯云 COS', dogecloud: '多吉云存储' }
+  const key = String(driver || '').toLowerCase()
+  return map[key] || driver || '—'
+}
 
 // ===== 上传 =====
 const fileRef = ref(null)

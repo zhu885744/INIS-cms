@@ -39,7 +39,7 @@
             <span class="stat-icon"><i class="bi bi-paperclip" /></span>
             <span class="stat-body">
               <span class="stat-value">{{ preview.attachment_count || 0 }}</span>
-              <span class="stat-label">附件（本地 {{ preview.local_attachments || 0 }} / COS {{ preview.cos_only || 0 }}）</span>
+              <span class="stat-label">附件（本地 {{ preview.local_attachments || 0 }} / 云端 {{ preview.cos_only || 0 }}）</span>
             </span>
           </div>
           <div class="stat-card">
@@ -137,7 +137,7 @@
           <span>数据表：{{ validateResult.table_count || 0 }} 张</span>
           <span>数据行：{{ formatNumber(validateResult.row_count || 0) }}</span>
           <span>卷数：{{ validateResult.volume_count || 0 }}</span>
-          <span>附件：{{ validateResult.attachment_count || 0 }}（COS {{ validateResult.cos_only || 0 }}）</span>
+          <span>附件：{{ validateResult.attachment_count || 0 }}（云端 {{ validateResult.cos_only || 0 }}）</span>
         </div>
         <ul v-if="(validateResult.warnings || []).length" class="warn-list">
           <li v-for="(w, i) in validateResult.warnings" :key="i"><i class="bi bi-exclamation-circle" /> {{ w }}</li>

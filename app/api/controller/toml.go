@@ -184,6 +184,23 @@ func (this *Toml) storageConfigToReplaceMap() map[string]any {
 	result["${cos.dir_rule}"] = facade.StorageRule("cos", facade.StorageRuleDir)
 	result["${cos.file_rule}"] = facade.StorageRule("cos", facade.StorageRuleFile)
 
+	// 多吉云存储：老配置文件里没有 [dogecloud] 段，先给所有占位符准备空默认值，
+	// 避免保存其它分组（如本地存储）重写模板时残留字面量 "${dogecloud.xxx}"
+	result["${dogecloud.access_key}"] = ""
+	result["${dogecloud.secret_key}"] = ""
+	result["${dogecloud.bucket}"] = ""
+	result["${dogecloud.domain}"] = ""
+	result["${dogecloud.path}"] = "inis"
+	if dogecloud, ok := data["dogecloud"].(map[string]any); ok {
+		for _, field := range []string{"access_key", "secret_key", "bucket", "domain", "path"} {
+			if v, ok := dogecloud[field]; ok {
+				result["${dogecloud."+field+"}"] = v
+			}
+		}
+	}
+	result["${dogecloud.dir_rule}"] = facade.StorageRule("dogecloud", facade.StorageRuleDir)
+	result["${dogecloud.file_rule}"] = facade.StorageRule("dogecloud", facade.StorageRuleFile)
+
 	if attachment, ok := data["attachment"].(map[string]any); ok {
 		if v, ok := attachment["allow_extensions"]; ok {
 			result["${attachment.allow_extensions}"] = v
@@ -205,7 +222,7 @@ func (this *Toml) storageConfigToReplaceMap() map[string]any {
 // 一旦写进配置，上传会生成带 "{xx}" 的目录，用户很难自己发现是配置写错了。
 //
 // label 用于提示语（如「本地存储」「腾讯云 COS」），rules 可以是扁平参数
-// （storage-local / storage-cos）或统一保存里的局部 map（storage 的 local / cos）。
+// （storage-local / storage-cos / storage-dogecloud）或统一保存里的局部 map（storage 的 local / cos / dogecloud）。
 func (this *Toml) validateStorageRules(ctx *gin.Context, label string, rules map[string]any) bool {
 
 	for _, kind := range []string{facade.StorageRuleDir, facade.StorageRuleFile} {
@@ -295,6 +312,7 @@ func (this *Toml) IPOST(ctx *gin.Context) {
 		"test-sms-tencent":              this.testSMSTencent,
 		"test-redis":                    this.testRedis,
 		"test-cos":                      this.testCOS,
+		"test-dogecloud":                this.testDogeCloud,
 		"sensitive-test":                this.testSensitive,
 		"sensitive-rollback":            this.rollbackSensitive,
 		"audit-test":                    this.testAudit,
@@ -331,6 +349,7 @@ func (this *Toml) IPUT(ctx *gin.Context) {
 		"storage-default":          this.putStorageDefault,
 		"storage-local":            this.putStorageLocal,
 		"storage-cos":              this.putStorageCOS,
+		"storage-dogecloud":        this.putStorageDogeCloud,
 		"storage-attachment":       this.putStorageAttachment,
 		"notification":             this.putNotification,
 		// 源码原文与可视化表单共用：按载荷（content / rules）自动分派
@@ -550,7 +569,7 @@ func (this *Toml) getCrypt(ctx *gin.Context) {
 //
 // 老配置文件里没有这两个键，GET 时按默认值补上，接口返回的就是实际生效的规则
 // （见 facade.StorageRule），前端表单和调用方都不用各自猜默认值。
-// driver 为空表示整份配置（local / cos 都补），否则只补指定分组。
+// driver 为空表示整份配置（local / cos / dogecloud 都补），否则只补指定分组。
 func (this *Toml) applyStorageRules(data map[string]any, driver string) map[string]any {
 
 	result := make(map[string]any, len(data))
@@ -558,7 +577,7 @@ func (this *Toml) applyStorageRules(data map[string]any, driver string) map[stri
 		result[key] = val
 	}
 
-	drivers := []string{"local", "cos"}
+	drivers := []string{"local", "cos", "dogecloud"}
 	if driver != "" {
 		drivers = []string{driver}
 	}
@@ -583,8 +602,8 @@ func (this *Toml) getStorage(ctx *gin.Context) {
 	// 请求参数
 	params := this.params(ctx)
 
-	// 允许的查询范围（仅保留本地存储 local 与腾讯云 COS）
-	field := []any{"local", "cos", "attachment"}
+	// 允许的查询范围（local 本地存储、cos 腾讯云 COS、dogecloud 多吉云存储）
+	field := []any{"local", "cos", "dogecloud", "attachment"}
 
 	item := facade.StorageToml
 	if item.Error != nil {
@@ -618,8 +637,8 @@ func (this *Toml) getStorage(ctx *gin.Context) {
 	result := cast.ToStringMap(item.Get(name))
 	result["default"] = item.Get("default")
 
-	// 单个驱动（local / cos）时补上命名规则的生效值；attachment 分组不涉及
-	if name == "local" || name == "cos" {
+	// 单个驱动（local / cos / dogecloud）时补上命名规则的生效值；attachment 分组不涉及
+	if name == "local" || name == "cos" || name == "dogecloud" {
 		result = this.applyStorageRules(result, name)
 	}
 
@@ -1505,10 +1524,10 @@ func (this *Toml) putStorageDefault(ctx *gin.Context) {
 		return
 	}
 
-	allow := []any{"local", "cos"}
+	allow := []any{"local", "cos", "dogecloud"}
 
 	if !utils.In.Array(params["value"], allow) {
-		this.json(ctx, nil, facade.Lang(ctx, "value 只允许是 local、cos 其中一个！"), 400)
+		this.json(ctx, nil, facade.Lang(ctx, "value 只允许是 local、cos、dogecloud 其中一个！"), 400)
 		return
 	}
 
@@ -1690,6 +1709,93 @@ func (this *Toml) putStorageCOS(ctx *gin.Context) {
 	this.saveTomlConfig(ctx, temp, "config/storage.toml", "修改成功！")
 }
 
+// testDogeCloud - 测试多吉云存储连接
+func (this *Toml) testDogeCloud(ctx *gin.Context) {
+
+	params := this.params(ctx)
+
+	// 还原脱敏占位值（表单回传掩码时用已保存的真实密钥测试）
+	this.restoreSecretParams(params, []string{"secret_key", "access_key"}, cast.ToStringMap(facade.StorageToml.Get("dogecloud")))
+
+	if utils.Is.Empty(params["access_key"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "access_key"), 400)
+		return
+	}
+
+	if utils.Is.Empty(params["secret_key"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "secret_key"), 400)
+		return
+	}
+
+	if utils.Is.Empty(params["bucket"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "bucket"), 400)
+		return
+	}
+
+	err := facade.DogeCloudTestConnection(
+		cast.ToString(params["access_key"]),
+		cast.ToString(params["secret_key"]),
+		cast.ToString(params["bucket"]),
+	)
+	if err != nil {
+		this.json(ctx, err.Error(), facade.Lang(ctx, "测试多吉云存储连接失败！"), 400)
+		return
+	}
+
+	this.json(ctx, nil, facade.Lang(ctx, "测试多吉云存储连接成功！"), 200)
+}
+
+// putStorageDogeCloud - 修改多吉云存储配置
+func (this *Toml) putStorageDogeCloud(ctx *gin.Context) {
+
+	// 请求参数
+	params := this.params(ctx)
+
+	// 还原脱敏占位值（避免把脱敏密钥写回配置）
+	this.restoreSecretParams(params, []string{"secret_key", "access_key"}, cast.ToStringMap(facade.StorageToml.Get("dogecloud")))
+
+	if utils.Is.Empty(params["access_key"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "access_key"), 400)
+		return
+	}
+
+	if utils.Is.Empty(params["secret_key"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "secret_key"), 400)
+		return
+	}
+
+	if utils.Is.Empty(params["bucket"]) {
+		this.json(ctx, nil, facade.Lang(ctx, "%s 不能为空！", "bucket"), 400)
+		return
+	}
+
+	replaceMap := this.storageConfigToReplaceMap()
+	replaceMap["${dogecloud.access_key}"] = cast.ToString(params["access_key"])
+	replaceMap["${dogecloud.secret_key}"] = cast.ToString(params["secret_key"])
+	replaceMap["${dogecloud.bucket}"] = cast.ToString(params["bucket"])
+	if v, ok := params["domain"]; ok {
+		replaceMap["${dogecloud.domain}"] = cast.ToString(v)
+	}
+	if v, ok := params["path"]; ok {
+		replaceMap["${dogecloud.path}"] = cast.ToString(v)
+	}
+
+	// 上传命名规则（目录结构 / 文件名）：未知占位符直接拒绝
+	if !this.validateStorageRules(ctx, "多吉云存储", params) {
+		return
+	}
+	for _, kind := range []string{facade.StorageRuleDir, facade.StorageRuleFile} {
+		if v, ok := params[kind]; ok {
+			replaceMap["${dogecloud."+kind+"}"] = v
+		}
+	}
+
+	temp := facade.TempStorage
+	temp = utils.Replace(temp, replaceMap)
+
+	this.saveTomlConfig(ctx, temp, "config/storage.toml", "修改成功！")
+}
+
 // putStorageAttachment - 修改附件配置
 func (this *Toml) putStorageAttachment(ctx *gin.Context) {
 
@@ -1733,9 +1839,9 @@ func (this *Toml) putStorage(ctx *gin.Context) {
 	replaceMap := this.storageConfigToReplaceMap()
 
 	if val, ok := params["default"]; ok {
-		allow := []any{"local", "cos"}
+		allow := []any{"local", "cos", "dogecloud"}
 		if !utils.In.Array(val, allow) {
-			this.json(ctx, nil, facade.Lang(ctx, "default 只允许是 local、cos 其中一个！"), 400)
+			this.json(ctx, nil, facade.Lang(ctx, "default 只允许是 local、cos、dogecloud 其中一个！"), 400)
 			return
 		}
 		replaceMap["${default}"] = val
@@ -1788,6 +1894,25 @@ func (this *Toml) putStorage(ctx *gin.Context) {
 		for _, kind := range []string{facade.StorageRuleDir, facade.StorageRuleFile} {
 			if v, ok := cos[kind]; ok {
 				replaceMap["${cos."+kind+"}"] = v
+			}
+		}
+	}
+
+	if dogecloud, ok := params["dogecloud"].(map[string]any); ok {
+		// 还原脱敏占位值（避免把脱敏密钥写回配置）
+		this.restoreSecretParams(dogecloud, []string{"secret_key", "access_key"}, cast.ToStringMap(facade.StorageToml.Get("dogecloud")))
+		for _, field := range []string{"access_key", "secret_key", "bucket", "domain", "path"} {
+			if v, ok := dogecloud[field]; ok {
+				replaceMap["${dogecloud."+field+"}"] = v
+			}
+		}
+		// 上传命名规则（目录结构 / 文件名）：未知占位符直接拒绝
+		if !this.validateStorageRules(ctx, "多吉云存储", dogecloud) {
+			return
+		}
+		for _, kind := range []string{facade.StorageRuleDir, facade.StorageRuleFile} {
+			if v, ok := dogecloud[kind]; ok {
+				replaceMap["${dogecloud."+kind+"}"] = v
 			}
 		}
 	}

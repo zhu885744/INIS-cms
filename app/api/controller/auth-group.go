@@ -18,11 +18,11 @@ type AuthGroup struct {
 }
 
 const (
-	authGroupAllowFields = "name,key,rules,uids,root,pages,remark,json,text"
+	authGroupAllowFields = "name,key,rules,uids,root,pages,storage,remark,json,text"
 	authGroupAllowQuery  = "id"
 )
 
-var authGroupAllowFieldsSlice = []any{"name", "key", "rules", "uids", "root", "pages", "remark", "json", "text"}
+var authGroupAllowFieldsSlice = []any{"name", "key", "rules", "uids", "root", "pages", "storage", "remark", "json", "text"}
 var authGroupAllowQuerySlice = []any{"id"}
 
 func (this *AuthGroup) buildQuery(query *facade.ModelStruct, params map[string]any) *facade.ModelStruct {
@@ -68,6 +68,26 @@ func (this *AuthGroup) processFieldValue(val any) any {
 		return strings.Join(cast.ToStringSlice(val), ",")
 	}
 	return val
+}
+
+// normalizeStorageField - 规范化权限组的 storage 字段
+//
+// 空 / default / global / inherit 统一存空串（跟随全局默认驱动）；
+// 只接受 local / cos / dogecloud，非法值直接报错，避免写进库后永远匹配不到。
+func (this *AuthGroup) normalizeStorageField(params map[string]any) error {
+	if val, ok := params["storage"]; ok {
+		raw := strings.ToLower(strings.TrimSpace(cast.ToString(val)))
+		switch raw {
+		case "", "default", "global", "inherit":
+			params["storage"] = ""
+		default:
+			if !facade.StorageModeValid(raw) {
+				return fmt.Errorf("%s 只允许是 default、local、cos、dogecloud 其中一个！", "storage")
+			}
+			params["storage"] = raw
+		}
+	}
+	return nil
 }
 
 func (this *AuthGroup) anyToIntSlice(idsAny []any) []int {
@@ -308,6 +328,11 @@ func (this *AuthGroup) create(ctx *gin.Context) {
 		return
 	}
 
+	if err := this.normalizeStorageField(params); err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+
 	table := model.AuthGroup{CreateTime: time.Now().Unix(), UpdateTime: time.Now().Unix()}
 
 	for key, val := range params {
@@ -337,6 +362,11 @@ func (this *AuthGroup) update(ctx *gin.Context) {
 	err := validator.NewValid("auth-group", params)
 
 	if err != nil {
+		this.json(ctx, nil, err.Error(), 400)
+		return
+	}
+
+	if err := this.normalizeStorageField(params); err != nil {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}

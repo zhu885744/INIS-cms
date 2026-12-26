@@ -114,7 +114,7 @@ func (this *Comment) setCache(ctx *gin.Context, cacheName string, data any) {
 // 只做「结构 / 数量 / 协议」校验，不做域名白名单（站点可能配 COS 与本地多套域名，
 // 白名单会误伤），但必须挡掉 javascript: / data: / vbscript: 这类能进 <img src> 的伪协议。
 //
-// 允许三种形态：{{cos}} / {{localhost}} 域名模板（见 model.DomainTemp）、站内相对路径、http(s) 绝对地址。
+// 允许三种形态：{{cos}} / {{dogecloud}} / {{localhost}} 域名模板（见 model.DomainTemp）、站内相对路径、http(s) 绝对地址。
 // 每一项可以是「封面」或「封面::视频」（实况图），两段分别校验。
 func sanitizeCommentImages(raw string) (string, bool) {
 	text := strings.TrimSpace(raw)

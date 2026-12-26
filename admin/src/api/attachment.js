@@ -182,7 +182,7 @@ export const sumAttachmentSize = (params = {}) =>
  *
  * 注意与附件记录里的 storage_driver 区分：后者是**每个附件上传时**用的驱动（历史数据可能
  * 残留已下线的 oss / kodo），本接口返回的是配置里当前生效的驱动，即「新上传的文件存到哪儿」。
- * driver 只有 local（本地存储）/ cos（腾讯云 COS），后端对未知值已回退 local。
+ * driver 只有 local（本地存储）/ cos（腾讯云 COS）/ dogecloud（多吉云存储），后端对未知值已回退 local。
  */
 export const getAttachmentStorage = () =>
   call('attachment', 'storage', { method: 'GET' })

@@ -37,7 +37,7 @@ const (
 	// BackupMaxVolumeMB - 单卷上限（MB），防止接口传一个超大值把内存吃满
 	BackupMaxVolumeMB = 200
 
-	backupBatchSize      = 500  // 单批读库/写库行数
+	backupBatchSize      = 500 // 单批读库/写库行数
 	backupManifestName   = "manifest.json"
 	backupVolumesDir     = "volumes"
 	backupAttachmentsDir = "attachments"
@@ -73,7 +73,7 @@ type BackupVolumeMeta struct {
 
 // BackupConfigFile - 配置文件提示项
 //
-// 只记录路径与 SHA256，**不导出内容**：config/*.toml 里含 COS / 短信 / 加密密钥，
+// 只记录路径与 SHA256，**不导出内容**：config/*.toml 里含云存储 / 短信 / 加密密钥，
 // 导出会把密钥复制进 zip；恢复时也不自动覆盖，避免旧配置把站点锁死。
 type BackupConfigFile struct {
 	Path        string `json:"path"`
@@ -348,7 +348,7 @@ func ExportTables(ctx context.Context, masked bool, volumeSizeMB int) (string, M
 	return dir, manifest, nil
 }
 
-// ExportAttachments - 打包本地附件到 dir/attachments/，COS 附件只计数
+// ExportAttachments - 打包本地附件到 dir/attachments/，云存储（COS / 多吉云）附件只计数
 //
 // 会把更新后的 manifest 重新写回 dir/manifest.json。
 func ExportAttachments(ctx context.Context, dir string, manifest *Manifest) error {
@@ -727,7 +727,7 @@ func backupConfigFiles() []BackupConfigFile {
 		Desc string
 	}{
 		{"app", "应用配置"}, {"cache", "缓存配置"}, {"log", "日志配置"},
-		{"sms", "短信配置（含密钥）"}, {"storage", "存储配置（含 COS 密钥）"},
+		{"sms", "短信配置（含密钥）"}, {"storage", "存储配置（含云存储密钥）"},
 		{"sensitive", "敏感词库"}, {"audit", "审核配置（含密钥）"},
 		{"database", "数据库配置"}, {"crypt", "加密配置（含会话密钥）"},
 	}
@@ -786,10 +786,10 @@ func writeBackupManifest(dir string, manifest Manifest) error {
 	return os.WriteFile(filepath.Join(dir, backupManifestName), raw, 0644)
 }
 
-// attachmentCounts - 统计本地/COS 附件数量
+// attachmentCounts - 统计本地 / 云存储（字段名 cos 为兼容历史 JSON 保留）附件数量
 func attachmentCounts(ctx context.Context) (local int, cos int, err error) {
 	var rows []map[string]any
-	if err := DB.Drive().WithContext(ctx).Table(backupTablePrefix+"attachment").
+	if err := DB.Drive().WithContext(ctx).Table(backupTablePrefix + "attachment").
 		Select("storage_driver").Find(&rows).Error; err != nil {
 		return 0, 0, err
 	}

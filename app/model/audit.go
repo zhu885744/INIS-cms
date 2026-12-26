@@ -678,11 +678,16 @@ func deleteAttachmentFile(attachId int) {
 	}
 
 	if row.SavePath != "" {
-		if err := facade.Storage.Delete(row.SavePath); err != nil {
+		driver := strings.TrimSpace(row.StorageDriver)
+		if driver == "" {
+			driver = facade.DefaultStorageMode()
+		}
+		if err := facade.StorageFor(driver).Delete(row.SavePath); err != nil {
 			facade.Log.Error(map[string]any{
 				"error":         err.Error(),
 				"attachment_id": attachId,
 				"save_path":     row.SavePath,
+				"driver":        driver,
 			}, "删除违规图片文件失败")
 		}
 	}

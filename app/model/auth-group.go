@@ -22,6 +22,8 @@ type AuthGroup struct {
 	Rules   string `gorm:"type:text; comment:权限规则;" json:"rules"`
 	Default int    `gorm:"type:int(32); comment:默认权限; default:0;" json:"default"`
 	Pages   string `gorm:"type:text; comment:页面权限; default:Null;" json:"pages"`
+	// Storage 该组用户上传附件使用的存储驱动：空 = 跟随全局默认；local / cos / dogecloud
+	Storage string `gorm:"size:32; comment:存储驱动（空=跟随全局默认）; default:'';" json:"storage"`
 	Remark  string `gorm:"comment:备注; default:Null;" json:"remark"`
 	// 以下为公共字段
 	Json       any                   `gorm:"type:longtext; comment:用于存储JSON数据;" json:"json"`
@@ -116,6 +118,59 @@ func ordinaryPermitHashes(list []string) []string {
 // 计算结果与 EnsureAuthRules 写入的 hash 完全一致（同为 [METHOD]route 的 Sum32）。
 func ordinaryAuthRules() string {
 	return strings.Join(ordinaryPermitHashes(ordinaryAuthPermits), ",")
+}
+
+// StorageDriverForUser - 按用户所属权限组解析上传附件应使用的存储驱动
+//
+// 规则：
+//   - 只读取组上显式配置且受支持的 storage（local / cos / dogecloud），未配置的组跳过；
+//   - 用户属于多个配置了不同驱动的组时，越权组（root=1）优先，其次按分组 ID 升序取第一个；
+//   - 返回空串表示没有分组限制，调用方回退全局默认驱动（config/storage.toml 的 default）。
+func StorageDriverForUser(uid any) string {
+
+	id := cast.ToInt(uid)
+	if id <= 0 || facade.DB == nil {
+		return ""
+	}
+
+	groups, _ := facade.DB.Model(&AuthGroup{}).
+		Like("uids", "%|"+cast.ToString(id)+"|%").
+		Column("id", "storage", "root")
+
+	type candidate struct {
+		id     int
+		root   int
+		driver string
+	}
+	list := make([]candidate, 0, len(cast.ToSlice(groups)))
+
+	for _, val := range cast.ToSlice(groups) {
+		item := cast.ToStringMap(val)
+		driver := strings.ToLower(strings.TrimSpace(cast.ToString(item["storage"])))
+		if driver == "" || driver == "default" || driver == "global" || driver == "inherit" {
+			continue
+		}
+		if !facade.StorageModeValid(driver) {
+			continue
+		}
+		list = append(list, candidate{
+			id:     cast.ToInt(item["id"]),
+			root:   cast.ToInt(item["root"]),
+			driver: driver,
+		})
+	}
+	if len(list) == 0 {
+		return ""
+	}
+
+	// root 组优先，其次按分组 ID 升序（不依赖数据库返回顺序）
+	best := list[0]
+	for _, item := range list[1:] {
+		if item.root > best.root || (item.root == best.root && item.id < best.id) {
+			best = item
+		}
+	}
+	return best.driver
 }
 
 // ordinaryRecyclePermits - 后补的「清空自己回收站」权限点

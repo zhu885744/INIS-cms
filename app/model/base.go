@@ -201,7 +201,7 @@ func init() {
 
 // DomainTemp1 - 域名模板替换（查询时）
 //
-// 存储相关模板只有两种：{{cos}}（腾讯云 COS）与 {{localhost}}（当前站点域名）。
+// 存储相关模板有三种：{{cos}}（腾讯云 COS）、{{dogecloud}}（多吉云存储）与 {{localhost}}（当前站点域名）。
 func DomainTemp1() (replace map[string]any) {
 	toml := facade.NewToml(facade.TomlStorage)
 	replace = make(map[string]any)
@@ -213,6 +213,10 @@ func DomainTemp1() (replace map[string]any) {
 	} else {
 		replace["{{cos}}"] = facade.COSDomain()
 	}
+
+	// 多吉云：访问域名由 facade.DogeCloudDomain() 统一归一化（补协议、去尾斜杠），
+	// 未配置时展开为空串（地址变成站内相对路径），补上域名后历史地址自动跟随
+	replace["{{dogecloud}}"] = facade.DogeCloudDomain()
 
 	localhost := facade.Var.Get("domain")
 	if !utils.Is.Empty(localhost) {
@@ -244,6 +248,11 @@ func DomainTemp2() (replace map[string]any) {
 
 	// COS 默认域名同样走 facade.COSDomain()（桶名归一化 + 地域回退）
 	replace[facade.COSDomain()] = "{{cos}}"
+
+	// 多吉云自定义域名：与 facade.DogeCloudDomain() 同口径（自动补 https://、去尾斜杠）
+	if dogeDomain := facade.DogeCloudDomain(); dogeDomain != "" {
+		replace[dogeDomain] = "{{dogecloud}}"
+	}
 
 	return replace
 }

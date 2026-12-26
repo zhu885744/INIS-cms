@@ -45,9 +45,9 @@ export const setUserAuthGroups = (uid, ids = []) =>
 
 // ===== 后台（管理员）=====
 
-// 后台列表字段：需要 result（内含成员解析结果）与 rules / pages 才能展示授权概况
+// 后台列表字段：需要 result（内含成员解析结果）与 rules / pages / storage 才能展示授权概况与存储方式
 export const AUTH_GROUP_ADMIN_FIELD =
-  'id,name,key,root,uids,rules,pages,default,remark,create_time,update_time,delete_time,result'
+  'id,name,key,root,uids,rules,pages,storage,default,remark,create_time,update_time,delete_time,result'
 
 /**
  * 权限组列表（管理员；传 onlyTrashed=true 看回收站）
@@ -67,6 +67,7 @@ export const countAuthGroups = (params = {}) =>
  * - rules 规则 hash 逗号分隔，或字面量 "all" 表示全部规则
  * - pages 页面 hash 逗号分隔，或字面量 "all" 表示全部页面
  * - root  是否具备越权操作数据的能力（0/1）
+ * - storage 该组用户上传附件使用的存储驱动：''（跟随全局默认）/ local / cos / dogecloud
  * 注意：default（系统内置标记）不在后端允许字段里，不能修改。
  */
 export const saveAuthGroup = (data) =>

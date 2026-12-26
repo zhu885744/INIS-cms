@@ -91,7 +91,7 @@ var appSectionPattern = regexp.MustCompile(`(?m)^\[app\]\s*$`)
 //
 // 写完立刻 ReadInConfig 刷新内存值：fsnotify 有毫秒级延迟，而安装向导紧接着就会
 // 回读安装状态，不能等热更新。config 包的 app.toml 监听会顺带重建 HTTP 服务
-//（既有行为，Shutdown 会等当前请求返回，安装响应不会被打断）。
+// （既有行为，Shutdown 会等当前请求返回，安装响应不会被打断）。
 func WriteInstalled(value bool) error {
 	path := fmt.Sprintf("%s/%s.%s", ConfigPath, ConfigNameApp, ModeToml)
 
@@ -238,19 +238,26 @@ func storageTomlContent() string {
 		"${default}": "local",
 		// 本地域名留空：full_url 存相对路径 /storage/xxx，直接由站点静态服务提供；
 		// 之前默认成 "storage" 会拼出 storage/storage/xxx 这种无效地址
-		"${local.domain}":    "",
-		"${local.path}":      "storage",
-		"${local.dir_rule}":  DefaultStorageDirRule,
-		"${local.file_rule}": DefaultStorageFileRule,
-		"${cos.app_id}":      "",
-		"${cos.secret_id}":   "",
-		"${cos.secret_key}":  "",
-		"${cos.bucket}":      "inis-cos",
-		"${cos.region}":      "ap-guangzhou",
-		"${cos.domain}":      "",
-		"${cos.path}":        "inis",
-		"${cos.dir_rule}":    DefaultStorageDirRule,
-		"${cos.file_rule}":   DefaultStorageFileRule,
+		"${local.domain}":         "",
+		"${local.path}":           "storage",
+		"${local.dir_rule}":       DefaultStorageDirRule,
+		"${local.file_rule}":      DefaultStorageFileRule,
+		"${cos.app_id}":           "",
+		"${cos.secret_id}":        "",
+		"${cos.secret_key}":       "",
+		"${cos.bucket}":           "inis-cos",
+		"${cos.region}":           "ap-guangzhou",
+		"${cos.domain}":           "",
+		"${cos.path}":             "inis",
+		"${cos.dir_rule}":         DefaultStorageDirRule,
+		"${cos.file_rule}":        DefaultStorageFileRule,
+		"${dogecloud.access_key}": "",
+		"${dogecloud.secret_key}": "",
+		"${dogecloud.bucket}":     "",
+		"${dogecloud.domain}":     "",
+		"${dogecloud.path}":       "inis",
+		"${dogecloud.dir_rule}":   DefaultStorageDirRule,
+		"${dogecloud.file_rule}":  DefaultStorageFileRule,
 		// 图片（含 avif / heic）、视频、压缩包、文档、文本
 		// 不含 tif / tiff：imaging 处理 TIFF 有已知越界漏洞且上游无修复版本，
 		// 默认不允许上传（已有站点若要放开，请在 storage.toml 自行添加，

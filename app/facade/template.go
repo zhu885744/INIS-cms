@@ -307,6 +307,24 @@ dir_rule          = "${cos.dir_rule}"
 file_rule         = "${cos.file_rule}"
 
 
+# 多吉云存储配置
+[dogecloud]
+# 多吉云 AccessKey（用户中心 → 密钥管理）
+access_key        = "${dogecloud.access_key}"
+# 多吉云 SecretKey
+secret_key        = "${dogecloud.secret_key}"
+# 存储空间名称（控制台「空间管理」中的名称，如 mybucket；注意不是 s3Bucket）
+bucket            = "${dogecloud.bucket}"
+# 访问加速域名（多吉云需绑定 CDN 加速域名才能访问文件；可留空，配置后历史地址自动跟随）
+domain            = "${dogecloud.domain}"
+# 存储目录（对象键前缀）
+path              = "${dogecloud.path}"
+# 上传目录命名规则（同本地存储，可用占位符一致）
+dir_rule          = "${dogecloud.dir_rule}"
+# 上传文件命名规则（不含扩展名，扩展名自动追加）
+file_rule         = "${dogecloud.file_rule}"
+
+
 # ======== 附件管理配置 ========
 [attachment]
 # 允许的文件类型，多个用逗号分隔（小写）

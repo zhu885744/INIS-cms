@@ -1,11 +1,11 @@
 package facade
 
 /**
- * 上传命名规则（目录结构 + 文件名）—— 对应 config/storage.toml 的 [local] / [cos] 段
+ * 上传命名规则（目录结构 + 文件名）—— 对应 config/storage.toml 的 [local] / [cos] / [dogecloud] 段
  *
- * 本地存储与腾讯云 COS 都支持自定义「目录命名规则」与「文件命名规则」，
- * 后台在「系统设置 → 存储 → 本地存储 / 腾讯云 COS」里可视化修改
- * （PUT /api/toml/storage-local、/api/toml/storage-cos、/api/toml/storage）。
+ * 本地存储、腾讯云 COS 与多吉云存储都支持自定义「目录命名规则」与「文件命名规则」，
+ * 后台在「系统设置 → 存储 → 本地存储 / 腾讯云 COS / 多吉云存储」里可视化修改
+ * （PUT /api/toml/storage-local、/api/toml/storage-cos、/api/toml/storage-dogecloud、/api/toml/storage）。
  *
  * 可用占位符（见 StorageRulePlaceholders，后台表单里的提示与本文档同源）：
  *

@@ -175,6 +175,8 @@ const routes = [
       { path: 'badges', name: 'user-badges', component: () => import('@/views/user/Badges.vue'), meta: { title: '我的勋章' } },
       // 我的认证：按后台配置的认证类型提交申请、查看审核进度与已通过的认证信息
       { path: 'verification', name: 'user-verification', component: () => import('@/views/user/Verification.vue'), meta: { title: '我的认证' } },
+      // 我的附件：查看并管理自己上传的附件（预览 / 重命名 / 删除）
+      { path: 'attachments', name: 'user-attachments', component: () => import('@/views/user/Attachments.vue'), meta: { title: '我的附件' } },
       // 消息通知已独立为 /notifications（挂在站点布局下，不带用户中心侧栏），旧地址保留重定向
       { path: 'notifications', redirect: '/notifications' },
       // 消息已合并为 /chat：旧地址保留重定向，

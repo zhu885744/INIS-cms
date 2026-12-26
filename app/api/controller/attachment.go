@@ -98,15 +98,27 @@ func (this *Attachment) sanitizeFileName(fileName string) string {
 	return fileName
 }
 
-func (this *Attachment) safeDeleteFile(path string) {
+func (this *Attachment) safeDeleteFile(path string, driver string) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
 				facade.Log.Error(map[string]any{"path": path, "panic": r}, "删除文件时发生panic")
 			}
 		}()
-		facade.Storage.Delete(path)
+		facade.StorageFor(driver).Delete(path)
 	}()
+}
+
+// resolveUploadStorage - 解析本次上传应使用的存储驱动
+//
+// 优先取用户所属权限组上配置的 storage（见 model.StorageDriverForUser），
+// 没有分组限制时使用 config/storage.toml 的全局 default。
+func (this *Attachment) resolveUploadStorage(userId uint) (string, facade.StorageInterface) {
+	driver := model.StorageDriverForUser(userId)
+	if driver == "" {
+		driver = facade.DefaultStorageMode()
+	}
+	return driver, facade.StorageFor(driver)
 }
 
 // isFtypContainer - 是否 ISO Base Media 容器（mp4 / mov / 3gp / heic / avif 共用）
@@ -874,23 +886,33 @@ func (this *Attachment) rand(ctx *gin.Context) {
 // 未知值一律回退本地存储，与 facade.NewStorage / getStorageDriver 的口径保持一致。
 func (this *Attachment) storage(ctx *gin.Context) {
 
-	driver := strings.ToLower(strings.TrimSpace(cast.ToString(facade.StorageToml.Get("default"))))
-	if driver != facade.StorageModeCOS {
-		driver = facade.StorageModeLocal
+	defaultDriver := facade.DefaultStorageMode()
+	driver := defaultDriver
+
+	// 已登录用户：优先展示其所属权限组配置的存储驱动（与实际上传口径一致）
+	if uid := this.meta.user(ctx).Id; uid > 0 {
+		if groupDriver := model.StorageDriverForUser(uid); groupDriver != "" {
+			driver = groupDriver
+		}
 	}
 
 	this.json(ctx, gin.H{
-		"driver": driver,
-		"name":   storageDriverLabel(driver),
+		"driver":  driver,
+		"name":    storageDriverLabel(driver),
+		"default": defaultDriver,
 	}, facade.Lang(ctx, "查询成功！"), 200)
 }
 
 // storageDriverLabel - 存储驱动的展示名（与前端「系统设置 → 存储」的选项文案一致）
 func storageDriverLabel(driver string) string {
-	if driver == facade.StorageModeCOS {
+	switch driver {
+	case facade.StorageModeCOS:
 		return "腾讯云 COS"
+	case facade.StorageModeDogeCloud:
+		return "多吉云存储"
+	default:
+		return "本地存储"
 	}
-	return "本地存储"
 }
 
 func (this *Attachment) count(ctx *gin.Context) {
@@ -1206,15 +1228,19 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
 	// 上传命名规则：目录结构（dir_rule）与文件名（file_rule）都能在
 	// 「系统设置 → 存储」里自定义，见 facade/storage-rule.go；
 	// {filename} 用不含扩展名的原始名称，扩展名由驱动自动追加
+	//
+	// 存储驱动：权限组配置了 storage 时按组选择，否则用全局 default（所有驱动均已初始化）
+	storageDriver, storage := this.resolveUploadStorage(userId)
+
 	ruleCtx := facade.StorageRuleContext{
 		Uid:      int(userId),
 		Filename: strings.TrimSuffix(fileName, suffix),
 		Ext:      fileExt,
 	}
-	key := facade.Storage.Path(ruleCtx)
+	key := storage.Path(ruleCtx)
 	hash := sha256.New()
 	hashReader := io.TeeReader(uploadReader, hash)
-	item := facade.Storage.Upload(key, hashReader)
+	item := storage.Upload(key, hashReader)
 	if item.Error != nil {
 		result.Error = fmt.Errorf("上传文件失败")
 		return result
@@ -1225,7 +1251,7 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
 
 	existing := (&model.Attachment{}).GetByHash(fileHash)
 	if !utils.Is.Empty(existing) {
-		this.safeDeleteFile(item.Path)
+		this.safeDeleteFile(item.Path, storageDriver)
 		existingUploaderId := cast.ToUint(existing["uploader_id"])
 		if existingUploaderId != userId && !this.meta.root(ctx) {
 			result.Error = fmt.Errorf("文件已存在")
@@ -1236,7 +1262,7 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
 		// 封面命中已有附件时也要把视频挂上：同一条实况图重复上传
 		// 不该出现「第一次有视频、第二次退化成静态图」
 		if len(motionVideo) > 0 {
-			result.MotionVideo = this.saveMotionVideo(fileName, suffix, motionVideo, userId, params)
+			result.MotionVideo = this.saveMotionVideo(fileName, suffix, motionVideo, userId, params, storageDriver, storage)
 		}
 		return result
 	}
@@ -1246,20 +1272,20 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
 		Uuid: (&model.Attachment{}).GenerateUUID(), OriginalName: fileName, SaveName: saveName,
 		SavePath: item.Path, FullUrl: fullUrl, FileSize: uploadSize,
 		MimeType: mimeType, FileExt: fileExt,
-		StorageDriver: cast.ToString(facade.StorageToml.Get("default")), UploaderId: userId,
+		StorageDriver: storageDriver, UploaderId: userId,
 		TargetType: cast.ToString(params["target_type"]), TargetId: cast.ToUint(params["target_id"]),
 		FileHash: fileHash,
 	}
 	_, err = facade.DB.Model(&attachment).Create(&attachment)
 	if err != nil {
-		this.safeDeleteFile(item.Path)
+		this.safeDeleteFile(item.Path, storageDriver)
 		result.Error = fmt.Errorf("保存附件记录失败")
 		return result
 	}
 
 	// 实况图：视频单独存一条附件，返回地址供前端拼「图片::视频」
 	if len(motionVideo) > 0 {
-		result.MotionVideo = this.saveMotionVideo(fileName, suffix, motionVideo, userId, params)
+		result.MotionVideo = this.saveMotionVideo(fileName, suffix, motionVideo, userId, params, storageDriver, storage)
 	}
 
 	// 云端图像审核（异步）：内部按扩展名过滤，只审图片。
@@ -1282,7 +1308,7 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
  *
  * @return 视频的访问地址（失败 / 跳过时为空）
  */
-func (this *Attachment) saveMotionVideo(fileName string, suffix string, content []byte, userId uint, params map[string]any) string {
+func (this *Attachment) saveMotionVideo(fileName string, suffix string, content []byte, userId uint, params map[string]any, storageDriver string, storage facade.StorageInterface) string {
 
 	config := facade.AttachmentConfigInstance
 	if config == nil || len(content) == 0 {
@@ -1304,12 +1330,12 @@ func (this *Attachment) saveMotionVideo(fileName string, suffix string, content 
 	// 与封面同一套命名规则，只把扩展名换成 mp4；
 	// 名字加 -live 后缀，附件库里一眼能看出这是实况图拆出来的视频
 	baseName := strings.TrimSuffix(fileName, suffix)
-	key := facade.Storage.Path(facade.StorageRuleContext{
+	key := storage.Path(facade.StorageRuleContext{
 		Uid:      int(userId),
 		Filename: baseName + "-live",
 		Ext:      "mp4",
 	})
-	item := facade.Storage.Upload(key, bytes.NewReader(content))
+	item := storage.Upload(key, bytes.NewReader(content))
 	if item.Error != nil {
 		facade.Log.Error(map[string]any{"file": fileName, "error": item.Error}, "实况图视频上传失败")
 		return ""
@@ -1324,7 +1350,7 @@ func (this *Attachment) saveMotionVideo(fileName string, suffix string, content 
 		FileSize:      int64(len(content)),
 		MimeType:      "video/mp4",
 		FileExt:       "mp4",
-		StorageDriver: cast.ToString(facade.StorageToml.Get("default")),
+		StorageDriver: storageDriver,
 		UploaderId:    userId,
 		TargetType:    cast.ToString(params["target_type"]),
 		TargetId:      cast.ToUint(params["target_id"]),
@@ -1332,7 +1358,7 @@ func (this *Attachment) saveMotionVideo(fileName string, suffix string, content 
 	}
 
 	if _, err := facade.DB.Model(&attachment).Create(&attachment); err != nil {
-		this.safeDeleteFile(item.Path)
+		this.safeDeleteFile(item.Path, storageDriver)
 		facade.Log.Error(map[string]any{"file": fileName, "error": err.Error()}, "实况图视频记录保存失败")
 		return ""
 	}
@@ -1560,13 +1586,15 @@ func (this *Attachment) update(ctx *gin.Context) {
 
 // getStorageDriver 按附件记录里的 storage_driver 选择驱动
 //
-// 仅保留两种驱动：local（本地存储）与 cos（腾讯云 COS）；
+// 支持 local（本地存储）、cos（腾讯云 COS）与 dogecloud（多吉云存储）；
 // 历史数据里若残留 oss / kodo（旧版本上传的附件），这里回退到本地存储 ——
 // 对应文件已无法通过本程序删除，需要自行在对象存储控制台清理。
 func getStorageDriver(driver string) facade.StorageInterface {
 	switch strings.ToLower(strings.TrimSpace(driver)) {
 	case facade.StorageModeCOS:
 		return facade.COS
+	case facade.StorageModeDogeCloud:
+		return facade.DogeCloud
 	default:
 		return facade.LocalStorage
 	}
@@ -1577,7 +1605,7 @@ func getStorageDriver(driver string) facade.StorageInterface {
  *
  * 入参：驱动 → 相对路径（save_path）列表，返回成功删除的路径集合与失败的路径列表。
  * - 本地存储（local）：逐个删除，计数精确（Delete 已做幂等处理，文件不存在也算成功）；
- * - 腾讯云 COS：按 500 个一批调用批量接口，某批失败则该批整体记为失败，
+ * - 腾讯云 COS / 多吉云存储：按 500 个一批调用批量接口，某批失败则该批整体记为失败，
  *   调用方据此保留对应记录，避免「记录删了、文件还在」产生孤儿文件。
  */
 func (this *Attachment) purgeFiles(filesByDriver map[string][]string) (deleted map[string]bool, failed []string) {

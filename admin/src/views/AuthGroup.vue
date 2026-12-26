@@ -162,6 +162,7 @@
                 </div>
                 <div class="group-sub">
                   <span class="meta-text"><i class="bi bi-clock" /> {{ timeText(item) }}</span>
+                  <span v-if="item.storage" class="meta-text"><i class="bi bi-cloud" /> {{ storageText(item.storage) }}</span>
                   <span v-if="item.remark" class="meta-text"><i class="bi bi-sticky" /> {{ item.remark }}</span>
                 </div>
               </td>
@@ -264,6 +265,17 @@
           <div class="form-item">
             <label class="form-label">备注</label>
             <FormInput v-model="edit.remark" type="text" placeholder="可选" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-label">存储方式</label>
+            <FormSelect v-model="edit.storage" :options="STORAGE_OPTIONS" />
+            <p class="form-hint">
+              该组用户上传附件时使用的存储驱动；跟随全局默认则由「系统设置 → 存储」的默认驱动决定。
+              用户属于多个分组时，越权分组优先，其次按分组 ID 升序取第一个已配置的存储方式
+            </p>
           </div>
         </div>
       </section>
@@ -469,7 +481,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 后端约束（app/api/controller/auth-group.go、app/model/auth-group.go）：
  * - 存储格式：uids 为 "|1|2|"；rules / pages 为 hash 逗号分隔，字面量 "all" 表示全部；
  *   鉴权时按 hash 反查规则，再拼成 [METHOD][route] 比对；
- * - 允许字段只有 name/key/rules/uids/root/pages/remark/json/text，
+ * - 允许字段只有 name/key/rules/uids/root/pages/storage/remark/json/text，
  *   **default（系统内置标记）不可修改**；
  * - remove / delete / clear 会拒绝 id=1（超级管理员分组）与 default=1（系统内置分组）；
  * - key 重复时后端在 AfterSave 返回「key 已存在！」；
@@ -519,6 +531,14 @@ const pageSize = ref(PAGE_SIZE_DEFAULT)
 const ROOT_OPTIONS = [
   { value: 0, label: '否' },
   { value: 1, label: '是（可越权操作他人数据）' }
+]
+
+// 权限组存储方式：空值表示跟随系统设置里的全局默认驱动
+const STORAGE_OPTIONS = [
+  { value: '', label: '跟随全局默认' },
+  { value: 'local', label: '本地存储' },
+  { value: 'cos', label: '腾讯云 COS' },
+  { value: 'dogecloud', label: '多吉云存储' }
 ]
 
 // 角色模板：只做展示层映射，写入的仍是 auth_group.rules / pages 的 hash 串。
@@ -610,6 +630,7 @@ const edit = reactive({
   key: '',
   remark: '',
   root: 0,
+  storage: '',
   rulesAll: false,
   rules: [],
   pagesAll: false,
@@ -653,6 +674,11 @@ function rulesOf(item) {
 
 function pagesOf(item) {
   return parseHashList(item?.pages)
+}
+
+function storageText(value) {
+  const found = STORAGE_OPTIONS.find((item) => item.value === String(value || ''))
+  return found && found.value ? found.label : ''
 }
 
 // 成员数优先用后端解析好的结果，缺失时退回解析 uids 字符串
@@ -1007,6 +1033,7 @@ function resetEdit() {
   edit.key = ''
   edit.remark = ''
   edit.root = 0
+  edit.storage = ''
   edit.rulesAll = false
   edit.rules = []
   edit.pagesAll = false
@@ -1033,6 +1060,7 @@ async function openEdit(item) {
   edit.key = item.key || ''
   edit.remark = item.remark || ''
   edit.root = Number(item.root) === 1 ? 1 : 0
+  edit.storage = item.storage || ''
   edit.rulesAll = rules.all
   edit.rules = [...rules.list]
   edit.pagesAll = pages.all
@@ -1064,6 +1092,7 @@ async function save() {
     key: edit.key.trim(),
     remark: edit.remark.trim(),
     root: Number(edit.root) === 1 ? 1 : 0,
+    storage: edit.storage || '',
     // all 与 hash 列表二选一：all 为真时忽略具体列表
     rules: edit.rulesAll ? 'all' : [...new Set(edit.rules)].join(','),
     pages: edit.pagesAll ? 'all' : [...new Set(edit.pages)].join(','),

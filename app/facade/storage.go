@@ -41,25 +41,69 @@ const (
 	StorageModeLocal = "local"
 	// StorageModeCOS - 腾讯云 COS 存储
 	StorageModeCOS = "cos"
+	// StorageModeDogeCloud - 多吉云存储
+	StorageModeDogeCloud = "dogecloud"
 )
+
+// StorageModeValid - 判断驱动标识是否为受支持的存储驱动
+func StorageModeValid(mode any) bool {
+	switch strings.ToLower(strings.TrimSpace(cast.ToString(mode))) {
+	case StorageModeLocal, StorageModeCOS, StorageModeDogeCloud:
+		return true
+	}
+	return false
+}
+
+// NormalizeStorageMode - 归一化存储驱动标识（未知值回退本地存储）
+func NormalizeStorageMode(mode any) string {
+	value := strings.ToLower(strings.TrimSpace(cast.ToString(mode)))
+	switch value {
+	case StorageModeLocal, StorageModeCOS, StorageModeDogeCloud:
+		return value
+	default:
+		return StorageModeLocal
+	}
+}
+
+// DefaultStorageMode - 当前配置的全局默认存储驱动（配置未就绪 / 未知值回退本地存储）
+func DefaultStorageMode() string {
+	if StorageToml == nil {
+		return StorageModeLocal
+	}
+	return NormalizeStorageMode(StorageToml.Get("default"))
+}
+
+// StorageFor - 获取指定驱动对应的存储实例
+//
+// 与 NewStorage 不同：这里**不会修改全局 Storage**，可安全地按用户 / 附件记录
+// 选择不同驱动（如按权限组分配存储方式、历史附件按记录里的驱动删除）。
+func StorageFor(mode any) StorageInterface {
+	switch NormalizeStorageMode(mode) {
+	case StorageModeCOS:
+		if COS != nil {
+			return COS
+		}
+	case StorageModeDogeCloud:
+		if DogeCloud != nil {
+			return DogeCloud
+		}
+	}
+	if LocalStorage != nil {
+		return LocalStorage
+	}
+	return &LocalStorageStruct{}
+}
 
 // NewStorage - 创建Storage实例
 /**
- * @param mode 驱动模式：local / cos（其它值回退本地存储）
+ * @param mode 驱动模式：local / cos / dogecloud（其它值回退本地存储）
  * @return StorageInterface
  * @example：
  * 1. storage := facade.NewStorage("cos")
  * 2. storage := facade.NewStorage(facade.StorageModeCOS)
  */
 func NewStorage(mode any) StorageInterface {
-	switch strings.ToLower(cast.ToString(mode)) {
-	case StorageModeLocal:
-		Storage = LocalStorage
-	case StorageModeCOS:
-		Storage = COS
-	default:
-		Storage = LocalStorage
-	}
+	Storage = StorageFor(mode)
 	return Storage
 }
 
@@ -121,22 +165,22 @@ func ReloadStorageToml() {
 	initStorage()
 }
 
-// 初始化存储（仅本地存储 local 与腾讯云 COS 两种驱动）
+// 初始化存储（本地存储 local、腾讯云 COS、多吉云存储 dogecloud）
 func initStorage() {
 
 	// 腾讯云 COS 对象存储
 	COS = &COSStruct{}
 	COS.init()
 
+	// 多吉云存储
+	DogeCloud = &DogeCloudStruct{}
+	DogeCloud.init()
+
 	// 本地存储
 	LocalStorage = &LocalStorageStruct{}
 
-	switch cast.ToString(StorageToml.Get("default")) {
-	case StorageModeCOS:
-		Storage = COS
-	default:
-		Storage = LocalStorage
-	}
+	// 全局默认驱动（initStorage 已完成各驱动初始化）
+	Storage = StorageFor(StorageToml.Get("default"))
 
 	// 初始化附件配置
 	InitAttachmentConfig()
@@ -152,6 +196,7 @@ func initStorage() {
 var Storage StorageInterface
 var LocalStorage *LocalStorageStruct
 var COS *COSStruct
+var DogeCloud *DogeCloudStruct
 
 // =================================== 附件配置 - 开始 ===================================
 
@@ -226,7 +271,7 @@ type StorageInterface interface {
 // =================================== 存储公共工具 ===================================
 
 // storageDeleteBatch 单次批量删除的对象数上限
-// COS 的 DeleteMulti 单请求最多 1000 个对象（见官方文档），这里统一按 500 分批，留出余量
+// COS 与多吉云的 DeleteMulti 单请求最多 1000 个对象（见官方文档），这里统一按 500 分批，留出余量
 const storageDeleteBatch = 500
 
 // NormalizeStorageKey 清理对象键：去空白、去前导斜杠
@@ -507,13 +552,14 @@ func (this *COSStruct) markBucketReady() {
 	this.bucketMu.Unlock()
 }
 
-// cosUploadBody 归一化上传 body
+// storageUploadBody 归一化上传 body（COS / 多吉云共用）
 //
 // 返回可直接交给 SDK 的 reader、字节数（0 = 未知）与清理函数。
 // COS SDK 只在能取到长度时（*os.File / *bytes.Reader / *bytes.Buffer / *strings.Reader）
 // 使用带 Content-Length 的常规 PUT，其它包装类型（如附件上传用的 io.TeeReader）
-// 会退化成 chunked 传输，部分网络 / CDN 环境会失败，因此这里统一中转到临时文件。
-func cosUploadBody(reader io.Reader) (body io.Reader, size int64, cleanup func(), err error) {
+// 会退化成 chunked 传输，部分网络 / CDN 环境会失败；多吉云侧同样需要 ContentLength，
+// 因此这里统一中转到临时文件。
+func storageUploadBody(reader io.Reader) (body io.Reader, size int64, cleanup func(), err error) {
 
 	cleanup = func() {}
 
@@ -530,7 +576,7 @@ func cosUploadBody(reader io.Reader) (body io.Reader, size int64, cleanup func()
 		return item, item.Size(), cleanup, nil
 	}
 
-	tmp, tmpErr := os.CreateTemp("", "inis-cos-upload-*")
+	tmp, tmpErr := os.CreateTemp("", "inis-storage-upload-*")
 	if tmpErr != nil {
 		return nil, 0, cleanup, fmt.Errorf("创建临时文件失败：%v", tmpErr)
 	}
@@ -590,7 +636,7 @@ func (this *COSStruct) Upload(key string, reader io.Reader) (result *StorageResp
 
 	// 归一化成 *os.File：SDK 对长度可知的 reader 会用带 Content-Length 的常规 PUT，
 	// 其它包装类型（附件上传用的 io.TeeReader）会退化成 chunked，部分网络 / CDN 会失败
-	body, _, cleanup, err := cosUploadBody(reader)
+	body, _, cleanup, err := storageUploadBody(reader)
 	defer cleanup()
 	if err != nil {
 		result.Error = err
