@@ -185,8 +185,8 @@ onUnmounted(() => {
   padding: 16px 18px 14px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: 4px;
-  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.26);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
 }
 .captcha-head {
   display: flex;
@@ -217,8 +217,8 @@ onUnmounted(() => {
 .captcha-limited {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border-radius: 4px;
-  background: var(--danger-soft, var(--bg-muted));
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
   font-size: 12px;
 }
@@ -230,7 +230,7 @@ onUnmounted(() => {
   height: 52px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   background: var(--bg-muted);
   cursor: pointer;
@@ -243,7 +243,7 @@ onUnmounted(() => {
 }
 .captcha-refresh-icon {
   position: absolute; top: 6px; right: 8px;
-  padding: 4px; border-radius: 4px;
+  padding: 4px; border-radius: var(--radius-xs);
   background: rgba(15, 23, 42, 0.55); color: #fff; font-size: 12px;
 }
 
@@ -253,7 +253,7 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 52px 0 12px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-card);
   color: var(--text);
   font-size: 16px;
@@ -274,12 +274,16 @@ onUnmounted(() => {
   display: flex; gap: 8px; margin-top: 12px;
 }
 .captcha-cancel, .captcha-submit {
-  flex: 1; height: 38px; border-radius: 4px;
+  flex: 1; height: 38px; border-radius: var(--radius-xs);
   font-size: 13px; cursor: pointer;
 }
 .captcha-cancel { border: 1px solid var(--border); background: transparent; color: var(--text-muted); }
 .captcha-submit {
-  border: none; background: var(--primary); color: var(--bg-card); font-weight: 600;
+  border: none;
+  background: var(--primary);
+  background-image: var(--gradient-brand);
+  color: var(--primary-contrast, #fff);
+  font-weight: 600;
 }
 .captcha-submit:disabled { opacity: 0.5; cursor: default; }
 .captcha-tip { margin: 10px 0 0; text-align: center; font-size: 11px; color: var(--text-light); }

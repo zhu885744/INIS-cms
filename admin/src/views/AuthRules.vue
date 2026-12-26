@@ -486,7 +486,7 @@ const methodEditOptions = computed(() => AUTH_RULE_METHODS.map((m) => ({ value: 
 
 const statCards = computed(() => [
   { label: '规则总数', value: stats.total, icon: 'bi bi-shield-check', color: 'var(--primary)', type: '' },
-  { label: '需登录', value: stats.login, icon: 'bi bi-box-arrow-in-right', color: '#0ea5e9', type: 'login' },
+  { label: '需登录', value: stats.login, icon: 'bi bi-box-arrow-in-right', color: 'var(--primary)', type: 'login' },
   { label: '公共接口', value: stats.common, icon: 'bi bi-globe', color: 'var(--success)', type: 'common' },
   { label: '默认', value: stats.defaultCount, icon: 'bi bi-shield-lock', color: 'var(--text-muted)', type: 'default' },
   { label: '回收站', value: stats.trash, icon: 'bi bi-trash3', color: 'var(--warning)' }
@@ -1113,7 +1113,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1350,15 +1350,15 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 600;
   text-align: center;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .method-chip.is-get {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .method-chip.is-post {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .method-chip.is-put {
   color: var(--warning);
@@ -1369,8 +1369,8 @@ onMounted(() => {
   background: var(--accent-soft);
 }
 .method-chip.is-patch {
-  color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.12);
+  color: var(--primary-deep);
+  background: color-mix(in srgb, var(--primary-deep) 12%, transparent);
 }
 
 .rule-route {
@@ -1379,7 +1379,7 @@ onMounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text-soft);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   word-break: break-all;
 }
 
@@ -1387,7 +1387,7 @@ onMounted(() => {
   display: inline-block;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .type-chip.is-default {
   color: var(--text-muted);
@@ -1395,11 +1395,11 @@ onMounted(() => {
 }
 .type-chip.is-common {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .type-chip.is-login {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 .row-actions {
@@ -1433,7 +1433,7 @@ onMounted(() => {
   padding: 0 4px;
   font-size: 11px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 
 @media (max-width: 768px) {

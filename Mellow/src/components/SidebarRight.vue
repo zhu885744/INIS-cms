@@ -201,7 +201,7 @@ const loaded = reactive({
   stats: false
 })
 
-const commentColors = ['#c7482a', '#2e7a5c', '#c08a2e', '#4a90e2', '#d9544d', '#9b59b6']
+const commentColors = ['var(--primary)', 'var(--success)', 'var(--warning)', 'var(--primary-deep)', 'var(--danger)', 'var(--text-muted)']
 
 function colorFor(str) {
   let hash = 0

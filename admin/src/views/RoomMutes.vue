@@ -454,8 +454,8 @@ onMounted(load)
   background: var(--accent-soft);
 }
 .scope-chip.is-room {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 .until-chip {

@@ -352,7 +352,7 @@ watch(
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -482,7 +482,7 @@ watch(
   font-size: 16px;
   color: var(--text-light);
   background: var(--bg-card);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 
 .dg-avatar img {
@@ -519,7 +519,7 @@ watch(
   line-height: 17px;
   color: var(--text-light);
   background: var(--bg-card);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .dg-tag.is-joined {

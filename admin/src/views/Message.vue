@@ -1492,7 +1492,7 @@ onMounted(async () => {
 .variable-bar button {
   padding: 2px 7px;
   border: 1px solid var(--border-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--primary-deep);
   font-size: 11px;
@@ -1589,7 +1589,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1806,7 +1806,7 @@ onMounted(async () => {
   flex-shrink: 0;
   padding: 2px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
@@ -1815,12 +1815,12 @@ onMounted(async () => {
   background: var(--accent-soft);
 }
 .type-chip.is-comment {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .type-chip.is-like {
   color: var(--danger);
-  background: rgba(239, 68, 68, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .type-chip.is-collect {
   color: var(--warning);
@@ -1828,7 +1828,7 @@ onMounted(async () => {
 }
 .type-chip.is-follow {
   color: var(--success);
-  background: rgba(16, 185, 129, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 
 .notice-main {
@@ -1861,7 +1861,7 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 /* 接收用户标签（uid=0 显示「全体用户」） */
 .id-chip.is-to {

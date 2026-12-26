@@ -589,8 +589,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .group-chip.is-active .group-chip-count {
-  background: rgba(255, 255, 255, 0.24);
-  color: #fff;
+  background: color-mix(in srgb, var(--primary-contrast, #fff) 24%, transparent);
+  color: var(--primary-contrast, #fff);
 }
 
 /* --- 分组标题 --- */
@@ -863,7 +863,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   gap: 8px;
   padding: 12px 18px;
   border-top: 1px solid var(--border-soft);
-  background: var(--bg-card);
+  background: transparent;
 }
 
 .explain-loading {
@@ -889,7 +889,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   margin-bottom: 14px;
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--bg-muted);
 }
 .apply-avatar-img {
   width: 56px;
@@ -897,7 +897,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--bg-card);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
 }
 .apply-avatar-side {

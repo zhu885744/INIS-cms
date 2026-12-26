@@ -818,11 +818,11 @@ onMounted(() => {
 }
 .cert-status.is-passed {
   color: var(--success);
-  background: rgba(58, 160, 106, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .cert-status.is-rejected {
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .cert-time {
   margin-left: auto;
@@ -866,7 +866,7 @@ onMounted(() => {
   font-size: 13px;
   line-height: 1.7;
   color: var(--text-soft);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border-radius: var(--radius-sm);
 }
 .cert-desc-label {
@@ -895,7 +895,7 @@ onMounted(() => {
   padding: 8px 10px;
   font-size: 12.5px;
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
   border-radius: var(--radius-sm);
 }
 .cert-actions {

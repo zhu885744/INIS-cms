@@ -142,7 +142,7 @@ onUnmounted(() => {
   justify-content: center;
   width: 52px;
   height: 52px;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   background: var(--gold-wash);
   color: var(--warning);
   font-size: 24px;

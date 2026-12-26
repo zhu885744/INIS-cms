@@ -1028,7 +1028,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeActions))
 }
 .group-item:hover,
 .item-row:hover {
-  background: var(--bg-soft);
+  background: var(--bg-muted);
 }
 .group-item.is-active {
   border-color: var(--primary);
@@ -1080,11 +1080,29 @@ onBeforeUnmount(() => document.removeEventListener('click', closeActions))
 }
 /* 角标配色预览：与 Mellow 顶部下拉一致 */
 .tag-badge { font-weight: 700; letter-spacing: 0.02em; }
-.tag-badge.tone-green { background: #e8f7ee; color: #17864b; }
-.tag-badge.tone-red { background: #fdeaea; color: #d92b2b; }
-.tag-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
-.tag-badge.tone-orange { background: #fff2e2; color: #d97706; }
-.tag-badge.tone-dot { background: #e5342b; color: transparent; width: 7px; height: 7px; padding: 0; }
+.tag-badge.tone-green {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+.tag-badge.tone-red {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.tag-badge.tone-blue {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.tag-badge.tone-orange {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+.tag-badge.tone-dot {
+  background: var(--danger);
+  color: transparent;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+}
 .item-grip {
   display: inline-flex;
   align-items: center;
@@ -1162,7 +1180,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeActions))
   cursor: pointer;
 }
 .action-menu button:hover {
-  background: var(--bg-soft);
+  background: var(--bg-muted);
 }
 .action-menu button.is-danger {
   color: var(--danger);
@@ -1223,8 +1241,8 @@ onBeforeUnmount(() => document.removeEventListener('click', closeActions))
   font-size: 11px;
 }
 .pill.is-warn {
-  background: var(--warning-soft, var(--bg-muted));
-  color: var(--warning, var(--text));
+  background: var(--gold-wash);
+  color: var(--warning);
 }
 @media (max-width: 980px) {
   .toolbar {

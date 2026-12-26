@@ -289,7 +289,7 @@ function choose(item) {
 .cp-hit {
   background: var(--accent-soft);
   color: var(--primary-deep);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
 }
 .cp-desc {
   font-size: 11px;

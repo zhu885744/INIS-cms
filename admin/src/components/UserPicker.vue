@@ -274,7 +274,7 @@ watch(ids, (value) => hydrate(value), { immediate: true })
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -336,7 +336,7 @@ watch(ids, (value) => hydrate(value), { immediate: true })
   color: var(--primary);
   background: var(--accent-wash);
   border: 1px dashed var(--primary-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 </style>

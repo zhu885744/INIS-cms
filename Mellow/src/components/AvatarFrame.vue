@@ -198,8 +198,8 @@ function onError() {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #e8e6dd;
-  color: #8a8a82;
+  background: var(--bg-muted, #e8e6dd);
+  color: var(--text-light, #8a8a82);
   font-weight: 600;
   line-height: 1;
   user-select: none;

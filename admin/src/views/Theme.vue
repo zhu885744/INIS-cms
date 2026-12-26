@@ -1021,7 +1021,7 @@ onMounted(load)
   flex-shrink: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .preset-swatches i {
   display: block;
@@ -1181,7 +1181,7 @@ onMounted(load)
   padding: 8px 10px;
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
 }
 .quick-radius-label {
   color: var(--text-soft);
@@ -1229,7 +1229,7 @@ onMounted(load)
   flex: 0 0 26px;
   height: 26px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-light);
   font-size: 10px;
@@ -1379,7 +1379,7 @@ onMounted(load)
   padding: 10px;
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
 }
 .derive-info {
   min-width: 0;
@@ -1482,7 +1482,7 @@ onMounted(load)
   width: 22px;
   height: 22px;
   border: 1px solid var(--border-soft);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   font-size: 11px;
 }
 .contrast-ratio {

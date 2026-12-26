@@ -91,7 +91,7 @@ useDialogFocus({
   color: var(--text-muted, #6b7280);
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: color 0.2s, background 0.2s;
 }

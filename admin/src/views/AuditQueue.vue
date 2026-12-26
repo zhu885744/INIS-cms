@@ -339,17 +339,17 @@ onMounted(() => {
 .is-loading { padding: 36px; text-align: center; color: var(--text-muted); }
 .audit-filter { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.pending-item { border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 12px 14px; }
+.pending-item { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 12px 14px; }
 .pending-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.pending-summary { margin: 8px 0 4px; font-size: 13px; color: var(--text-primary); word-break: break-all; }
+.pending-summary { margin: 8px 0 4px; font-size: 13px; color: var(--text); word-break: break-all; }
 .pending-reason { margin: 4px 0; font-size: 12px; color: var(--text-muted); }
 .pending-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--bg-soft); font-size: 12px; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--bg-muted); font-size: 12px; }
 .audit-status { font-size: 12px; font-weight: 600; }
-.is-pending { color: #d97706; }
-.is-passed { color: #059669; }
-.is-rejected { color: #dc2626; }
-.is-reviewing { color: #2563eb; }
+.is-pending { color: var(--warning); }
+.is-passed { color: var(--success); }
+.is-rejected { color: var(--danger); }
+.is-reviewing { color: var(--primary); }
 .meta-text { font-size: 12px; color: var(--text-muted); }
 .dialog-hint { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
 .field-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }

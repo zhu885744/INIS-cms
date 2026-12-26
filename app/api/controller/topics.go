@@ -392,7 +392,7 @@ func (this *Topics) follow(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 
 	this.json(ctx, gin.H{
 		"id":           tagId,
@@ -424,7 +424,7 @@ func (this *Topics) unfollow(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 
 	this.json(ctx, gin.H{
 		"id":           tagId,
@@ -490,7 +490,7 @@ func (this *Topics) moderatorUpdate(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 
 	this.json(ctx, gin.H{"id": tagId}, facade.Lang(ctx, "更新成功！"), 200)
 }
@@ -617,7 +617,9 @@ func (this *Topics) removeContent(ctx *gin.Context) {
 
 	// 顺手清掉它在各话题里的置顶，避免「已移出但还排在置顶」
 	(&model.TopicPins{}).ClearTarget(contentType, targetId)
-	go this.delCache()
+	// 文章 / 动态的 tags 字段也变了，连带清理内容缓存与搜索缓存
+	model.FlushContentCache(contentType)
+	this.delCache()
 
 	this.json(ctx, gin.H{"target_id": targetId}, facade.Lang(ctx, "已移出话题！"), 200)
 }
@@ -672,7 +674,9 @@ func (this *Topics) deleteContent(ctx *gin.Context) {
 	}
 
 	(&model.TopicPins{}).ClearTarget(contentType, targetId)
-	go this.delCache()
+	// 内容被话题主持人软删：必须同步失效文章 / 动态的公开缓存
+	model.FlushContentCache(contentType)
+	this.delCache()
 
 	facade.Log.Warn(map[string]any{
 		"uid": uid, "topic_id": tagId, "type": contentType, "target_id": targetId,
@@ -791,8 +795,7 @@ func normalizeContentType(value string) string {
 
 // delCache - 话题相关缓存（榜单 / 详情）全部失效
 func (this *Topics) delCache() {
-	facade.Cache.DelTags([]any{"[GET]", "topics"})
-	facade.Cache.DelTags([]any{"[GET]", "tags"})
+	model.FlushContentCache("topic", "topics")
 }
 
 // findTag - 按 id 或名称定位话题（两者都没有时直接响应 400）

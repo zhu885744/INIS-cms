@@ -444,10 +444,10 @@ onMounted(init)
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .hot-rank.is-top {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
 }
 .hot-list li a {

@@ -856,7 +856,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1070,7 +1070,7 @@ onMounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   word-break: break-all;
 }
 .ip-sub {
@@ -1098,21 +1098,21 @@ onMounted(() => {
   display: inline-block;
   padding: 2px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
 .level-chip.is-1 {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .level-chip.is-2 {
   color: var(--warning);
   background: var(--gold-wash);
 }
 .level-chip.is-3 {
-  color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.12);
+  color: var(--primary-deep);
+  background: color-mix(in srgb, var(--primary-deep) 12%, transparent);
 }
 .level-chip.is-4 {
   color: var(--danger);
@@ -1123,7 +1123,7 @@ onMounted(() => {
   display: inline-block;
   padding: 2px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .state-chip.is-permanent {
   color: var(--danger);

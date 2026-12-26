@@ -97,23 +97,23 @@ async function openLatest() {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--danger);
   color: var(--primary-contrast, #fff);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  box-shadow: 0 0 0 2px var(--bg-card);
+  box-shadow: 0 0 0 2px var(--border-soft);
   animation: notifPulse 2s ease-in-out infinite;
 }
 @keyframes notifPulse {
   0%,
   100% {
-    box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 0 rgba(217, 84, 77, 0.35);
+    box-shadow: 0 0 0 2px var(--border-soft), 0 0 0 0 color-mix(in srgb, var(--danger) 35%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 5px rgba(217, 84, 77, 0);
+    box-shadow: 0 0 0 2px var(--border-soft), 0 0 0 5px transparent;
   }
 }
 .notification-preview {
@@ -123,7 +123,7 @@ async function openLatest() {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-muted);
   text-align: left;
   cursor: pointer;
@@ -153,20 +153,20 @@ async function openLatest() {
   color: var(--primary-deep);
 }
 .notification-preview-icon.type-like {
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 .notification-preview-icon.type-follow {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .notification-preview-icon.type-collect {
   background: var(--gold-wash);
-  color: #c7902f;
+  color: var(--warning);
 }
 .notification-preview-icon.type-system {
-  background: rgba(74, 144, 226, 0.12);
-  color: #4a90e2;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
 }
 .notification-preview-body {
   flex: 1;

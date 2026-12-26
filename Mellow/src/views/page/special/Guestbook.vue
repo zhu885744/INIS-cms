@@ -93,7 +93,7 @@ const commentAllow = computed(() => Number(props.page?.result?.comment?.allow ??
   justify-content: center;
   width: 52px;
   height: 52px;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   background: var(--primary-soft);
   color: var(--primary-deep);
   font-size: 24px;

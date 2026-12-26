@@ -544,9 +544,9 @@ onUnmounted(() => {
   top: 8px;
   left: 8px;
   padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(199, 72, 42, 0.9);
-  color: #fff;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
+  color: var(--primary-contrast, #fff);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -556,7 +556,7 @@ onUnmounted(() => {
   right: 8px;
   bottom: 8px;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 11px;

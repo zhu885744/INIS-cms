@@ -266,7 +266,7 @@ watch(
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -388,7 +388,7 @@ watch(
   width: 9px;
   height: 9px;
   background: var(--success);
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
 }
 
@@ -417,7 +417,7 @@ watch(
   padding: 0 5px;
   font-size: 10.5px;
   line-height: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .fm-tag.is-online {

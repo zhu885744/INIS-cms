@@ -2953,7 +2953,7 @@ onMounted(loadAll)
 .config-subtab.is-active {
   color: var(--primary-deep, var(--primary));
   border-color: var(--primary);
-  background: var(--primary-wash, var(--bg-muted));
+  background: var(--accent-wash);
 }
 
 /* ---------- 卡片 ---------- */
@@ -3014,7 +3014,7 @@ onMounted(loadAll)
   padding: 0 4px;
   font-size: 11px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 
 /* ---------- 上传命名规则（存储页的占位符说明与路径预览） ---------- */
@@ -3063,7 +3063,7 @@ onMounted(loadAll)
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .root-flag {
   margin-left: 6px;
@@ -3071,7 +3071,7 @@ onMounted(loadAll)
   font-size: 11px;
   color: var(--warning);
   background: var(--gold-wash);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .is-loading.is-inline {
   padding: 8px 0;
@@ -3144,7 +3144,7 @@ onMounted(loadAll)
   position: absolute;
   inset: 0;
   background: var(--border);
-  border-radius: 22px;
+  border-radius: 999px;
   transition: 0.2s;
 }
 .switch-slider::before {
@@ -3276,7 +3276,7 @@ onMounted(loadAll)
   padding: 0 10px;
   font-size: 12px;
   color: var(--text-soft);
-  background: var(--bg);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: 999px;
   cursor: pointer;
@@ -3286,7 +3286,7 @@ onMounted(loadAll)
   border-color: var(--primary);
 }
 .scene-chip.is-active {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
   border-color: var(--primary);
 }

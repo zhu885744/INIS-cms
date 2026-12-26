@@ -662,7 +662,7 @@ onMounted(load)
 .form-hint code,
 .guide-list code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 12px;
@@ -832,7 +832,7 @@ onMounted(load)
   position: relative;
   aspect-ratio: 16 / 10;
   background:
-    repeating-linear-gradient(45deg, var(--bg-muted), var(--bg-muted) 8px, var(--bg-soft) 8px, var(--bg-soft) 16px);
+    repeating-linear-gradient(45deg, var(--border-soft), var(--border-soft) 8px, var(--border) 8px, var(--border) 16px);
   border-bottom: 1px solid var(--border-soft);
   display: flex;
   align-items: center;
@@ -927,7 +927,7 @@ onMounted(load)
 
 .pack-meta code {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-soft);
 }
@@ -1006,7 +1006,7 @@ onMounted(load)
 
 .pack-empty code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-card);
 }
 
@@ -1016,7 +1016,7 @@ onMounted(load)
 
 .skeleton-preview,
 .skeleton-line {
-  background: linear-gradient(90deg, var(--bg-muted), var(--bg-soft), var(--bg-muted));
+  background: linear-gradient(90deg, var(--border-soft), var(--border), var(--border-soft));
   background-size: 200% 100%;
   animation: skeleton-shine 1.4s ease-in-out infinite;
 }
@@ -1029,7 +1029,7 @@ onMounted(load)
 .skeleton-line {
   display: block;
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .skeleton-line.is-title {

@@ -419,7 +419,7 @@ onMounted(loadMine)
 }
 .wearing-count strong {
   font-size: 16px;
-  color: #d4a148;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 
@@ -494,16 +494,16 @@ onMounted(loadMine)
   color: var(--text-muted);
 }
 .rarity-badge.is-rare {
-  background: rgba(74, 144, 226, 0.14);
-  color: #4a90e2;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
 }
 .rarity-badge.is-epic {
-  background: rgba(143, 106, 214, 0.16);
-  color: #8f6ad6;
+  background: color-mix(in srgb, var(--primary-deep) 16%, transparent);
+  color: var(--primary-deep);
 }
 .rarity-badge.is-legend {
   background: var(--gold-soft);
-  color: #c7902f;
+  color: var(--warning);
 }
 .decoration-frame {
   width: 72px;
@@ -545,7 +545,7 @@ onMounted(loadMine)
   color: var(--primary-deep);
 }
 .decoration-tag.is-expired {
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 .decoration-meta {
@@ -637,7 +637,7 @@ onMounted(loadMine)
   padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   font-size: 14px;
   outline: none;

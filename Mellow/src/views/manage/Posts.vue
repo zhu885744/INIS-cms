@@ -459,13 +459,13 @@ onMounted(() => {
   font-size: 11px;
   font-style: normal;
   line-height: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--gold-wash);
   color: var(--warning);
 }
 .status-tab.is-active .tab-badge {
-  background: rgba(255, 255, 255, 0.24);
-  color: #fff;
+  background: color-mix(in srgb, var(--primary-contrast, #fff) 24%, transparent);
+  color: var(--primary-contrast, #fff);
 }
 .search-box {
   position: relative;
@@ -580,10 +580,10 @@ onMounted(() => {
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 400;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .post-status.is-pub {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .post-status.is-draft {
@@ -629,7 +629,7 @@ onMounted(() => {
   gap: 3px;
   padding: 2px 8px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .meta-text {
   display: inline-flex;

@@ -1784,9 +1784,9 @@ watch(
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 .msg-sidebar-actions {
   display: flex;
@@ -2060,7 +2060,7 @@ watch(
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--danger, #e5484d);
   border-radius: 999px;
 }
@@ -2083,7 +2083,7 @@ watch(
   width: 10px;
   height: 10px;
   background: var(--success);
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
 }
 .msg-conv-body {
@@ -2146,9 +2146,9 @@ watch(
   font-weight: 600;
   line-height: 18px;
   text-align: center;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 .msg-list-empty {
   display: flex;
@@ -2257,7 +2257,7 @@ watch(
 }
 .msg-peer-status.is-online i {
   background: var(--success);
-  box-shadow: 0 0 0 3px rgba(90, 160, 120, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 16%, transparent);
 }
 .msg-chat-actions {
   margin-left: auto;
@@ -2378,16 +2378,16 @@ watch(
   color: var(--text);
   background: var(--bg-card);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border-top-left-radius: 2px;
   box-shadow: var(--shadow-sm);
   word-break: break-word;
   white-space: pre-wrap;
 }
 .msg-row.is-mine .msg-bubble {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--chat-blue);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border-top-right-radius: 2px;
   box-shadow: none;
 }
@@ -2448,12 +2448,12 @@ watch(
 }
 /* 自己的气泡是主色底：引用块改成半透明白，避免浅灰在深色上糊成一片 */
 .msg-row.is-mine .msg-quote {
-  color: rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.14);
-  border-left-color: rgba(255, 255, 255, 0.65);
+  color: color-mix(in srgb, var(--primary-contrast, #fff) 82%, transparent);
+  background: color-mix(in srgb, var(--primary-contrast, #fff) 14%, transparent);
+  border-left-color: color-mix(in srgb, var(--primary-contrast, #fff) 65%, transparent);
 }
 .msg-row.is-mine .msg-quote-name {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* 时间 / 撤回 / 已读：气泡下方的小字行 */
@@ -2505,7 +2505,7 @@ watch(
   padding: 6px 6px 6px 8px;
   background: var(--bg-card);
   border: 1px solid var(--chat-line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 .msg-composer-box:focus-within {
@@ -2568,10 +2568,11 @@ watch(
   padding: 0 18px;
   font-family: inherit;
   font-size: 13px;
-  color: #fff;
-  background: var(--chat-blue);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--chat-blue);
+  background-image: var(--gradient-brand);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: filter var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
@@ -2684,13 +2685,15 @@ watch(
   border-color: var(--primary-soft);
 }
 .msg-guest-btn.is-primary {
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
   border-color: var(--primary);
 }
 .msg-guest-btn.is-primary:hover {
-  color: #fff;
-  background: var(--primary-deep);
+  color: var(--primary-deep-contrast, #fff);
+  background-color: var(--primary-deep);
+  background-image: var(--gradient-brand);
   border-color: var(--primary-deep);
 }
 

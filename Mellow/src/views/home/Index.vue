@@ -735,7 +735,7 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 .feed-filter-item.is-active {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
 }
 
@@ -807,7 +807,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   background: var(--bg-card);
   border-radius: var(--radius);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .placard-dialog-head {
@@ -859,7 +859,7 @@ onBeforeUnmount(() => {
 }
 .placard-dialog-body :deep(img) {
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .placard-dialog-foot {
   display: flex;
@@ -925,7 +925,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   object-fit: cover;
   background: var(--bg-muted);
-  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3px var(--border);
+  box-shadow: 0 0 0 2px var(--border-soft), 0 0 0 3px var(--border);
 }
 .compose-placeholder {
   flex: 1;

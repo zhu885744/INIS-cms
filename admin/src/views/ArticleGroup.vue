@@ -1106,7 +1106,7 @@ onMounted(load)
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .group-path {
   font-size: 11px;
@@ -1118,7 +1118,7 @@ onMounted(load)
   gap: 3px;
   padding: 1px 6px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .group-flag.is-off {
   color: var(--text-muted);
@@ -1150,7 +1150,7 @@ onMounted(load)
   font-size: 12px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   font-variant-numeric: tabular-nums;
 }
 

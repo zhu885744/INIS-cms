@@ -165,8 +165,8 @@ function onSubmitCode() {
   gap: 4px;
   padding: 4px;
   margin-bottom: 20px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius);
+  background: var(--bg-muted);
 }
 .login-tab {
   flex: 1;
@@ -175,13 +175,13 @@ function onSubmitCode() {
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: color 0.2s, background 0.2s;
 }
 .login-tab.is-active {
   /* 用卡片色而不是 #fff：深色模式下白底 + 浅色文字会几乎不可读 */
-  color: var(--text-strong, var(--text));
+  color: var(--text);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
 }

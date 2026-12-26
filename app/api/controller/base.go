@@ -146,6 +146,21 @@ func (this cache) enable(ctx *gin.Context) (ok bool) {
 	return utils.Ternary[bool](where, true, false)
 }
 
+// resource - 从请求路径提取缓存资源名（/api/article/one → article）
+func (this cache) resource(ctx *gin.Context) string {
+	path := strings.Trim(ctx.Request.URL.Path, "/")
+	parts := strings.Split(path, "/")
+	if len(parts) >= 2 && parts[0] == "api" {
+		return parts[1]
+	}
+	return ""
+}
+
+// version - 当前资源的内容缓存版本号（写操作后由 model.FlushContentCache 提升）
+func (this cache) version(ctx *gin.Context) string {
+	return facade.ContentCacheVersion(this.resource(ctx))
+}
+
 // 缓存名称
 func (this cache) name(ctx *gin.Context) (name string) {
 
@@ -174,7 +189,7 @@ func (this cache) name(ctx *gin.Context) (name string) {
 
 	// 生产缓存名称 - 禁止包含（兼容 Windows）：\/:*?"<>|
 	path := strings.Replace(ctx.Request.URL.Path, "/", ".", -1)
-	name = fmt.Sprintf("[%s]%s&hash=%s", ctx.Request.Method, path, utils.Hash.Sum32(name))
+	name = fmt.Sprintf("[%s]%s&hash=%s&cv=%s", ctx.Request.Method, path, utils.Hash.Sum32(name), this.version(ctx))
 	return
 }
 

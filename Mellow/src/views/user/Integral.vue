@@ -673,10 +673,10 @@ watch(isLogged, (val) => {
   white-space: nowrap;
 }
 .today-pill.is-plus {
-  background: rgba(47, 143, 91, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .today-pill.is-minus {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .balance-link {
   flex-shrink: 0;
@@ -900,7 +900,7 @@ watch(isLogged, (val) => {
 
 /* 已完成：图标转绿、名称淡化、右侧换成勾选文案（不再显示 +N） */
 .rule.is-done .rule-icon {
-  background: rgba(47, 143, 91, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .rule.is-done .rule-name {

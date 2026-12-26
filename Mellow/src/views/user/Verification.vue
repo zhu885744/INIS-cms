@@ -448,7 +448,7 @@ onMounted(load)
   font-size: 13px;
   line-height: 1.6;
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
   border-radius: var(--radius-sm);
 }
 .cert-card-title {
@@ -488,7 +488,7 @@ onMounted(load)
   font-size: 13px;
   line-height: 1.7;
   color: var(--text-soft);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border-radius: var(--radius-sm);
 }
 .cert-desc-label {
@@ -569,7 +569,7 @@ onMounted(load)
 }
 .cert-conditions {
   padding: 10px 12px;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
 }
@@ -593,7 +593,7 @@ onMounted(load)
 }
 .cc-tag.is-ok {
   color: var(--success);
-  background: rgba(58, 160, 106, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .cc-tag.is-no {
   color: var(--warning);

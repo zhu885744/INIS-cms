@@ -2750,12 +2750,13 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 .room-btn-primary {
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
   border-color: var(--primary);
 }
 .room-btn-primary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   filter: brightness(1.06);
 }
 .room-btn-danger {
@@ -2893,16 +2894,16 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--bg-card);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border-top-left-radius: 2px;
   box-shadow: var(--shadow-sm);
   word-break: break-word;
   white-space: pre-wrap;
 }
 .room-msg.is-mine .room-bubble {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--chat-blue);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border-top-right-radius: 2px;
   box-shadow: none;
 }
@@ -2974,12 +2975,12 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 .room-msg.is-mine .room-quote {
-  color: rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.14);
-  border-left-color: rgba(255, 255, 255, 0.65);
+  color: color-mix(in srgb, var(--primary-contrast, #fff) 82%, transparent);
+  background: color-mix(in srgb, var(--primary-contrast, #fff) 14%, transparent);
+  border-left-color: color-mix(in srgb, var(--primary-contrast, #fff) 65%, transparent);
 }
 .room-msg.is-mine .room-quote-name {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 
 /* ==================== 输入区 ==================== */
@@ -2998,7 +2999,7 @@ onBeforeUnmount(() => {
   padding: 6px 6px 6px 8px;
   background: var(--bg-card);
   border: 1px solid var(--chat-line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 .room-composer-box:focus-within {
@@ -3064,15 +3065,17 @@ onBeforeUnmount(() => {
   padding: 0 18px;
   font-size: 13px;
   font-family: inherit;
-  color: #fff;
-  background: var(--chat-blue);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--chat-blue);
+  background-image: var(--gradient-brand);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 .room-send:hover:not(:disabled) {
-  background: var(--primary-deep);
+  background-color: var(--primary-deep);
+  background-image: var(--gradient-brand);
 }
 .room-send:hover:not(:disabled) {
   opacity: 0.9;
@@ -3283,7 +3286,7 @@ onBeforeUnmount(() => {
   line-height: 1.4;
   color: var(--chat-blue);
   background: var(--accent-soft);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .room-notice {
   display: flex;
@@ -3538,7 +3541,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 5px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .room-aside-member:hover {
   background: var(--chat-panel);
@@ -3590,7 +3593,7 @@ onBeforeUnmount(() => {
   font-size: 10px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .room-admin-danger {
   display: flex;
@@ -3687,7 +3690,7 @@ onBeforeUnmount(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 }
 .room-admin-head {
   display: flex;
@@ -3744,7 +3747,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.6;
   color: var(--text);
-  background: var(--bg);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
   outline: none;

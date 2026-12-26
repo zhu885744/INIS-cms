@@ -390,7 +390,7 @@ async function submit() {
   left: 3px;
   top: 3px;
   padding: 0 3px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: 9px;

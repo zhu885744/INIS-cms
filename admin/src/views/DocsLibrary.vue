@@ -479,7 +479,7 @@ onMounted(load)
   font-size: 11.5px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .head-actions {
   display: flex;
@@ -531,7 +531,7 @@ onMounted(load)
   margin-bottom: 12px;
   font-size: 12px;
   color: var(--text-muted);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
 }
@@ -552,7 +552,7 @@ onMounted(load)
   gap: 10px;
   padding: 16px;
   text-align: left;
-  background: var(--bg-alt);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
 }
@@ -745,7 +745,7 @@ onMounted(load)
   resize: vertical;
 }
 .req {
-  color: #dc2626;
+  color: var(--danger);
   font-style: normal;
 }
 /* 「清除已设置的密码」：跟在密码框下面，弱化处理 */

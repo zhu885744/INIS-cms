@@ -101,7 +101,7 @@ onMounted(async () => {
   height: 42px;
   padding: 0 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 14px;

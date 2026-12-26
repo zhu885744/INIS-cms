@@ -1279,7 +1279,7 @@ onUnmounted(() => {
 .danger-zone {
   padding: 0;
   overflow: hidden;
-  border-color: rgba(217, 84, 77, 0.32);
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
 }
 .danger-head {
   display: flex;
@@ -1299,7 +1299,7 @@ onUnmounted(() => {
   transition: background-color var(--dur) var(--ease);
 }
 .danger-head:hover {
-  background: rgba(217, 84, 77, 0.06);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
 }
 .danger-head-text {
   display: inline-flex;
@@ -1315,7 +1315,7 @@ onUnmounted(() => {
 }
 .danger-body {
   padding: 14px 18px 18px;
-  border-top: 1px dashed rgba(217, 84, 77, 0.3);
+  border-top: 1px dashed color-mix(in srgb, var(--danger) 30%, transparent);
 }
 .danger-body .danger-tip {
   margin-bottom: 14px;
@@ -1526,22 +1526,22 @@ onUnmounted(() => {
 }
 .strength-text.danger { color: var(--danger); }
 .strength-text.warning { color: var(--warning); }
-.strength-text.info { color: #2980b9; }
+.strength-text.info { color: var(--primary); }
 .strength-text.success { color: var(--success); }
 .strength-bar {
   height: 6px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   overflow: hidden;
 }
 .strength-fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   transition: width 0.3s;
 }
 .strength-fill.danger { background: var(--danger); }
 .strength-fill.warning { background: var(--warning); }
-.strength-fill.info { background: #2980b9; }
+.strength-fill.info { background: var(--primary); }
 .strength-fill.success { background: var(--success); }
 
 /* 安全提示条目不多但都很短：大屏分两列，别拉成一条长长的竖列表 */
@@ -1568,7 +1568,7 @@ onUnmounted(() => {
   color: var(--text-muted);
   margin-bottom: 16px;
   padding: 12px;
-  background: rgba(217, 84, 77, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
   border-radius: var(--radius);
 }
 
@@ -1592,7 +1592,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 24px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 }
 .modal-title {
   font-size: 17px;
@@ -1643,8 +1643,8 @@ onUnmounted(() => {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, var(--primary-contrast, #fff) 40%, transparent);
+  border-top-color: var(--primary-contrast, #fff);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
   margin-right: 6px;

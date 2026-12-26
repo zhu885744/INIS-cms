@@ -216,13 +216,13 @@ defineExpose({
   font-size: 12.5px;
   color: var(--text-light);
   text-align: center;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
 }
 .cf-card {
   padding: 12px;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
 }

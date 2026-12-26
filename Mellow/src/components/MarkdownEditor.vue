@@ -802,7 +802,7 @@ defineExpose({
   display: inline-block;
   object-fit: contain;
   margin: 0 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* ---------- 本地草稿提示条 ---------- */
@@ -840,7 +840,7 @@ defineExpose({
   z-index: 2000;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: var(--bg-card);
   animation: mdFullscreenIn var(--dur) var(--ease);
 }
 .markdown-editor.is-fullscreen :deep(.editor-toolbar) {
@@ -884,7 +884,7 @@ defineExpose({
 }
 .markdown-editor.is-fullscreen .markdown-editor-body.is-split .markdown-editor-preview {
   border-left: 1px solid var(--border-soft);
-  background: var(--bg-card);
+  background: transparent;
 }
 .markdown-editor.is-fullscreen .markdown-editor-draft {
   padding-left: 22px;

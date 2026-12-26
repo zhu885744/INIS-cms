@@ -62,7 +62,7 @@ const readMinutes = computed(() => Math.max(1, Math.ceil(props.count / 400)))
   gap: 12px;
   padding: 7px 14px;
   border-top: 1px solid var(--border-soft);
-  background: var(--bg-card);
+  background: transparent;
   font-size: 12px;
   color: var(--text-muted);
   user-select: none;
@@ -121,7 +121,7 @@ const readMinutes = computed(() => Math.max(1, Math.ceil(props.count / 400)))
 .editor-status-bar.is-fullscreen {
   padding: 9px 18px;
   border-top: 1px solid var(--border);
-  background: var(--bg-card);
+  background: transparent;
 }
 .editor-status-bar.is-fullscreen .btn {
   height: var(--control-h-sm);

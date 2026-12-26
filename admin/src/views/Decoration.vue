@@ -1618,7 +1618,7 @@ onMounted(() => {
   gap: 4px;
   margin-top: 14px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-muted);
   align-self: flex-start;
 }
@@ -1628,7 +1628,7 @@ onMounted(() => {
   gap: 6px;
   padding: 6px 16px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -1643,7 +1643,7 @@ onMounted(() => {
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 /* ===== 筛选栏 ===== */
@@ -1664,7 +1664,7 @@ onMounted(() => {
 .status-tab {
   padding: 5px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-soft);
   font-size: 13px;
@@ -1681,7 +1681,7 @@ onMounted(() => {
   font-weight: 600;
 }
 .status-tab.trash-tab.is-active {
-  color: #d9534f;
+  color: var(--danger);
 }
 .filter-right {
   display: flex;
@@ -1721,7 +1721,7 @@ onMounted(() => {
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 .chip {
   display: inline-flex;
@@ -1754,8 +1754,8 @@ onMounted(() => {
   padding: 0 10px;
   height: 32px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
   color: var(--text-muted);
 }
 .search-box.full {
@@ -1783,12 +1783,12 @@ onMounted(() => {
   flex-wrap: wrap;
   margin-top: 12px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-size: 13px;
 }
 .trash-bar {
-  background: rgba(217, 83, 79, 0.08);
-  color: #c9302c;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
 }
 .batch-bar {
   background: var(--bg-muted);
@@ -1846,9 +1846,9 @@ onMounted(() => {
   left: 8px;
   z-index: 2;
   padding: 2px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--bg-card);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-sm);
 }
 
 .decoration-grid {
@@ -1884,7 +1884,7 @@ onMounted(() => {
   justify-content: center;
   height: 96px;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-muted);
   overflow: hidden;
 }
@@ -1931,17 +1931,17 @@ onMounted(() => {
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 500;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-muted);
 }
 .decoration-tag.is-on {
-  background: rgba(63, 160, 106, 0.14);
-  color: #3fa06a;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 .decoration-tag.is-off-tag {
-  background: rgba(217, 83, 79, 0.12);
-  color: #c9302c;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
 }
 .decoration-tag.is-default {
   background: var(--accent-soft, rgba(64, 128, 255, 0.14));
@@ -1949,8 +1949,8 @@ onMounted(() => {
 }
 /* 续期档位：绿松色，与「已上架」的绿色、价格/时长的中性底色区分开 */
 .decoration-tag.is-renew {
-  background: rgba(47, 143, 91, 0.12);
-  color: #2f8f5b;
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
 }
 .decoration-actions {
   display: flex;
@@ -1978,8 +1978,8 @@ onMounted(() => {
   flex-direction: column;
   padding: 12px;
   border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  background: var(--bg);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
 }
 .grant-col-head {
   display: flex;
@@ -2131,7 +2131,7 @@ onMounted(() => {
   line-height: 1.45;
 }
 .required {
-  color: #d9534f;
+  color: var(--danger);
 }
 .form-item.inline {
   display: flex;
@@ -2182,7 +2182,7 @@ onMounted(() => {
 .frame-aligner {
   margin-bottom: 14px;
   padding: 12px 14px;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
 }
@@ -2298,8 +2298,8 @@ onMounted(() => {
   height: 32px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -2309,7 +2309,7 @@ onMounted(() => {
   gap: 10px;
   margin-top: 16px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-muted);
 }
 .switch-row {

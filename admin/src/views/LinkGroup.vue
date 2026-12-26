@@ -886,7 +886,7 @@ onMounted(load)
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .count-chip {
   display: inline-flex;
@@ -896,7 +896,7 @@ onMounted(load)
   font-size: 11px;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .group-desc {
   margin: 4px 0 0;

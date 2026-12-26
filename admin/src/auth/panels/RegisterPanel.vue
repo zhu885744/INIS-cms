@@ -121,7 +121,7 @@ function onSubmit() {
 .auth-form .btn-primary {
   height: 38px;
   font-size: 13px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .code-row {
   display: flex;

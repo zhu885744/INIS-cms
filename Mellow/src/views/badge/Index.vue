@@ -259,13 +259,13 @@ onMounted(load)
   background: var(--text-light);
 }
 .rarity-dot.is-rare {
-  background: #4f9dff;
+  background: var(--primary);
 }
 .rarity-dot.is-epic {
-  background: #a06bff;
+  background: var(--primary-deep);
 }
 .rarity-dot.is-legendary {
-  background: #f0b429;
+  background: var(--warning);
 }
 .rarity-title {
   margin: 0;
@@ -306,13 +306,13 @@ onMounted(load)
   border-color: var(--primary-soft);
 }
 .badge-card.rarity-rare {
-  border-left: 3px solid #4f9dff;
+  border-left: 3px solid var(--primary);
 }
 .badge-card.rarity-epic {
-  border-left: 3px solid #a06bff;
+  border-left: 3px solid var(--primary-deep);
 }
 .badge-card.rarity-legendary {
-  border-left: 3px solid #f0b429;
+  border-left: 3px solid var(--warning);
 }
 
 .badge-orb {
@@ -323,7 +323,7 @@ onMounted(load)
   width: 48px;
   height: 48px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   font-size: 24px;
   overflow: hidden;
 }
@@ -385,7 +385,7 @@ onMounted(load)
   height: 20px;
   border-radius: 50%;
   overflow: hidden;
-  border: 1px solid var(--bg-card);
+  border: 1px solid var(--border-soft);
   box-shadow: 0 0 0 1px var(--border-soft);
 }
 .wearer + .wearer {

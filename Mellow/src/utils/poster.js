@@ -19,13 +19,51 @@ const PADDING = 52
 const BRAND_HEIGHT = 210
 const FOOT_HEIGHT = 190
 
-const COLOR = {
+const FALLBACK_COLOR = {
+  bg: '#ffffff',
   text: '#1f2328',
   soft: '#4b5563',
   light: '#8b95a1',
   line: '#e8eaee',
-  brandFrom: '#1e3a8a',
-  brandTo: '#2563eb'
+  brandFrom: '#c7482a',
+  brandTo: '#a5371c',
+  brandContrast: '#ffffff'
+}
+
+// 画布不认 CSS 变量：生成前从 :root 读主题 token，取首个纯色值（渐变取第一个色标）
+function readThemeColor(name, fallback) {
+  if (typeof document === 'undefined') return fallback
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  if (!raw) return fallback
+  const hex = raw.match(/#[0-9a-fA-F]{3,8}\b/)
+  if (hex) return hex[0]
+  const rgb = raw.match(/rgba?\([^)]*\)/)
+  if (rgb) return rgb[0]
+  if (/^[a-z]+$/i.test(raw)) return raw
+  return fallback
+}
+
+function posterColors() {
+  return {
+    bg: readThemeColor('--paper-0', FALLBACK_COLOR.bg),
+    text: readThemeColor('--ink-900', FALLBACK_COLOR.text),
+    soft: readThemeColor('--ink-700', FALLBACK_COLOR.soft),
+    light: readThemeColor('--ink-500', FALLBACK_COLOR.light),
+    line: readThemeColor('--line-soft', FALLBACK_COLOR.line),
+    brandFrom: readThemeColor('--cinnabar', FALLBACK_COLOR.brandFrom),
+    brandTo: readThemeColor('--cinnabar-deep', FALLBACK_COLOR.brandTo),
+    brandContrast: readThemeColor('--primary-contrast', FALLBACK_COLOR.brandContrast)
+  }
+}
+
+function colorWithAlpha(color, alpha) {
+  const text = String(color || '').trim()
+  const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (!hex) return text
+  let value = hex[1]
+  if (value.length === 3) value = value.split('').map((char) => char + char).join('')
+  const number = parseInt(value, 16)
+  return `rgba(${(number >> 16) & 0xff}, ${(number >> 8) & 0xff}, ${number & 0xff}, ${alpha})`
 }
 
 function loadImage(src) {
@@ -133,19 +171,21 @@ export async function renderSharePoster(options = {}) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('当前浏览器不支持 Canvas')
 
+  const color = posterColors()
+
   // 背景
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = color.bg
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   // ---------- 品牌区 ----------
   const gradient = ctx.createLinearGradient(0, 0, POSTER_WIDTH, BRAND_HEIGHT)
-  gradient.addColorStop(0, COLOR.brandFrom)
-  gradient.addColorStop(1, COLOR.brandTo)
+  gradient.addColorStop(0, color.brandFrom)
+  gradient.addColorStop(1, color.brandTo)
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, POSTER_WIDTH, BRAND_HEIGHT)
 
   // 右上角装饰圆
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
+  ctx.fillStyle = colorWithAlpha(color.brandContrast, 0.12)
   ctx.beginPath()
   ctx.arc(POSTER_WIDTH - 40, 40, 96, 0, Math.PI * 2)
   ctx.fill()
@@ -157,7 +197,7 @@ export async function renderSharePoster(options = {}) {
   ctx.textBaseline = 'alphabetic'
 
   if (kind) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+    ctx.fillStyle = colorWithAlpha(color.brandContrast, 0.82)
     ctx.font = `22px ${FONT_FAMILY}`
     ctx.fillText(kind, POSTER_WIDTH / 2, 64)
   }
@@ -169,10 +209,10 @@ export async function renderSharePoster(options = {}) {
     brandSize -= 2
     ctx.font = `700 ${brandSize}px ${FONT_FAMILY}`
   }
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = color.brandContrast
   ctx.fillText(siteName, POSTER_WIDTH / 2, BRAND_HEIGHT / 2 + 14)
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
+  ctx.fillStyle = colorWithAlpha(color.brandContrast, 0.7)
   ctx.font = `20px ${FONT_FAMILY}`
   ctx.fillText(siteHost, POSTER_WIDTH / 2, BRAND_HEIGHT / 2 + 52)
 
@@ -180,7 +220,7 @@ export async function renderSharePoster(options = {}) {
   ctx.textAlign = 'left'
   let cursorY = BRAND_HEIGHT + PADDING + 36
 
-  ctx.fillStyle = COLOR.text
+  ctx.fillStyle = color.text
   ctx.font = `600 34px ${FONT_FAMILY}`
   for (const line of titleLines) {
     ctx.fillText(line, PADDING, cursorY)
@@ -188,7 +228,7 @@ export async function renderSharePoster(options = {}) {
   }
 
   if (meta) {
-    ctx.fillStyle = COLOR.light
+    ctx.fillStyle = color.light
     ctx.font = `22px ${FONT_FAMILY}`
     ctx.fillText(meta, PADDING, cursorY + 6)
     cursorY += 36
@@ -196,7 +236,7 @@ export async function renderSharePoster(options = {}) {
 
   if (descLines.length) {
     // 分割线
-    ctx.strokeStyle = COLOR.line
+    ctx.strokeStyle = color.line
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(PADDING, cursorY + 10)
@@ -204,7 +244,7 @@ export async function renderSharePoster(options = {}) {
     ctx.stroke()
 
     cursorY += 26
-    ctx.fillStyle = COLOR.soft
+    ctx.fillStyle = color.soft
     ctx.font = `24px ${FONT_FAMILY}`
     for (const line of descLines) {
       ctx.fillText(line, PADDING, cursorY + 24)
@@ -214,7 +254,7 @@ export async function renderSharePoster(options = {}) {
 
   // ---------- 底部：二维码 ----------
   const footTop = totalHeight - FOOT_HEIGHT
-  ctx.strokeStyle = COLOR.line
+  ctx.strokeStyle = color.line
   ctx.beginPath()
   ctx.moveTo(PADDING, footTop)
   ctx.lineTo(POSTER_WIDTH - PADDING, footTop)
@@ -236,11 +276,11 @@ export async function renderSharePoster(options = {}) {
   }
 
   const textX = qrX + qrSize + 28
-  ctx.fillStyle = COLOR.text
+  ctx.fillStyle = color.text
   ctx.font = `600 26px ${FONT_FAMILY}`
   ctx.fillText('扫码查看详情', textX, qrY + 48)
 
-  ctx.fillStyle = COLOR.light
+  ctx.fillStyle = color.light
   ctx.font = `20px ${FONT_FAMILY}`
   ctx.fillText(siteHost, textX, qrY + 86)
 

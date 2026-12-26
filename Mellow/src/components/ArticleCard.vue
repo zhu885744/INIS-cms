@@ -172,7 +172,7 @@ function goDetail() {
   margin-left: 8px;
   padding: 1px 6px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--accent-soft);
   color: var(--accent);
   vertical-align: middle;
@@ -182,7 +182,7 @@ function goDetail() {
   margin-left: 8px;
   padding: 1px 6px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
   color: var(--text-muted);
   vertical-align: middle;

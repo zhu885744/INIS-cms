@@ -42,14 +42,14 @@ const STYLE = `
     gap: 12px;
     padding: 10px 14px 10px 10px;
     border: 1px solid var(--border-soft, #e6e4dc);
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
     background: var(--bg-card, #fff);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .player:hover {
     border-color: var(--primary, #4f7cff);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
+    box-shadow: var(--shadow, 0 6px 18px rgba(0, 0, 0, 0.07));
   }
 
   /* 播放键：渐变圆形，播放中带呼吸光环 */
@@ -63,8 +63,9 @@ const STYLE = `
     padding: 0;
     border: none;
     border-radius: 50%;
-    color: #fff;
-    background: linear-gradient(135deg, var(--primary, #4f7cff), var(--primary-deep, #3560e0));
+    color: var(--primary-contrast, #fff);
+    background-color: var(--primary, #4f7cff);
+    background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary, #4f7cff), var(--primary-deep, #3560e0));
     cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.25s ease;
   }
@@ -178,8 +179,8 @@ const STYLE = `
   .player.is-error .time { color: var(--danger, #d9544d); }
 
   @keyframes breathe {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(79, 124, 255, 0.45); }
-    50% { box-shadow: 0 0 0 7px rgba(79, 124, 255, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow, rgba(79, 124, 255, 0.45)); }
+    50% { box-shadow: 0 0 0 7px transparent; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -378,7 +379,7 @@ const VIDEO_STYLE = `
     max-height: var(--md-video-max-height, 70vh);
     margin: 0 auto;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
     background: #000;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
   }
@@ -467,7 +468,7 @@ const VIDEO_STYLE = `
     height: 30px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     color: #fff;
     background: transparent;
     cursor: pointer;
@@ -857,7 +858,7 @@ const LIVE_STYLE = `
     display: inline-block;
     max-width: 100%;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
     background: #000;
     cursor: pointer;
     line-height: 0;

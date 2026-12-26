@@ -157,12 +157,12 @@ onUnmounted(() => {
   border-radius: 50%;
 }
 .float-style-square .float-btn-item {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .float-btn-item:hover {
   color: var(--primary);
   border-color: var(--primary);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
 }
 .float-btn-text {
   font-size: 14px;
@@ -178,9 +178,9 @@ onUnmounted(() => {
   max-width: 220px;
   max-height: 220px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-md);
   background: var(--bg-card);
   opacity: 0;
   visibility: hidden;

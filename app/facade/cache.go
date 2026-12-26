@@ -371,28 +371,86 @@ func (this *RedisCacheStruct) DelPrefix(prefix ...any) bool {
 	return this.deleteByPattern(patterns)
 }
 
+// ==================== 缓存版本（内容失效） ====================
+
+const (
+	// ContentCacheVersionPrefix - 内容资源缓存版本键前缀
+	ContentCacheVersionPrefix = "content:cache:version:"
+	// contentCacheVersionTTL - 版本键保留时长（版本键本身不能先于旧缓存过期，否则版本号可能回退）
+	contentCacheVersionTTL = int64(10 * 365 * 24 * 3600)
+)
+
+// ContentCacheVersion - 读取某个内容资源当前的缓存版本号；不存在时返回 "0"
+func ContentCacheVersion(resource string) string {
+	if Cache == nil || strings.TrimSpace(resource) == "" {
+		return "0"
+	}
+	value := Cache.Get(ContentCacheVersionPrefix + resource)
+	if value == nil {
+		return "0"
+	}
+	text := strings.TrimSpace(cast.ToString(value))
+	if text == "" {
+		return "0"
+	}
+	return text
+}
+
+// BumpContentCacheVersion - 提升内容资源缓存版本号（写数据库之后调用）
+//
+// 所有 GET 响应缓存键都带 &cv=<版本号>；版本号一变，旧键立即不可达。
+// 这样即使审核前发出的读请求在审核后把旧数据写回缓存，也只会写到旧版本键上，
+// 不会出现在后续请求的读取路径中；多实例部署时 Redis 的 INCR 保证原子递增。
+func BumpContentCacheVersion(resources ...string) {
+	if Cache == nil {
+		return
+	}
+	for _, resource := range resources {
+		resource = strings.TrimSpace(resource)
+		if resource == "" {
+			continue
+		}
+		key := ContentCacheVersionPrefix + resource
+		if _, ok := Cache.Incr(key); ok {
+			Cache.Expire(key, contentCacheVersionTTL)
+		}
+	}
+}
+
+// redisEscapeGlob - 转义 Redis SCAN MATCH 的 glob 元字符
+func redisEscapeGlob(value string) string {
+	replacer := strings.NewReplacer(
+		`\`, `\\`,
+		`*`, `\*`,
+		`?`, `\?`,
+		`[`, `\[`,
+		`]`, `\]`,
+	)
+	return replacer.Replace(value)
+}
+
 func (this *RedisCacheStruct) DelTags(tag ...any) bool {
 	if len(tag) == 0 {
 		return false
 	}
 
-	var tags []string
+	var patterns []string
 
 	for _, value := range tag {
 		var item string
 		if reflect.ValueOf(value).Kind() == reflect.Slice {
 			var tmp []string
 			for _, val := range cast.ToSlice(value) {
-				tmp = append(tmp, cast.ToString(val))
+				tmp = append(tmp, redisEscapeGlob(cast.ToString(val)))
 			}
 			item = strings.Join(tmp, "*")
 		} else {
-			item = cast.ToString(value)
+			item = redisEscapeGlob(cast.ToString(value))
 		}
-		tags = append(tags, fmt.Sprintf("%s*%s*", this.Prefix, item))
+		patterns = append(patterns, fmt.Sprintf("%s*%s*", this.Prefix, item))
 	}
 
-	return this.deleteByPattern(tags)
+	return this.deleteByPattern(patterns)
 }
 
 // Clear 清空本应用的缓存

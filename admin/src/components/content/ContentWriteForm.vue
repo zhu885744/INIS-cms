@@ -1508,7 +1508,8 @@ onBeforeRouteLeave(() => {
   .dock-btn.is-primary {
     flex: 1;
     border-color: transparent;
-    background: var(--primary);
+    background-color: var(--primary);
+    background-image: var(--gradient-brand);
     color: var(--primary-contrast, #fff);
     font-weight: 600;
   }

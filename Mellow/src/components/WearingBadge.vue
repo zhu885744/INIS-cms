@@ -103,23 +103,23 @@ const titleText = computed(() => {
 
 /* 稀有度：描边 + 光效（不影响主题色填充，只在外面加一圈） */
 .wear-badge.is-rare {
-  box-shadow: 0 0 0 1px rgba(79, 157, 255, 0.75);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 75%, transparent);
 }
 .wear-badge.is-epic {
-  box-shadow: 0 0 0 1px rgba(160, 107, 255, 0.85), 0 0 6px rgba(160, 107, 255, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-deep) 85%, transparent), 0 0 6px color-mix(in srgb, var(--primary-deep) 35%, transparent);
 }
 .wear-badge.is-legendary {
-  box-shadow: 0 0 0 1px #f0b429, 0 0 9px rgba(240, 180, 41, 0.55);
+  box-shadow: 0 0 0 1px var(--warning), 0 0 9px color-mix(in srgb, var(--warning) 55%, transparent);
   animation: wear-breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes wear-breathe {
   0%,
   100% {
-    box-shadow: 0 0 0 1px #f0b429, 0 0 6px rgba(240, 180, 41, 0.35);
+    box-shadow: 0 0 0 1px var(--warning), 0 0 6px color-mix(in srgb, var(--warning) 35%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 1px #ffd166, 0 0 12px rgba(240, 180, 41, 0.75);
+    box-shadow: 0 0 0 1px var(--warning), 0 0 12px color-mix(in srgb, var(--warning) 75%, transparent);
   }
 }
 

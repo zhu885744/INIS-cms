@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* 表单：窄屏折成单列 */
@@ -384,7 +384,7 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
 }
 .req {
-  color: #dc2626;
+  color: var(--danger);
   font-style: normal;
 }
 .form-hint {

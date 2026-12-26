@@ -353,7 +353,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 3px 8px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -384,7 +384,7 @@ onUnmounted(() => {
   padding: 4px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-md);
 }
 .manage-menu-item {
@@ -394,7 +394,7 @@ onUnmounted(() => {
   width: 100%;
   padding: 9px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -424,7 +424,7 @@ onUnmounted(() => {
   color: var(--danger);
 }
 .manage-menu-item.is-danger:hover {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
 }
 .manage-menu-item.is-danger:hover i {

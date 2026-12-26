@@ -534,7 +534,7 @@ onMounted(() => loadConversations(true))
   border-radius: 50%;
   object-fit: cover;
   background: var(--bg-muted);
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
 }
 .conv-avatars .conv-avatar + .conv-avatar {
   margin-left: -10px;
@@ -665,7 +665,7 @@ onMounted(() => loadConversations(true))
   color: var(--text-soft);
   background: var(--bg-muted);
   border-left: 2px solid var(--primary);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

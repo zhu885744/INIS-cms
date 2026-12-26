@@ -145,7 +145,7 @@ function onCancel() {
 }
 .audit-reason-tag.is-required {
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .audit-reason-input {
   margin-top: 8px;

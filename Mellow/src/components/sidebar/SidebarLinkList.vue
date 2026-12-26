@@ -77,7 +77,7 @@ function isExternal(item) {
   align-items: center;
   gap: 8px;
   padding: 6px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-size: 13px;
   color: var(--text-soft);
   transition: background 0.15s, color 0.15s;

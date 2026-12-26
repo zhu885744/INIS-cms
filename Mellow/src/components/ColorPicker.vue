@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
   width: 20px;
   height: 20px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
   background-image: linear-gradient(45deg, #ccc 25%, transparent 25%),
     linear-gradient(-45deg, #ccc 25%, transparent 25%),
@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .color-picker-preset:hover {

@@ -517,7 +517,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--primary), var(--primary-deep));
   color: var(--primary-deep-contrast, #fff);
   font-family: var(--font-serif);
@@ -609,7 +609,7 @@ onMounted(() => {
 .install-desc code,
 .install-tips code {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   font-size: 12px;
 }

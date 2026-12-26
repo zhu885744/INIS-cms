@@ -254,7 +254,7 @@ onMounted(load)
   padding: 4px;
   margin-bottom: 12px;
   background: var(--bg-muted);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
 }
 .feed-tab {
   flex: 1;

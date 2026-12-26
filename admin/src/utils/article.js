@@ -70,7 +70,7 @@ export const ARTICLE_FILTERS = [
     label: '已置顶',
     tabLabel: '已置顶',
     icon: 'bi bi-pin-angle-fill',
-    color: '#0ea5e9',
+    color: 'var(--primary)',
     where: { top: 1 }
   },
   {

@@ -650,14 +650,14 @@ function startOfToday() {
 }
 
 const C = {
-  blue: '#3b82f6',
-  amber: '#f59e0b',
-  green: '#10b981',
-  violet: '#8b5cf6',
-  pink: '#ec4899',
-  sky: '#0ea5e9',
-  red: '#ef4444',
-  teal: '#14b8a6'
+  blue: 'var(--primary)',
+  amber: 'var(--warning)',
+  green: 'var(--success)',
+  violet: 'var(--primary-deep)',
+  pink: 'var(--danger)',
+  sky: 'var(--primary)',
+  red: 'var(--danger)',
+  teal: 'var(--success)'
 }
 
 const statGroupDefs = [
@@ -1103,7 +1103,7 @@ onBeforeUnmount(() => {
   padding: 4px;
   background: var(--bg-muted);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .dash-tab {
   display: inline-flex;
@@ -1111,7 +1111,7 @@ onBeforeUnmount(() => {
   gap: 6px;
   padding: 6px 16px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
@@ -1283,7 +1283,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-card);
   color: var(--warning);
   font-size: 19px;
@@ -1331,14 +1331,16 @@ onBeforeUnmount(() => {
   padding: 3px 10px;
   font-size: 12px;
   font-weight: 600;
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
   border-radius: 999px;
   text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease);
 }
 .update-download:hover {
-  background: var(--primary-deep);
+  background-color: var(--primary-deep);
+  background-image: var(--gradient-brand);
 }
 .update-download em {
   font-style: normal;
@@ -1435,7 +1437,7 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--bg-muted);
   border: 1px solid var(--border-soft);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .update-notes :deep(pre) {
   margin: 8px 0;
@@ -1665,7 +1667,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   padding: 7px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   color: var(--text-soft);
   font-size: 13px;
   text-decoration: none;
@@ -1942,7 +1944,7 @@ onBeforeUnmount(() => {
 .panel-tips code {
   background: var(--bg-muted);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
 }
 

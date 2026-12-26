@@ -83,13 +83,13 @@ const tip = computed(() => {
 }
 /* 付费可见：警告色实底，文字用页面底色保证深浅模式都可读 */
 .scope-badge.is-pay {
-  color: var(--bg-card);
+  color: var(--warning-contrast, #fff);
   background: var(--warning);
 }
 /* 仅作者可见：虚边灰底，与「公开」区分但不抢眼 */
 .scope-badge.is-author {
   color: var(--text-soft);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border-color: var(--border-soft);
   border-style: dashed;
 }

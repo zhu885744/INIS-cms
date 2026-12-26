@@ -870,7 +870,6 @@ watch(() => userStore.user, (nu) => {
   gap: 18px;
   padding: 16px;
   background: var(--bg-muted);
-  background: linear-gradient(135deg, var(--bg-muted), var(--bg-card));
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   margin-bottom: 16px;
@@ -975,7 +974,7 @@ watch(() => userStore.user, (nu) => {
   border-radius: 50%;
   background: var(--primary);
   color: var(--primary-contrast, #fff);
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
   font-size: 10px;
   line-height: 1;
   box-shadow: var(--shadow-sm);
@@ -1336,9 +1335,8 @@ watch(() => userStore.user, (nu) => {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  /* 老浏览器不认 color-mix 时退回实色，避免保存条变透明 */
-  background: var(--bg-card);
-  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  /* 用主题派生的半透明浮层底：纸底换成渐变时也不会让保存条变透明 */
+  background: var(--bg-overlay);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);

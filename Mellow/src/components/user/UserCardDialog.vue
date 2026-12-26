@@ -159,7 +159,7 @@ watch(
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 }
 
 .uc-close {
@@ -174,7 +174,7 @@ watch(
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -246,7 +246,7 @@ watch(
   line-height: 17px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .uc-meta {
@@ -269,7 +269,7 @@ watch(
   line-height: 16px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .uc-desc {

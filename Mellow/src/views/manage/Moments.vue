@@ -863,10 +863,10 @@ onMounted(() => {
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 400;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .post-status.is-pub {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .post-status.is-draft {
@@ -874,7 +874,7 @@ onMounted(() => {
   color: var(--text-muted);
 }
 .post-status.is-reject {
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 /* 驳回原因：文字可能较长，允许换行 */
@@ -987,7 +987,7 @@ onMounted(() => {
   font-size: 13px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1031,7 +1031,7 @@ onMounted(() => {
   left: 3px;
   top: 3px;
   padding: 0 3px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: 9px;

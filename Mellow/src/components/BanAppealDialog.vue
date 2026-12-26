@@ -215,7 +215,11 @@ defineExpose({ show, hide })
 }
 .ban-header {
   padding: 16px 20px;
-  background: linear-gradient(135deg, rgba(217, 84, 77, 0.14), rgba(217, 84, 77, 0.05));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--danger) 14%, transparent),
+    color-mix(in srgb, var(--danger) 5%, transparent)
+  );
   border-bottom: 1px solid var(--border-soft);
 }
 .ban-title {
@@ -269,11 +273,11 @@ defineExpose({ show, hide })
   border-radius: var(--radius-sm);
 }
 .ban-tip.is-danger {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
 }
 .ban-tip.is-ok {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .ban-tip.is-muted {
@@ -295,7 +299,7 @@ defineExpose({ show, hide })
   line-height: 1.7;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   resize: vertical;
   outline: none;

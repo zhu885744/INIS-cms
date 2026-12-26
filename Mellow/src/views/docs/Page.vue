@@ -468,7 +468,7 @@ watch(
   flex-wrap: wrap;
   margin-top: 40px;
   padding: 16px 18px;
-  background: var(--bg-alt);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
   font-size: 13px;
@@ -568,7 +568,7 @@ watch(
   color: var(--text);
   background: var(--bg-muted);
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   outline: none;
 }
 .docs-pass-input:focus {

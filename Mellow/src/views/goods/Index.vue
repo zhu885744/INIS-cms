@@ -958,7 +958,7 @@ onMounted(() => {
   border-radius: 50%;
   background: var(--bg-card);
   border: 1px solid var(--gold-line);
-  color: #d4a148;
+  color: var(--warning);
   font-size: 24px;
   box-shadow: var(--shadow-sm);
 }
@@ -1031,7 +1031,7 @@ onMounted(() => {
 .stat-num {
   font-size: 17px;
   font-weight: 700;
-  color: #d4a148;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 .stat-label {
@@ -1049,7 +1049,7 @@ onMounted(() => {
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-muted);
   align-self: flex-start;
 }
@@ -1059,7 +1059,7 @@ onMounted(() => {
   gap: 6px;
   padding: 6px 18px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -1074,7 +1074,7 @@ onMounted(() => {
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 /* 搜索与排序 */
@@ -1222,10 +1222,12 @@ onMounted(() => {
   color: #fff;
 }
 .goods-type.is-virtual {
-  background: rgba(46, 122, 92, 0.92);
+  color: var(--success-contrast, #fff);
+  background: color-mix(in srgb, var(--success) 90%, transparent);
 }
 .goods-type.is-physical {
-  background: rgba(199, 72, 42, 0.92);
+  color: var(--primary-contrast, #fff);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
 }
 /* 兑换时间状态角标（左上） */
 .goods-state {
@@ -1242,9 +1244,11 @@ onMounted(() => {
   border-radius: 999px;
 }
 .goods-state.is-soon {
+  color: var(--warning-contrast, #fff);
   background: var(--warning);
 }
 .goods-state.is-ending {
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
 }
 .goods-state.is-end {
@@ -1295,7 +1299,7 @@ onMounted(() => {
   gap: 4px;
   font-size: 18px;
   font-weight: 800;
-  color: #d4a148;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 .goods-price .bi {
@@ -1357,7 +1361,7 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   background: var(--gold-wash);
-  color: #c7902f;
+  color: var(--warning);
 }
 /* 卡片底部的详情入口（整卡可点，这里只做视觉提示） */
 .goods-detail-entry {
@@ -1387,11 +1391,11 @@ onMounted(() => {
   color: var(--text-soft);
 }
 .status-tag.status-1 {
-  background: rgba(74, 144, 226, 0.12);
-  color: #4a90e2;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
 }
 .status-tag.status-2 {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .status-tag.status-3 {
@@ -1413,7 +1417,7 @@ onMounted(() => {
 .order-card-cover {
   width: 56px;
   height: 56px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -1450,7 +1454,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #d4a148;
+  color: var(--warning);
   font-weight: 600;
 }
 .order-card-price .bi {
@@ -1465,7 +1469,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   font-size: 12px;
   color: var(--text-muted);
@@ -1485,16 +1489,16 @@ onMounted(() => {
   gap: 6px;
   padding: 8px 10px;
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
 }
 .deliver-tag {
   flex-shrink: 0;
   padding: 0 6px;
   font-size: 11px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--gold-soft);
-  color: #c7902f;
+  color: var(--warning);
   font-weight: 600;
   line-height: 18px;
 }
@@ -1513,7 +1517,7 @@ onMounted(() => {
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -1613,8 +1617,8 @@ onMounted(() => {
   color: var(--primary-deep);
 }
 .state-chip.is-done {
-  background: var(--success-soft, var(--primary-soft));
-  color: var(--success, var(--primary-deep));
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 .state-chip.is-canceled {
   opacity: 0.7;
@@ -1664,7 +1668,7 @@ onMounted(() => {
   padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   font-size: 14px;
   outline: none;
@@ -1700,7 +1704,7 @@ onMounted(() => {
 .confirm-cover {
   width: 52px;
   height: 52px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -1721,7 +1725,7 @@ onMounted(() => {
   margin-top: 4px;
   font-size: 15px;
   font-weight: 700;
-  color: #d4a148;
+  color: var(--warning);
 }
 .confirm-tip {
   font-size: 13px;
@@ -1729,7 +1733,7 @@ onMounted(() => {
   line-height: 1.6;
 }
 .confirm-tip strong {
-  color: #d4a148;
+  color: var(--warning);
   font-weight: 700;
 }
 

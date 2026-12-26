@@ -335,8 +335,9 @@ onUnmounted(() => {
   padding: 1px 8px;
   font-size: 11px;
   font-weight: 600;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary), var(--primary-deep));
   border-radius: 999px;
 }
 .level-value {
@@ -387,8 +388,8 @@ onUnmounted(() => {
   gap: 8px;
   margin: 0 12px 12px;
   padding: 8px 10px;
-  background: rgba(217, 84, 77, 0.08);
-  border: 1px solid rgba(217, 84, 77, 0.25);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
   border-radius: var(--radius);
 }
 .user-ban-text {
@@ -471,7 +472,7 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--danger);
   color: var(--primary-contrast, #fff);
   font-size: 11px;
@@ -502,7 +503,7 @@ onUnmounted(() => {
   transition: background 0.15s;
 }
 .user-logout:hover {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 .user-main {
@@ -562,7 +563,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 3px 8px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -593,7 +594,7 @@ onUnmounted(() => {
   padding: 4px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-md);
 }
 .user-menu-item {
@@ -603,7 +604,7 @@ onUnmounted(() => {
   width: 100%;
   padding: 9px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -633,7 +634,7 @@ onUnmounted(() => {
   color: var(--danger);
 }
 .user-menu-item.is-danger:hover {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
 }
 .user-menu-item.is-danger:hover i {

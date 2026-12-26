@@ -997,7 +997,7 @@ defineExpose({ load, save })
   padding: 0 4px;
   font-size: 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .nav-list {
   display: flex;
@@ -1069,7 +1069,7 @@ defineExpose({ load, save })
   gap: 2px;
   padding: 1px;
   background: var(--bg-card);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .side-card:hover .side-actions {
   display: flex;
@@ -1084,7 +1084,7 @@ defineExpose({ load, save })
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .nav-actions button:hover,
@@ -1167,7 +1167,7 @@ defineExpose({ load, save })
 .mock-media {
   display: block;
   height: 78px;
-  background: linear-gradient(135deg, var(--bg-muted), var(--accent-wash));
+  background: linear-gradient(135deg, var(--border-soft), var(--accent-wash));
   border-radius: var(--radius-sm);
 }
 
@@ -1254,9 +1254,9 @@ defineExpose({ load, save })
   font-size: 9px;
   line-height: 13px;
   text-align: center;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .sk-html {
   padding: 10px 8px;
@@ -1314,8 +1314,9 @@ defineExpose({ load, save })
   border-color: var(--primary);
 }
 .mini-btn.is-primary {
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
   border-color: var(--primary);
 }
 .switch {
@@ -1349,7 +1350,7 @@ defineExpose({ load, save })
   left: 3px;
   width: 18px;
   height: 18px;
-  background: #fff;
+  background: var(--switch-knob, #fff);
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast, 0.15s);
@@ -1433,7 +1434,7 @@ defineExpose({ load, save })
   padding: 0 4px;
   font-size: 11px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .code {
   font-family: var(--font-mono, monospace);

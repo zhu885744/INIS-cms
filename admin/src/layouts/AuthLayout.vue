@@ -40,9 +40,9 @@
   max-width: 380px;
   padding: 28px 26px 26px;
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  box-shadow: var(--shadow-sm);
 }
 .admin-auth-tip {
   margin: 0;

@@ -193,7 +193,7 @@ onMounted(() => {
   width: 38px;
   height: 38px;
   font-size: 18px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   color: var(--primary);
 }
@@ -207,7 +207,7 @@ onMounted(() => {
   font-size: 12px;
   color: var(--primary-deep);
   background: var(--bg-card);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .driver-desc {
   margin-top: 4px;
@@ -231,20 +231,20 @@ onMounted(() => {
 .driver-chip.is-yes,
 .dist-chip.is-yes {
   color: var(--success, #6c9a4d);
-  background: rgba(108, 154, 77, 0.14);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
 }
 .driver-chip.is-no,
 .dist-chip.is-no {
   color: var(--danger);
-  background: rgba(220, 53, 69, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .layer-chip.is-cache {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .layer-chip.is-memory {
   color: var(--warning, #b8860b);
-  background: rgba(184, 134, 11, 0.12);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 .note-line {
   margin: 12px 0 0;
@@ -324,7 +324,7 @@ onMounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   word-break: break-all;
 }
 @media (max-width: 900px) {

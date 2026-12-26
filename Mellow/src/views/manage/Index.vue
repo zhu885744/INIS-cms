@@ -431,7 +431,7 @@ onMounted(async () => {
   font-size: 13px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .stat-ico.is-primary {
   color: var(--primary-deep);
@@ -561,7 +561,7 @@ onMounted(async () => {
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
 }
 .trend-dot.is-article {
   background: var(--primary);
@@ -608,7 +608,7 @@ onMounted(async () => {
 .trend-bar {
   width: 10px;
   min-height: 2px;
-  border-radius: 3px 3px 1px 1px;
+  border-radius: var(--radius-xs) var(--radius-xs) 1px 1px;
   transition: height var(--dur) var(--ease), opacity var(--dur) var(--ease);
 }
 .trend-bar.is-article {
@@ -718,7 +718,7 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .recent-kind.is-article {
   color: var(--primary-deep);
@@ -727,11 +727,11 @@ onMounted(async () => {
 .post-status {
   padding: 1px 7px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   white-space: nowrap;
 }
 .post-status.is-pub {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .post-status.is-draft {

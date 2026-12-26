@@ -93,7 +93,7 @@ const imageStyle = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-weight: 600;
   white-space: nowrap;
   vertical-align: middle;

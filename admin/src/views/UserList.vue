@@ -2016,7 +2016,7 @@ onUnmounted(() => {
   gap: 3px;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .flag.is-admin {
   color: var(--warning);
@@ -2037,15 +2037,15 @@ onUnmounted(() => {
   gap: 3px;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .status-chip.is-normal {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .status-chip.is-audit {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .status-chip.is-frozen {
   color: var(--warning);
@@ -2063,7 +2063,7 @@ onUnmounted(() => {
 /* 申诉驳回：封禁继续生效，用偏暗的红区分「封禁中」 */
 .status-chip.is-appeal-rejected {
   color: var(--danger);
-  background: rgba(199, 72, 42, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 .user-contact {
@@ -2102,7 +2102,7 @@ onUnmounted(() => {
   gap: 3px;
   padding: 2px 8px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .meta-text {
   display: inline-flex;
@@ -2163,7 +2163,7 @@ onUnmounted(() => {
   justify-content: center;
   width: 26px;
   height: 22px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-light);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -2189,12 +2189,12 @@ onUnmounted(() => {
   opacity: 0.6;
 }
 .status-option.is-active.is-normal {
-  background: rgba(108, 154, 77, 0.14);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
   color: var(--success);
 }
 .status-option.is-active.is-audit {
-  background: rgba(14, 165, 233, 0.14);
-  color: #0ea5e9;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
 }
 .status-option.is-active.is-frozen {
   background: var(--gold-wash);
@@ -2263,7 +2263,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--border-soft);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   font-size: 13px;
 }
@@ -2322,7 +2322,7 @@ onUnmounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .root-flag {
   margin-left: 6px;
@@ -2330,7 +2330,7 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--warning);
   background: var(--gold-wash);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 
 .avatar-row {
@@ -2525,7 +2525,7 @@ onUnmounted(() => {
   color: var(--primary-deep);
 }
 .decoration-tag.is-expired {
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 .decoration-item-meta {

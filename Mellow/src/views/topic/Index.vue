@@ -434,7 +434,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 12px;
   text-decoration: none;
@@ -532,7 +532,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 .skeleton-lines i {
   display: block;
   border-radius: var(--radius-xs);
-  background: linear-gradient(90deg, var(--bg-muted), var(--border-soft), var(--bg-muted));
+  background: linear-gradient(90deg, var(--border-soft), var(--border), var(--border-soft));
   background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite;
 }

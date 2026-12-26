@@ -23,7 +23,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/md5"
 	"crypto/sha1"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -41,6 +43,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
+	"github.com/aws/smithy-go/middleware"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/spf13/cast"
 )
 
@@ -265,7 +269,39 @@ func newDogeCloudS3Client(endpoint string, creds dogeCloudCredentials) *s3.Clien
 		UsePathStyle:               false,
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
+		APIOptions:                 []func(*middleware.Stack) error{dogeCloudContentMD5Middleware},
 	})
+}
+
+// dogeCloudContentMD5Middleware - 给 S3 请求补 Content-MD5 头
+//
+// 新版 AWS SDK v2 已移除 DeleteObjectsInput.ContentMD5，默认只发 CRC32 校验头；
+// 但多吉云的 S3 网关强制要求 DeleteObjects 携带 Content-MD5，否则报
+// 400 InvalidRequest: Missing required header for this request: Content-MD5。
+// 在签名（Finalize）之前对序列化后的请求体算一次 MD5 并写回请求头，
+// 这样 SigV4 也会把它纳入签名。
+func dogeCloudContentMD5Middleware(stack *middleware.Stack) error {
+	return stack.Build.Add(
+		middleware.BuildMiddlewareFunc("DogeCloudContentMD5",
+			func(ctx context.Context, in middleware.BuildInput, next middleware.BuildHandler) (middleware.BuildOutput, middleware.Metadata, error) {
+				req, ok := in.Request.(*smithyhttp.Request)
+				if ok && req.GetStream() != nil {
+					body, err := io.ReadAll(req.GetStream())
+					if err != nil {
+						return middleware.BuildOutput{}, middleware.Metadata{}, err
+					}
+					if len(body) > 0 {
+						sum := md5.Sum(body)
+						req.Header.Set("Content-MD5", base64.StdEncoding.EncodeToString(sum[:]))
+						if cloned, err := req.SetStream(bytes.NewReader(body)); err == nil {
+							in.Request = cloned
+						}
+					}
+				}
+				return next.HandleBuild(ctx, in)
+			}),
+		middleware.After,
+	)
 }
 
 // DogeCloudTestConnection 测试多吉云存储连接（后台「测试连接」用）
@@ -551,8 +587,14 @@ func (this *DogeCloudStruct) DeleteMulti(keys []string) error {
 		cancel()
 
 		if err != nil {
-			failed = append(failed, batch...)
-			Log.Error(map[string]any{"error": err.Error(), "count": len(batch), "first": batch[0]}, "多吉云存储批量删除对象失败")
+			// 批量接口受网关兼容性影响时，退回逐个 DeleteObject（幂等、同样能删干净）
+			Log.Error(map[string]any{"error": err.Error(), "count": len(batch), "first": batch[0]}, "多吉云存储批量删除对象失败，尝试逐个删除")
+			for _, key := range batch {
+				if singleErr := this.Delete(key); singleErr != nil {
+					failed = append(failed, key)
+					Log.Error(map[string]any{"error": singleErr.Error(), "key": key}, "多吉云存储逐个删除对象失败")
+				}
+			}
 			continue
 		}
 

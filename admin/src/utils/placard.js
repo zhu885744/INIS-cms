@@ -10,12 +10,28 @@
  *   警告 → 主题琥珀（--warning，警示语义，浅色/暗色主题各自适配）
  *   提示 → 天蓝（信息语义）
  *
- * color 用于文字/圆点，bg 是同色淡底（CSS 变量无法直接算 rgba，这里写死与主题同源的色值）。
+ * color 用于文字/圆点，bg 是同色淡底：用 color-mix 从同一个 CSS 变量派生，
+ * 换主题主色 / 警告色时淡底会一起跟随，不再写死朱砂 / 琥珀的 rgba。
  */
 export const PLACARD_TYPES = [
-  { value: 'notice', label: '公告', color: 'var(--primary)', bg: 'rgba(199, 72, 42, 0.12)' },
-  { value: 'warning', label: '警告', color: 'var(--warning)', bg: 'rgba(192, 138, 46, 0.16)' },
-  { value: 'info', label: '提示', color: '#4a90e2', bg: 'rgba(74, 144, 226, 0.14)' }
+  {
+    value: 'notice',
+    label: '公告',
+    color: 'var(--primary)',
+    bg: 'color-mix(in srgb, var(--primary) 12%, transparent)'
+  },
+  {
+    value: 'warning',
+    label: '警告',
+    color: 'var(--warning)',
+    bg: 'color-mix(in srgb, var(--warning) 16%, transparent)'
+  },
+  {
+    value: 'info',
+    label: '提示',
+    color: 'var(--primary-deep)',
+    bg: 'color-mix(in srgb, var(--primary-deep) 14%, transparent)'
+  }
 ]
 
 /** 归一化类型值：未知或空值回退 notice（与后端默认类型一致） */

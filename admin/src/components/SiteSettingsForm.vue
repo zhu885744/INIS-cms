@@ -310,7 +310,7 @@ onMounted(getGlobalConfig)
 .form-hint code {
   background: var(--bg-muted);
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--primary-deep);
   font-size: 11px;
 }
@@ -382,7 +382,7 @@ onMounted(getGlobalConfig)
   position: absolute;
   inset: 0;
   background: var(--border);
-  border-radius: 22px;
+  border-radius: 999px;
   transition: 0.2s;
 }
 .switch-slider::before {

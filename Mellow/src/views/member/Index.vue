@@ -182,7 +182,7 @@ onMounted(load)
   padding: 0 6px 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   color: var(--text-light);
   min-width: 240px;
 }
@@ -218,8 +218,8 @@ onMounted(load)
   width: 28px;
   height: 26px;
   border-radius: var(--radius-xs);
-  background: var(--text);
-  color: var(--bg-card);
+  background: var(--primary);
+  color: var(--primary-contrast, #fff);
   font-size: 13px;
 }
 
@@ -234,7 +234,7 @@ onMounted(load)
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-soft);
+  background: transparent;
   color: inherit;
   text-decoration: none;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;

@@ -2,7 +2,10 @@ package model
 
 import (
 	"fmt"
+	"net/url"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -77,9 +80,16 @@ type cloudAuditTask struct {
 	// ToUid 私信接收者（群聊为 0），写违规留证时用
 	ToUid int
 	Text  string
-	// ImageURL / SavePath 图像审核用（BindType = image）
-	ImageURL string
-	SavePath string
+	// 图像审核用：
+	//   BindType = "image"  → 附件上传触发，BindId 是附件 ID；
+	//   BindType = 内容表类型 → 发布 / 编辑正文图片触发，BindId 是内容 ID。
+	// ImageURL 同时用于按正文引用反查关联内容，SavePath 用于本地文件回退与删文件。
+	ImageURL     string
+	SavePath     string
+	AttachmentId int
+	// 上传时已知的作者与业务绑定（编辑器先传图后发文时通常为空）
+	TargetType string
+	TargetId   int
 }
 
 var (
@@ -274,7 +284,11 @@ func auditApplyStatus(bindType string, id int, status int, reason string) {
 			"bind_id":   id,
 			"audit":     status,
 		}, "回写云端审核结果失败")
+		return
 	}
+
+	// 机审异步回写 / 复审工作台也会走到这里：必须和人工编辑接口一样立即失效内容缓存
+	FlushContentCache(bindType)
 }
 
 // AuditApplyStatus - 回写内容表审核状态的导出入口
@@ -583,8 +597,9 @@ var cloudAuditImageExt = map[string]bool{
 // SubmitCloudImageAudit - 附件图像审核（异步）
 //
 // 与文本审核不同，图片审核不做同步拦截：百度拉图 / 解码要 200~800ms，
-// 同步会让上传明显变慢。上传成功先返回地址，命中 block 后再删文件并软删记录。
-func SubmitCloudImageAudit(attachId uint, imgURL string, savePath string) {
+// 同步会让上传明显变慢。上传成功先返回地址，命中 block 后再删文件、软删记录，
+// 并回查/回写引用了这张图的内容审核状态（见 applyImageAuditToContents）。
+func SubmitCloudImageAudit(attachId uint, imgURL string, savePath string, uid int, targetType string, targetId int) {
 
 	if !facade.AuditEnabled() || attachId == 0 {
 		return
@@ -598,11 +613,15 @@ func SubmitCloudImageAudit(attachId uint, imgURL string, savePath string) {
 	cloudAuditOnce.Do(startCloudAuditWorkers)
 
 	task := cloudAuditTask{
-		Scene:    "image",
-		BindType: "image",
-		BindId:   int(attachId),
-		ImageURL: imgURL,
-		SavePath: savePath,
+		Scene:        SceneImage,
+		BindType:     "image",
+		BindId:       int(attachId),
+		Uid:          uid,
+		ImageURL:     imgURL,
+		SavePath:     savePath,
+		AttachmentId: int(attachId),
+		TargetType:   targetType,
+		TargetId:     targetId,
 	}
 
 	select {
@@ -612,7 +631,126 @@ func SubmitCloudImageAudit(attachId uint, imgURL string, savePath string) {
 	}
 }
 
-// runCloudImageAudit - 图像审核结果处理
+// SubmitContentImageAudit - 发布 / 编辑内容时，把正文里引用的图片按内容绑定送审
+//
+// 为什么上传时已经审过还要再送一次：
+//   - 编辑器是「先传图、后发文」，上传时附件还没有 target_type / target_id，
+//     图片机审完成时内容可能还没落库，结果无处回写；
+//   - 正文也可能引用外部图片 URL 或附件库里已存在的图片，根本不经过本次上传。
+//
+// 这里按内容 ID 绑定送审，命中 block / review 直接驳回 / 转人工该内容，
+// 并同步清缓存，避免「百度判违规、前台还看得见」。
+func SubmitContentImageAudit(scene string, uid int, bindType string, bindId int, texts ...string) {
+
+	if !facade.AuditEnabled() || bindId <= 0 || !isContentBindType(bindType) || facade.DB == nil {
+		return
+	}
+
+	urls := extractAuditImageURLs(texts...)
+	if len(urls) == 0 {
+		return
+	}
+
+	cloudAuditOnce.Do(startCloudAuditWorkers)
+
+	for _, imgURL := range urls {
+		// 反查附件：拿到 save_path 以便本地回退 / 删文件，同时跳过已被驳回的附件
+		att, _ := facade.DB.Model(&Attachment{}).Where("full_url = ?", imgURL).Find()
+		attId := cast.ToInt(att["id"])
+		if attId > 0 && cast.ToInt(att["audit"]) == 2 {
+			// 上传时的图审已经驳回并删了这张图，但发文可能晚于审核完成：
+			// 不再重复调百度，直接按附件留下的驳回原因处置本次内容
+			reason := cast.ToString(att["audit_result"])
+			if reason == "" {
+				reason = "AI审核驳回：图片违规"
+			}
+			applyImageAuditToContents(cloudAuditTask{
+				Scene: scene, BindType: bindType, BindId: bindId, Uid: uid, ImageURL: imgURL,
+			}, AuditStatusReject, reason, SensitiveDecision{
+				Action:   ActionBlock,
+				Level:    LevelHigh,
+				Match:    AuditProviderBaiduMatch,
+				Scene:    bindType,
+				Version:  "baidu",
+				AuditMsg: reason,
+			})
+			continue
+		}
+
+		task := cloudAuditTask{
+			Scene:        scene,
+			BindType:     bindType,
+			BindId:       bindId,
+			Uid:          uid,
+			ImageURL:     imgURL,
+			SavePath:     cast.ToString(att["save_path"]),
+			AttachmentId: attId,
+		}
+
+		select {
+		case cloudAuditQueue <- task:
+		default:
+			facade.Log.Error(map[string]any{
+				"bind_type": bindType, "bind_id": bindId,
+			}, "云端审核队列已满，本次正文图片未送审")
+		}
+	}
+}
+
+// auditImageURLPattern - 从正文 / 图片列表里抓出 http(s) 图片地址
+//
+// Markdown 图片、@[image](url)、@[live](video "cover")、HTML <img src>、JSON
+// 图片数组都统一走 URL 正则，再用扩展名过滤，避免漏掉任一种编辑器写法。
+var auditImageURLPattern = regexp.MustCompile(`https?://[^\s"'()<>\[\]\\]+`)
+
+// auditContentImageLimit - 单条内容最多送审的图片数，防止长文刷爆配额
+const auditContentImageLimit = 12
+
+func extractAuditImageURLs(texts ...string) []string {
+
+	seen := make(map[string]bool)
+	result := make([]string, 0, 4)
+
+	for _, text := range texts {
+		for _, raw := range auditImageURLPattern.FindAllString(text, -1) {
+			raw = strings.TrimRight(raw, ".,;:!?，。；：！？")
+			if !isAuditImageURL(raw) || seen[raw] {
+				continue
+			}
+			seen[raw] = true
+			result = append(result, raw)
+			if len(result) >= auditContentImageLimit {
+				return result
+			}
+		}
+	}
+
+	return result
+}
+
+// isAuditImageURL - 只送审百度支持的图片扩展名（忽略 query / fragment）
+func isAuditImageURL(raw string) bool {
+
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(parsed.Path), "."))
+	return cloudAuditImageExt[ext]
+}
+
+func isContentBindType(bindType string) bool {
+	switch bindType {
+	case "article", "moment", "comment", "pages":
+		return true
+	}
+	return false
+}
+
+// runCloudImageAudit - 图像审核结果处理（附件 + 关联内容一起处置）
+//
+// 以前这里只改附件表，导致「百度判违规、文章/动态/评论照常展示」；
+// 现在 block / review 都会把结论落到内容表并清缓存，同时写命中审计与站内信。
 func runCloudImageAudit(task cloudAuditTask) {
 
 	result, err := facade.BaiduImageAudit(task.ImageURL, task.SavePath)
@@ -620,7 +758,8 @@ func runCloudImageAudit(task cloudAuditTask) {
 		// 审核服务不可用：保持默认「通过」，不影响图片正常使用
 		facade.Log.Error(map[string]any{
 			"error":         err.Error(),
-			"attachment_id": task.BindId,
+			"attachment_id": task.AttachmentId,
+			"image_url":     task.ImageURL,
 		}, "图像审核失败")
 		return
 	}
@@ -628,22 +767,231 @@ func runCloudImageAudit(task cloudAuditTask) {
 	switch result.Conclusion {
 
 	case facade.BaiduAuditBlock:
-		auditApplyImage(task.BindId, 2, imageAuditText(result, "云端审核驳回"))
-		// 先落审核状态再删文件：软删后记录仍在后台可查（按 audit=2 筛）
-		deleteAttachmentFile(task.BindId)
+		if task.AttachmentId > 0 {
+			auditApplyImage(task.AttachmentId, 2, imageAuditText(result, "云端审核驳回"))
+			// 先落审核状态再删文件：软删后记录仍在后台可查（按 audit=2 筛）
+			deleteAttachmentFile(task.AttachmentId)
+		}
+		applyImageAuditToContents(task, AuditStatusReject,
+			cloudAuditReason(result.Conclusion, result),
+			imageAuditDecision(task, result, ActionBlock, LevelHigh))
 
 	case facade.BaiduAuditReview:
-		auditApplyImage(task.BindId, 0, imageAuditText(result, "云端审核疑似违规"))
+		if task.AttachmentId > 0 {
+			auditApplyImage(task.AttachmentId, 0, imageAuditText(result, "云端审核疑似违规"))
+		}
+		applyImageAuditToContents(task, AuditStatusPending,
+			cloudAuditReason(result.Conclusion, result),
+			imageAuditDecision(task, result, ActionReview, LevelMedium))
 
 	case facade.BaiduAuditPass:
-		auditApplyImage(task.BindId, 1, "")
+		if task.AttachmentId > 0 {
+			auditApplyImage(task.AttachmentId, 1, "")
+		}
 
 	case facade.BaiduAuditFailed:
 		// 审核失败：保持附件默认状态，不删文件、不置待审
 		facade.Log.Error(map[string]any{
-			"attachment_id": task.BindId,
+			"attachment_id": task.AttachmentId,
 		}, "图像审核返回审核失败，本次不做处置")
 	}
+}
+
+// imageAuditDecision - 图像审核命中转成敏感词命中审计的结构（维度/说明与文本机审口径一致）
+func imageAuditDecision(task cloudAuditTask, result facade.BaiduAuditResult, action string, level string) SensitiveDecision {
+
+	scene := SceneImage
+	if isContentBindType(task.BindType) {
+		scene = task.BindType
+	}
+
+	return SensitiveDecision{
+		Action:       action,
+		Word:         truncateRunes(strings.Join(result.Words, ","), 60),
+		Level:        level,
+		Match:        AuditProviderBaiduMatch,
+		Scene:        scene,
+		Version:      "baidu",
+		AuditType:    result.AuditType,
+		AuditSubType: result.AuditSubType,
+		AuditMsg:     firstAuditMessage(result.Messages),
+	}
+}
+
+type imageAuditContentTarget struct {
+	BindType string
+	BindId   int
+}
+
+// applyImageAuditToContents - 把图像审核结论落到所有引用了该图片的内容
+func applyImageAuditToContents(task cloudAuditTask, status int, reason string, decision SensitiveDecision) {
+
+	if facade.DB == nil {
+		return
+	}
+
+	targets := imageAuditContentTargets(task)
+	uid := task.Uid
+
+	for _, target := range targets {
+		// 已经驳回的内容不重复改写原因、不重复发站内信
+		row, _ := facade.DB.Model(contentAuditTable(target.BindType)).Find(target.BindId)
+		if len(row) > 0 && cast.ToInt(row["audit"]) == AuditStatusReject {
+			continue
+		}
+		if uid <= 0 && len(row) > 0 {
+			uid = cast.ToInt(row["uid"])
+		}
+		// auditApplyStatus 内部会调 FlushContentCache，访客端缓存立即失效
+		auditApplyStatus(target.BindType, target.BindId, status, reason)
+		notifyCloudAudit(target.BindType, target.BindId, status, reason)
+	}
+
+	recordSensitiveHit(decision.Scene, uid, "图片："+task.ImageURL, decision)
+
+	// 上传审核先于发文完成时找不到内容：block 仍刷一次缓存，
+	// 避免正文里残留已被删除的图片 URL 被旧缓存继续返回。
+	if status == AuditStatusReject && len(targets) == 0 {
+		FlushContentCache("article", "moment", "comment", "pages")
+	}
+}
+
+func contentAuditTable(bindType string) any {
+	switch bindType {
+	case "article":
+		return &Article{}
+	case "moment":
+		return &Moments{}
+	case "comment":
+		return &Comment{}
+	case "pages":
+		return &Pages{}
+	}
+	return nil
+}
+
+// imageAuditContentTargets - 定位图片所属内容：
+// 1) 发布/编辑送审直接带内容 ID；2) 上传时带 target_type/target_id；
+// 3) 编辑器先传图后发文时，按图片 URL / 路径 / 文件名回查正文引用。
+func imageAuditContentTargets(task cloudAuditTask) []imageAuditContentTarget {
+
+	result := make([]imageAuditContentTarget, 0, 2)
+	seen := make(map[string]bool)
+	add := func(bindType string, id int) {
+		if !isContentBindType(bindType) || id <= 0 {
+			return
+		}
+		key := bindType + ":" + cast.ToString(id)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		result = append(result, imageAuditContentTarget{BindType: bindType, BindId: id})
+	}
+
+	if isContentBindType(task.BindType) && task.BindId > 0 {
+		add(task.BindType, task.BindId)
+		return result
+	}
+
+	add(task.TargetType, task.TargetId)
+
+	for _, ref := range contentImageRefs(task) {
+		for _, target := range findContentsByImageRef(ref) {
+			add(target.BindType, target.BindId)
+		}
+	}
+
+	return result
+}
+
+func contentImageRefs(task cloudAuditTask) []string {
+
+	refs := make([]string, 0, 3)
+	seen := make(map[string]bool)
+	add := func(value string) {
+		value = strings.TrimSpace(value)
+		if value == "" || seen[value] {
+			return
+		}
+		seen[value] = true
+		refs = append(refs, value)
+	}
+
+	if task.ImageURL != "" {
+		add(task.ImageURL)
+		// 去掉域名与 query：CDN 域名切换、带缩略图参数时仍能匹配
+		if parsed, err := url.Parse(task.ImageURL); err == nil && parsed.Path != "" {
+			add(parsed.Path)
+		}
+	}
+	if task.SavePath != "" {
+		add("/" + strings.TrimLeft(task.SavePath, "/"))
+		// 文件名兜底只对足够长的随机名生效，避免 1.jpg 这类通用名误伤其他内容
+		if base := path.Base(task.SavePath); len(base) >= 12 {
+			add(base)
+		}
+	}
+
+	return refs
+}
+
+// findContentsByImageRef - 按图片地址片段回查最近 30 天引用了它的已发布内容
+func findContentsByImageRef(ref string) []imageAuditContentTarget {
+
+	result := make([]imageAuditContentTarget, 0)
+	if ref == "" || facade.DB == nil || facade.DB.Drive() == nil {
+		return result
+	}
+
+	since := time.Now().AddDate(0, 0, -30).Unix()
+	like := "%" + ref + "%"
+
+	var articles []struct{ Id int }
+	if err := facade.DB.Drive().Model(&Article{}).
+		Select("id").
+		Where("status = 1 AND audit <> ? AND create_time >= ? AND (content LIKE ? OR covers LIKE ?)",
+			AuditStatusReject, since, like, like).
+		Limit(50).Scan(&articles).Error; err == nil {
+		for _, row := range articles {
+			result = append(result, imageAuditContentTarget{BindType: "article", BindId: row.Id})
+		}
+	}
+
+	var moments []struct{ Id int }
+	if err := facade.DB.Drive().Model(&Moments{}).
+		Select("id").
+		Where("status = 1 AND audit <> ? AND create_time >= ? AND (content LIKE ? OR images LIKE ?)",
+			AuditStatusReject, since, like, like).
+		Limit(50).Scan(&moments).Error; err == nil {
+		for _, row := range moments {
+			result = append(result, imageAuditContentTarget{BindType: "moment", BindId: row.Id})
+		}
+	}
+
+	var comments []struct{ Id int }
+	if err := facade.DB.Drive().Model(&Comment{}).
+		Select("id").
+		Where("audit <> ? AND create_time >= ? AND (content LIKE ? OR images LIKE ?)",
+			AuditStatusReject, since, like, like).
+		Limit(50).Scan(&comments).Error; err == nil {
+		for _, row := range comments {
+			result = append(result, imageAuditContentTarget{BindType: "comment", BindId: row.Id})
+		}
+	}
+
+	var pages []struct{ Id int }
+	if err := facade.DB.Drive().Model(&Pages{}).
+		Select("id").
+		Where("audit <> ? AND create_time >= ? AND content LIKE ?",
+			AuditStatusReject, since, like).
+		Limit(50).Scan(&pages).Error; err == nil {
+		for _, row := range pages {
+			result = append(result, imageAuditContentTarget{BindType: "pages", BindId: row.Id})
+		}
+	}
+
+	return result
 }
 
 // auditApplyImage - 回写附件的审核状态
@@ -662,6 +1010,19 @@ func auditApplyImage(attachId int, status int, result string) {
 			"error":         err.Error(),
 			"attachment_id": attachId,
 		}, "回写图像审核结果失败")
+		return
+	}
+
+	flushAttachmentCache()
+}
+
+// flushAttachmentCache - 附件审核状态更新后清掉附件列表缓存
+//
+// attachment/all 的 GET 缓存有 10 分钟 TTL，机审直接改库若不通知缓存，
+// 后台附件管理会继续显示没有审核状态 / 原因的旧行。
+func flushAttachmentCache() {
+	if facade.Cache != nil {
+		facade.Cache.DelTags([]any{"[GET]", "attachment"})
 	}
 }
 
@@ -698,4 +1059,6 @@ func deleteAttachmentFile(attachId int) {
 			"attachment_id": attachId,
 		}, "软删违规附件记录失败")
 	}
+
+	flushAttachmentCache()
 }

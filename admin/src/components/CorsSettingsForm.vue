@@ -210,7 +210,7 @@ onMounted(load)
   padding: 1px 4px;
   font-size: 11.5px;
   background: var(--bg-muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 @media (max-width: 640px) {
   .cors-grid {

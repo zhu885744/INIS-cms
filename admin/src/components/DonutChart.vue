@@ -140,7 +140,7 @@ function format(value) {
   overflow: visible;
 }
 .donut-track {
-  stroke: var(--bg-muted);
+  stroke: var(--border-soft);
 }
 .donut-seg {
   transition: opacity 0.18s;
@@ -195,7 +195,7 @@ function format(value) {
   align-items: center;
   gap: 8px;
   padding: 2px 4px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   color: var(--text-soft);
   transition: background 0.18s;
@@ -206,7 +206,7 @@ function format(value) {
 .legend-dot {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
   flex-shrink: 0;
 }
 .legend-name {

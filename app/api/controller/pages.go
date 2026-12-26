@@ -58,7 +58,7 @@ func (this *Pages) getFromCache(ctx *gin.Context, cacheName string) (any, bool) 
 
 func (this *Pages) setCache(ctx *gin.Context, cacheName string, data any) {
 	if this.cache.enable(ctx) {
-		go facade.Cache.Set(cacheName, data)
+		facade.Cache.Set(cacheName, data)
 	}
 }
 
@@ -156,7 +156,7 @@ func (this *Pages) IPOST(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "方法调用错误：%v", err.Error()), 405)
 		return
 	}
-	go this.delCache() // 新增删除缓存方法
+	this.delCache()
 }
 
 // IPUT - 更新/恢复页面数据
@@ -176,7 +176,7 @@ func (this *Pages) IPUT(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // IDEL - 删除页面数据
@@ -197,7 +197,7 @@ func (this *Pages) IDEL(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Pages) INDEX(ctx *gin.Context) {
@@ -206,8 +206,7 @@ func (this *Pages) INDEX(ctx *gin.Context) {
 
 // 删除缓存
 func (this *Pages) delCache() {
-	// 删除缓存
-	facade.Cache.DelTags([]any{"[GET]", "pages"})
+	model.FlushContentCache("pages")
 }
 
 // one 获取指定数据
@@ -228,22 +227,29 @@ func (this *Pages) one(ctx *gin.Context) {
 		}
 	}
 
+	// 管理员 / 有审核权限的账号可能看到未通过页面，不读写公共缓存
+	cacheable := !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	if cached, ok := this.getFromCache(ctx, cacheName); ok {
-		msg[1] = "（来自缓存）"
-		data = cached
-	} else {
+	if cacheable {
+		if cached, ok := this.getFromCache(ctx, cacheName); ok {
+			msg[1] = "（来自缓存）"
+			data = cached
+		}
+	}
+	if !cacheable || data == nil {
 		mold := this.withTrashOptions(facade.DB.Model(&table), params)
 		mold = this.buildQuery(mold, params)
 
-		if !this.meta.root(ctx) {
+		if !this.meta.permit(ctx) {
 			mold = mold.Where("audit", 1)
 		}
 
 		item, _ := mold.Where(table).Find()
 
 		data = facade.Comm.WithField(item, params["field"])
-		this.setCache(ctx, cacheName, data)
+		if cacheable {
+			this.setCache(ctx, cacheName, data)
+		}
 	}
 
 	if !utils.Is.Empty(data) {
@@ -304,14 +310,21 @@ func (this *Pages) all(ctx *gin.Context) {
 
 	count, _ := mold.Where(table).Count()
 
+	// 管理员 / 有审核权限的账号可能看到未通过页面，不读写公共缓存
+	cacheable := !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	if cached, ok := this.getFromCache(ctx, cacheName); ok {
-		msg[1] = "（来自缓存）"
-		data = cached
-	} else {
+	if cacheable {
+		if cached, ok := this.getFromCache(ctx, cacheName); ok {
+			msg[1] = "（来自缓存）"
+			data = cached
+		}
+	}
+	if !cacheable || data == nil {
 		item, _ := mold.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
-		this.setCache(ctx, cacheName, data)
+		if cacheable {
+			this.setCache(ctx, cacheName, data)
+		}
 	}
 
 	if !utils.Is.Empty(data) {

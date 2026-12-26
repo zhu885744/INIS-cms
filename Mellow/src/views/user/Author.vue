@@ -1673,7 +1673,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
 .hero-avatar .avatar-frame {
   background: var(--bg-card);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--bg-card);
+  box-shadow: 0 0 0 4px var(--border-soft);
 }
 .hero-ident {
   flex: 1;
@@ -1713,7 +1713,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
 }
 /* 用户号：等宽数字，桌面与手机都展示，方便抄给客服 / 加好友 */
 .hero-id {
@@ -1739,7 +1739,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   padding: 2px 8px;
   border-radius: 999px;
   color: var(--danger);
-  background: rgba(199, 72, 42, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1756,8 +1756,8 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   margin: 16px 0 20px;
   padding: 12px 14px;
   border-radius: var(--radius);
-  background: rgba(199, 72, 42, 0.06);
-  border: 1px solid rgba(199, 72, 42, 0.22);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
 }
 .hero-ban > i {
   flex-shrink: 0;
@@ -1931,7 +1931,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   padding: 0 14px;
   border-bottom: 1px solid var(--border-soft);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--bg-card);
+  background: transparent;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -1964,7 +1964,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   bottom: -1px;
   left: 8px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
   background: transparent;
   transition: background-color var(--dur-fast) var(--ease);
 }
@@ -2069,13 +2069,13 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
 .flow > .row-item {
   display: block;
   padding: 12px;
-  background: var(--bg-card);
+  background: transparent;
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
   transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 .flow > .row-item:hover {
-  background: var(--bg-card);
+  background: transparent;
   border-color: var(--primary-soft);
 }
 .flow .row-link {
@@ -2121,7 +2121,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
 /* 文章卡片：列表形态（左图右文 + 下虚线）在多列里太挤，改成上图下文的小卡 */
 .flow :deep(.article-item) {
   padding: 12px;
-  background: var(--bg-card);
+  background: transparent;
   border: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
   border-radius: var(--radius);
@@ -2320,7 +2320,7 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
   line-height: 1.6;
 }
 .badge-comment {
-  background: rgba(46, 122, 92, 0.14);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
   color: var(--success);
 }
 .badge-moment {
@@ -2529,19 +2529,19 @@ watch(suggestions, () => nextTick(updateSuggestScroll), { immediate: true })
 }
 
 /* ---------- 头衔配色（与 Profile 页 10 个头衔一致） ---------- */
-.title-zhangmen { background: linear-gradient(135deg, #c8a04a, #b07d2e); }
-.title-zhanglao { background: linear-gradient(135deg, #8e6f3e, #6c4f24); }
-.title-hufa { background: linear-gradient(135deg, #c0392b, #a93226); }
-.title-neimen { background: linear-gradient(135deg, #2980b9, #1f618d); }
-.title-waimen { background: linear-gradient(135deg, #16a085, #117a65); }
-.title-lianqi { background: linear-gradient(135deg, #27ae60, #1e8449); }
-.title-zhuji { background: linear-gradient(135deg, #7cb342, #558b2f); }
-.title-jiedan { background: linear-gradient(135deg, #e67e22, #ca6f1e); }
-.title-yuanying { background: linear-gradient(135deg, #6c5ce7, #5a3fd4); }
-.title-huashen { background: linear-gradient(135deg, #f6d365, #fda085); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.title-xiake { background: linear-gradient(135deg, #4a9e6f, #2f7d52); }
-.title-xuetu { background: linear-gradient(135deg, #9aa0a6, #6c757d); }
-.title-default { background: #6c757d; }
+.title-zhangmen { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 72%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-zhanglao { background: linear-gradient(135deg, color-mix(in srgb, var(--warning) 78%, var(--ink-900)), color-mix(in srgb, var(--warning) 52%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-hufa { background: linear-gradient(135deg, var(--primary), var(--primary-deep)); color: var(--primary-contrast, #fff); }
+.title-neimen { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 82%, var(--ink-900)), var(--primary-deep)); color: var(--primary-contrast, #fff); }
+.title-waimen { background: linear-gradient(135deg, var(--success), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-lianqi { background: linear-gradient(135deg, color-mix(in srgb, var(--success) 82%, var(--ink-900)), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-zhuji { background: linear-gradient(135deg, var(--success), color-mix(in srgb, var(--success) 62%, var(--ink-900))); color: var(--success-contrast, #fff); }
+.title-jiedan { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 60%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-yuanying { background: linear-gradient(135deg, var(--primary-deep), color-mix(in srgb, var(--primary-deep) 62%, var(--ink-900))); color: var(--primary-contrast, #fff); }
+.title-huashen { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 60%, var(--ink-300))); color: var(--warning-contrast, #fff); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.title-xiake { background: linear-gradient(135deg, color-mix(in srgb, var(--success) 70%, var(--ink-900)), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-xuetu { background: linear-gradient(135deg, var(--text-muted), color-mix(in srgb, var(--text-muted) 70%, var(--ink-900))); color: var(--primary-contrast, #fff); }
+.title-default { background: var(--text-muted); color: var(--primary-contrast, #fff); }
 
 /* ========== 平板 ========== */
 @media (max-width: 900px) {

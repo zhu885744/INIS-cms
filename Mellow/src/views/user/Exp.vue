@@ -356,7 +356,7 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
 }
 .hero-main {
   flex: 1;
@@ -521,7 +521,7 @@ onMounted(() => {
   bottom: 6px;
   width: 2px;
   background: var(--border);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
 }
 .ladder-item {
   position: relative;

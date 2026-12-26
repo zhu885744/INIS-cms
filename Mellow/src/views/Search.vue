@@ -815,7 +815,7 @@ onMounted(() => {
   padding: 0 128px 0 42px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   color: var(--text);
   font-size: 15px;
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
@@ -877,7 +877,8 @@ onMounted(() => {
   padding: 0 18px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+  background-color: var(--primary);
+  background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary), var(--primary-deep));
   color: var(--primary-deep-contrast, #fff);
   font-family: inherit;
   font-size: 13px;
@@ -1001,7 +1002,7 @@ onMounted(() => {
   border: 1px solid var(--border-soft);
   border-radius: 999px;
   color: var(--text-soft);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   cursor: pointer;
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease),
     background-color var(--dur) var(--ease);
@@ -1020,7 +1021,7 @@ onMounted(() => {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   color: var(--primary-deep);
   font-family: var(--font-mono);
@@ -1084,7 +1085,7 @@ onMounted(() => {
 .result-keyword {
   margin: 0 2px;
   padding: 1px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   color: var(--primary-deep);
   font-weight: 600;
@@ -1102,7 +1103,7 @@ onMounted(() => {
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-bottom-width: 2px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-card);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1247,15 +1248,15 @@ onMounted(() => {
   padding: 1px 7px;
   font-size: 11px;
   line-height: 1.7;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--primary-deep);
   background: var(--accent-soft);
 }
-.result-badge.is-page { color: #6f6f68; background: rgba(138, 138, 130, 0.14); }
-.result-badge.is-tag { color: #3d7fb8; background: rgba(91, 155, 213, 0.14); }
-.result-badge.is-links { color: #4f8a3a; background: rgba(106, 168, 79, 0.14); }
-.result-badge.is-users { color: #a5701f; background: rgba(201, 138, 45, 0.14); }
-.result-badge.is-moments { color: #6b5aa8; background: rgba(127, 109, 189, 0.14); }
+.result-badge.is-page { color: var(--text-muted); background: var(--bg-muted); }
+.result-badge.is-tag { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.result-badge.is-links { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.result-badge.is-users { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.result-badge.is-moments { color: var(--primary-deep); background: color-mix(in srgb, var(--primary-deep) 14%, transparent); }
 .result-main {
   flex: 1;
   min-width: 0;
@@ -1287,7 +1288,7 @@ onMounted(() => {
 .result-summary :deep(mark),
 .result-meta :deep(mark) {
   padding: 0 1px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
   background: var(--accent-glow);
   color: inherit;
 }
@@ -1366,7 +1367,7 @@ onMounted(() => {
 }
 .sk-line {
   height: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .sk-line.is-title {
   width: 45%;

@@ -222,7 +222,7 @@ watch(
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 }
 
 .sd-head {
@@ -249,7 +249,7 @@ watch(
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -269,7 +269,7 @@ watch(
 .sd-poster-img {
   width: 100%;
   border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow);
 }
 
 .sd-poster-tip {

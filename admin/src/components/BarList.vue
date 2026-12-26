@@ -87,7 +87,7 @@ const rows = computed(() => {
   align-items: center;
   gap: 10px;
   padding: 3px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   transition: background 0.18s;
 }

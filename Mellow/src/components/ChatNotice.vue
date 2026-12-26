@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
 }
 .chat-notice:hover {
   transform: translateY(-1px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .chat-notice-avatar {
@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
   width: 9px;
   height: 9px;
   background: var(--primary);
-  border: 2px solid var(--bg-card);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
 }
 

@@ -488,7 +488,7 @@ onMounted(() => {
 .block-title { margin: 0; font-size: 16px; font-weight: 600; }
 .block-desc { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
 .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.head-actions .is-active { background: var(--bg-soft); }
+.head-actions .is-active { background: var(--bg-muted); }
 .is-loading { padding: 36px; text-align: center; color: var(--text-muted); }
 .table-wrap { overflow-x: auto; }
 .hook-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -498,9 +498,9 @@ onMounted(() => {
 .url-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .events-cell { max-width: 240px; word-break: break-all; font-size: 12px; }
 .status-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
-.is-on { background: rgba(5, 150, 105, .12); color: #059669; }
-.is-off { background: rgba(220, 38, 38, .12); color: #dc2626; }
-.is-wait { background: rgba(217, 119, 6, .12); color: #d97706; }
+.is-on { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
+.is-off { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.is-wait { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
 .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .error-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
 .response-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
@@ -508,6 +508,6 @@ onMounted(() => {
 .form-row label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .form-help { display: block; margin-top: 4px; font-size: 11px; color: var(--text-muted); }
 .dialog-hint { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
-.test-result { margin: 12px 0 0; padding: 10px; max-height: 200px; overflow: auto; background: var(--bg-soft); border-radius: var(--radius-md); font-size: 12px; }
+.test-result { margin: 12px 0 0; padding: 10px; max-height: 200px; overflow: auto; background: var(--bg-muted); border-radius: var(--radius); font-size: 12px; }
 code { font-size: 12px; }
 </style>

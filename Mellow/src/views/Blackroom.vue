@@ -283,15 +283,15 @@ onMounted(load)
 }
 .ban-state.is-danger {
   color: var(--danger);
-  background: rgba(199, 72, 42, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .ban-state.is-warn {
   color: var(--warning);
-  background: rgba(192, 138, 46, 0.14);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
 .ban-state.is-ok {
   color: var(--success);
-  background: rgba(46, 122, 92, 0.14);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
 }
 .ban-state.is-muted {
   color: var(--text-muted);
@@ -311,7 +311,7 @@ onMounted(load)
   padding: 1px 8px;
   font-size: 11px;
   border-radius: 999px;
-  background: rgba(199, 72, 42, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
   white-space: nowrap;
 }
@@ -355,7 +355,7 @@ onMounted(load)
 }
 .ban-duration.is-perm {
   color: var(--danger);
-  background: rgba(199, 72, 42, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .ban-card-foot-item {
   font-variant-numeric: tabular-nums;

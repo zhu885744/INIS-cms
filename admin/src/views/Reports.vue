@@ -414,7 +414,7 @@ onMounted(load)
 }
 .report-status.is-done {
   color: var(--success);
-  background: rgba(58, 160, 106, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .report-status.is-rejected {
   color: var(--text-muted);

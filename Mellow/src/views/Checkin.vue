@@ -913,7 +913,7 @@ watch(isLogged, (logged) => {
   z-index: 1;
 }
 .hero.is-checked::after {
-  background: radial-gradient(circle, rgba(90, 138, 58, 0.16), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--success) 16%, transparent), transparent 70%);
 }
 
 .hero-top {
@@ -1248,7 +1248,7 @@ watch(isLogged, (logged) => {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
-  background: var(--bg-card);
+  background: transparent;
   border: 1px solid var(--border);
   border-radius: 50%;
   font-variant-numeric: tabular-nums;
@@ -1259,7 +1259,7 @@ watch(isLogged, (logged) => {
   background: var(--accent-soft);
 }
 .cycle-node.is-current .cycle-dot {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   border-color: transparent;
   background: var(--primary);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -1336,7 +1336,7 @@ watch(isLogged, (logged) => {
 }
 .ms-row.is-reached .ms-node {
   color: var(--success);
-  background: rgba(90, 138, 58, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .ms-info {
   flex: 1;
@@ -1390,7 +1390,7 @@ watch(isLogged, (logged) => {
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
 }
 .cal-week {
@@ -1426,7 +1426,7 @@ watch(isLogged, (logged) => {
   border-color: var(--primary);
 }
 .cal-day.is-today.is-checked {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
 }
 
@@ -1448,7 +1448,7 @@ watch(isLogged, (logged) => {
 .cal-dot {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
   border: 1px solid var(--border);
 }
@@ -1486,7 +1486,7 @@ watch(isLogged, (logged) => {
   border-color: var(--accent-ring);
 }
 .makeup-date.is-active {
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
   border-color: transparent;
 }
@@ -1551,13 +1551,13 @@ watch(isLogged, (logged) => {
   font-variant-numeric: tabular-nums;
 }
 .rank-badge.is-top-1 {
-  color: #d9a441;
+  color: var(--warning);
 }
 .rank-badge.is-top-2 {
-  color: #9aa3ad;
+  color: var(--text-muted);
 }
 .rank-badge.is-top-3 {
-  color: #b8825a;
+  color: var(--primary-deep);
 }
 .rank-avatar {
   width: 38px;
@@ -1599,8 +1599,8 @@ watch(isLogged, (logged) => {
 .spinner-light {
   width: 15px;
   height: 15px;
-  border-color: rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
+  border-color: color-mix(in srgb, var(--primary-contrast, #fff) 40%, transparent);
+  border-top-color: var(--primary-contrast, #fff);
 }
 
 /* ---------- 响应式 ---------- */

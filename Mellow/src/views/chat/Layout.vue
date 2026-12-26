@@ -923,7 +923,7 @@ onBeforeUnmount(() => {
   margin-bottom: 8px;
   overflow: hidden;
   font-size: 16px;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--chat-blue);
   border-radius: 50%;
 }
@@ -939,7 +939,7 @@ onBeforeUnmount(() => {
   width: 9px;
   height: 9px;
   background: var(--danger);
-  border: 2px solid var(--chat-side);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
 }
 .chat-rail-btn {
@@ -950,7 +950,7 @@ onBeforeUnmount(() => {
   height: 34px;
   font-size: 17px;
   color: var(--text-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition: background 0.15s, color 0.15s;
 }
 .chat-rail-btn:hover {
@@ -970,10 +970,10 @@ onBeforeUnmount(() => {
   font-size: 10px;
   font-weight: 600;
   line-height: 15px;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   text-align: center;
   background: var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .chat-rail-grow {
   flex: 1;
@@ -1006,7 +1006,7 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   color: var(--text);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 /* 放大镜保持弱色，输入文字用正文色 */
 .chat-search > i {
@@ -1034,7 +1034,7 @@ onBeforeUnmount(() => {
   font-size: 15px;
   color: var(--text-soft);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .chat-add:hover {
   color: var(--chat-blue);
@@ -1060,7 +1060,7 @@ onBeforeUnmount(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow);
 }
 .chat-add-item {
   display: flex;
@@ -1074,7 +1074,7 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
   background: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .chat-add-item:hover {
@@ -1110,7 +1110,7 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
   background: var(--accent-wash);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -1126,7 +1126,7 @@ onBeforeUnmount(() => {
   padding: 7px 10px;
   font-size: 12.5px;
   color: var(--text-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -1148,9 +1148,9 @@ onBeforeUnmount(() => {
   font-style: normal;
   line-height: 17px;
   text-align: center;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 .ct-seg {
   display: flex;
@@ -1158,7 +1158,7 @@ onBeforeUnmount(() => {
   margin: 8px 4px 6px;
   padding: 3px;
   background: var(--bg-muted);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .ct-seg-btn {
   flex: 1;
@@ -1167,7 +1167,7 @@ onBeforeUnmount(() => {
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -1181,7 +1181,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -1219,7 +1219,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 9px;
   padding: 8px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: background 0.12s;
 }
 .chat-item:hover {
@@ -1242,7 +1242,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
 }
 .chat-item-avatar.is-room {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .chat-item-avatar img {
   width: 100%;
@@ -1256,7 +1256,7 @@ onBeforeUnmount(() => {
   width: 9px;
   height: 9px;
   background: var(--success);
-  border: 2px solid var(--chat-side);
+  border: 2px solid var(--border-soft);
   border-radius: 50%;
 }
 .chat-item-body {
@@ -1292,7 +1292,7 @@ onBeforeUnmount(() => {
   font-style: normal;
   color: var(--chat-blue);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .chat-item-flag {
   flex-shrink: 0;
@@ -1326,14 +1326,14 @@ onBeforeUnmount(() => {
   font-size: 10px;
   font-weight: 600;
   line-height: 15px;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   text-align: center;
   background: var(--danger);
-  border-radius: 7.5px;
+  border-radius: var(--radius-sm);
 }
 /* 免打扰会话：角标转灰，与红色的「需要处理」区分开（同 QQ） */
 .chat-item-unread.is-muted {
-  color: var(--bg-card);
+  color: var(--text);
   background: var(--text-light);
 }
 .chat-item-muted {
@@ -1392,9 +1392,10 @@ onBeforeUnmount(() => {
 .chat-blank-btn {
   padding: 6px 14px;
   font-size: 12.5px;
-  color: #fff;
-  background: var(--chat-blue);
-  border-radius: 6px;
+  color: var(--primary-contrast, #fff);
+  background-color: var(--chat-blue);
+  background-image: var(--gradient-brand);
+  border-radius: var(--radius-xs);
 }
 
 /* ==================== 提醒设置 ==================== */
@@ -1412,8 +1413,8 @@ onBeforeUnmount(() => {
   padding: 14px;
   background: var(--bg-card);
   border: 1px solid var(--chat-line);
-  border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
 }
 .chat-alert-title {
   margin: 0 0 8px;
@@ -1449,7 +1450,7 @@ onBeforeUnmount(() => {
   height: 19px;
   flex-shrink: 0;
   background: var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   transition: background 0.15s;
 }
 .chat-switch.is-on {
@@ -1488,7 +1489,7 @@ onBeforeUnmount(() => {
   height: 26px;
   font-size: 13px;
   color: var(--chat-text-weak);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .chat-icon-btn:hover {
   color: var(--text);
@@ -1511,8 +1512,8 @@ onBeforeUnmount(() => {
   width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
   background: var(--bg-card);
-  border-radius: 10px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
 }
 .chat-modal-head {
   display: flex;
@@ -1541,7 +1542,7 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--bg-muted);
   border: 1px solid var(--chat-line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   outline: none;
   resize: vertical;
 }
@@ -1562,7 +1563,7 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   color: var(--chat-text-weak);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .chat-modal-actions {
   display: flex;
@@ -1574,14 +1575,16 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   color: var(--text-soft);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .chat-btn-primary {
-  color: #fff;
-  background: var(--chat-blue);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--chat-blue);
+  background-image: var(--gradient-brand);
 }
 .chat-btn-primary:hover {
-  background: var(--chat-blue-deep);
+  background-color: var(--chat-blue-deep);
+  background-image: var(--gradient-brand);
 }
 .chat-btn:disabled {
   opacity: 0.6;
@@ -1604,7 +1607,7 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   color: var(--text-soft);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: background 0.12s, color 0.12s;
 }
 .chat-panel-tab.is-active {
@@ -1622,7 +1625,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
   color: var(--text-soft);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   transition: background 0.12s, color 0.12s;
 }
 .chat-panel-home:hover,
@@ -1669,7 +1672,7 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .chat-offline span {
   flex: 1;

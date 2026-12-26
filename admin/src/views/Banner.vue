@@ -1007,11 +1007,11 @@ onMounted(load)
 .state-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .state-chip.is-active {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .state-chip.is-pending {
   color: var(--warning);

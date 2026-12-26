@@ -341,7 +341,7 @@ const tipStyle = computed(() => {
   opacity: 0.7;
 }
 .hover-dot {
-  stroke: var(--bg-card);
+  stroke: var(--border);
   stroke-width: 1.5;
 }
 .chart-empty {

@@ -147,7 +147,7 @@ watch(() => props.version, load, { immediate: true })
   content: '';
   width: 3px;
   height: 13px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
   background: var(--primary);
 }
 .docs-group.is-sub .docs-group-title {

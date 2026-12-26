@@ -215,7 +215,7 @@ function onColor(color) {
   height: 28px;
   padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text);
   font-family: var(--font-mono);

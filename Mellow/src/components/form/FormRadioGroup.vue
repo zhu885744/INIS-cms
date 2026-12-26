@@ -124,6 +124,6 @@ function select(option) {
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: var(--shadow-xs, 0 1px 3px rgba(0, 0, 0, 0.08));
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
 }
 </style>

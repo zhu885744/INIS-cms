@@ -56,7 +56,7 @@ func (this *Links) getFromCache(ctx *gin.Context, cacheName string) (any, bool) 
 
 func (this *Links) setCache(ctx *gin.Context, cacheName string, data any) {
 	if this.cache.enable(ctx) {
-		go facade.Cache.Set(cacheName, data)
+		facade.Cache.Set(cacheName, data)
 	}
 }
 
@@ -145,7 +145,7 @@ func (this *Links) IPOST(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Links) IPUT(ctx *gin.Context) {
@@ -162,7 +162,7 @@ func (this *Links) IPUT(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Links) IDEL(ctx *gin.Context) {
@@ -180,7 +180,7 @@ func (this *Links) IDEL(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Links) INDEX(ctx *gin.Context) {
@@ -188,7 +188,7 @@ func (this *Links) INDEX(ctx *gin.Context) {
 }
 
 func (this *Links) delCache() {
-	facade.Cache.DelTags([]any{"[GET]", "links"})
+	model.FlushContentCache("links")
 }
 
 // isSelfQuery - 判断当前查询是否针对本人（用于管理场景，允许查看自己所有状态的友链）
@@ -224,19 +224,26 @@ func (this *Links) one(ctx *gin.Context) {
 		}
 	}
 
+	// 管理员 / 有审核权限的账号可能看到未通过友链，不读写公共缓存
+	cacheable := !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	if cached, ok := this.getFromCache(ctx, cacheName); ok {
-		msg[1] = "（来自缓存）"
-		data = cached
-	} else {
+	if cacheable {
+		if cached, ok := this.getFromCache(ctx, cacheName); ok {
+			msg[1] = "（来自缓存）"
+			data = cached
+		}
+	}
+	if !cacheable || data == nil {
 		query := this.withTrashOptions(facade.DB.Model(&table), params)
 		query = this.buildQuery(query, params)
-		if !this.meta.root(ctx) {
+		if !this.meta.permit(ctx) {
 			query = query.Where("audit", 1)
 		}
 		item, _ := query.Where(table).Find()
 		data = facade.Comm.WithField(item, params["field"])
-		this.setCache(ctx, cacheName, data)
+		if cacheable {
+			this.setCache(ctx, cacheName, data)
+		}
 	}
 
 	if !utils.Is.Empty(data) {
@@ -295,14 +302,21 @@ func (this *Links) all(ctx *gin.Context) {
 	}
 	count, _ := query.Where(table).Count()
 
+	// 管理员 / 作者本人视角可能含未通过友链，不读写公共缓存
+	cacheable := !this.isSelfQuery(ctx, params) && !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	if cached, ok := this.getFromCache(ctx, cacheName); ok {
-		msg[1] = "（来自缓存）"
-		data = cached
-	} else {
+	if cacheable {
+		if cached, ok := this.getFromCache(ctx, cacheName); ok {
+			msg[1] = "（来自缓存）"
+			data = cached
+		}
+	}
+	if !cacheable || data == nil {
 		item, _ := query.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
-		this.setCache(ctx, cacheName, data)
+		if cacheable {
+			this.setCache(ctx, cacheName, data)
+		}
 	}
 
 	if !utils.Is.Empty(data) {

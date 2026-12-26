@@ -342,7 +342,7 @@ onMounted(loadProjects)
   color: var(--text);
   background: var(--bg-muted);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   outline: none;
   transition: border-color 0.2s, background 0.2s;
 }
@@ -371,7 +371,7 @@ onMounted(loadProjects)
 .docs-search-item {
   display: block;
   padding: 7px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   text-decoration: none;
 }
 .docs-search-item:hover {
@@ -514,7 +514,7 @@ onMounted(loadProjects)
     z-index: 200;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
-    box-shadow: 0 0 24px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--shadow-md);
   }
   .docs-sidebar.is-open {
     transform: translateX(0);

@@ -395,7 +395,7 @@ defineExpose({ refresh: () => Promise.all([loadShop(), loadMine()]) })
   background: var(--bg-card);
   color: var(--primary-deep);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 .decoration-grid {
@@ -440,16 +440,16 @@ defineExpose({ refresh: () => Promise.all([loadShop(), loadMine()]) })
   color: var(--text-muted);
 }
 .rarity-badge.is-rare {
-  background: rgba(74, 144, 226, 0.14);
-  color: #4a90e2;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
 }
 .rarity-badge.is-epic {
-  background: rgba(143, 106, 214, 0.16);
-  color: #8f6ad6;
+  background: color-mix(in srgb, var(--primary-deep) 16%, transparent);
+  color: var(--primary-deep);
 }
 .rarity-badge.is-legend {
   background: var(--gold-soft);
-  color: #c7902f;
+  color: var(--warning);
 }
 
 .decoration-frame {
@@ -478,19 +478,19 @@ defineExpose({ refresh: () => Promise.all([loadShop(), loadMine()]) })
   padding: 1px 6px;
   font-size: 11px;
   font-weight: 500;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-muted);
 }
 
 .decoration-tag.is-wearing {
-  background: var(--primary-soft, rgba(64, 128, 255, 0.14));
-  color: var(--primary, #4080ff);
+  background: var(--accent-soft);
+  color: var(--primary-deep);
 }
 
 .decoration-tag.is-owned {
-  background: rgba(63, 160, 106, 0.14);
-  color: #3fa06a;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 
 .decoration-desc {
@@ -530,7 +530,7 @@ defineExpose({ refresh: () => Promise.all([loadShop(), loadMine()]) })
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #c7902f;
+  color: var(--warning);
 }
 
 .is-loading {

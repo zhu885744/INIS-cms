@@ -385,7 +385,7 @@ defineExpose({
   flex-wrap: wrap;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--bg-card);
+  background: transparent;
   border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);
 }

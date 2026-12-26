@@ -1289,9 +1289,10 @@ func (this *Attachment) uploadSingleFile(ctx *gin.Context, fileHeader *multipart
 	}
 
 	// 云端图像审核（异步）：内部按扩展名过滤，只审图片。
-	// 命中 block 时会删除文件并软删记录，所以这里不阻塞上传、也不改返回值；
-	// 未开启机审时该调用直接返回
-	model.SubmitCloudImageAudit(attachment.Id, fullUrl, item.Path)
+	// 命中 block 时会删除文件、软删记录，并回写引用了该图的内容审核状态 + 清缓存；
+	// 因此这里不阻塞上传、也不改返回值；未开启机审时该调用直接返回
+	model.SubmitCloudImageAudit(attachment.Id, fullUrl, item.Path, cast.ToInt(userId),
+		cast.ToString(params["target_type"]), cast.ToInt(params["target_id"]))
 
 	result.Attachment = &attachment
 	result.IsSuccess = true

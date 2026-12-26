@@ -114,7 +114,7 @@ export function showAuthDialog(message, onConfirm) {
   const desc = document.createElement('div')
   desc.style.cssText = `
     font-size: 14px;
-    color: var(--text-secondary, #646a73);
+    color: var(--text-muted, #646a73);
     line-height: 1.7;
     margin-bottom: 20px;
     word-break: break-all;
@@ -127,7 +127,7 @@ export function showAuthDialog(message, onConfirm) {
 
   const btnBase = `
     padding: 9px 20px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm, 8px);
     font-size: 14px;
     cursor: pointer;
     border: 1px solid transparent;
@@ -137,7 +137,8 @@ export function showAuthDialog(message, onConfirm) {
   const confirmBtn = document.createElement('button')
   confirmBtn.style.cssText = btnBase + `
     background: var(--primary, #3b82f6);
-    color: #fff;
+    background-image: var(--gradient-brand);
+    color: var(--primary-contrast, #fff);
   `
   confirmBtn.textContent = '重新登录'
   confirmBtn.onmouseenter = () => (confirmBtn.style.opacity = '0.85')
@@ -150,7 +151,7 @@ export function showAuthDialog(message, onConfirm) {
   const cancelBtn = document.createElement('button')
   cancelBtn.style.cssText = btnBase + `
     background: transparent;
-    color: var(--text-secondary, #646a73);
+    color: var(--text-muted, #646a73);
     border-color: var(--border, #e5e7eb);
   `
   cancelBtn.textContent = '稍后再说'

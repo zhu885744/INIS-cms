@@ -61,23 +61,25 @@ defineProps({
   flex-shrink: 0;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--text-muted);
 }
 .rank-num.rank-1 {
-  background: #d9544d;
+  background: var(--danger);
 }
 .rank-num.rank-2 {
-  background: #d4a148;
+  background: var(--warning);
+  color: var(--warning-contrast, #fff);
 }
 .rank-num.rank-3 {
-  background: #4a90e2;
+  background: var(--success);
+  color: var(--success-contrast, #fff);
 }
 .rank-title {
   overflow: hidden;

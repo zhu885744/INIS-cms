@@ -437,7 +437,7 @@ function formatSize(bytes) {
   top: 6px;
   left: 6px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 9px;
@@ -456,7 +456,7 @@ function formatSize(bytes) {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--primary);
   border-radius: 50%;
 }

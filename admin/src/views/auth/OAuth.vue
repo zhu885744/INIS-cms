@@ -521,7 +521,7 @@ onUnmounted(() => {
 .oauth-choice-item.is-active {
   border-color: var(--primary);
   color: var(--primary-deep, var(--primary));
-  background: var(--primary-wash, var(--bg-muted));
+  background: var(--accent-wash);
 }
 .oauth-choice-item:disabled {
   opacity: 0.5;

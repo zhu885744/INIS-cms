@@ -191,7 +191,7 @@ onMounted(load)
   font-size: 26px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
 }
 .join-avatar img {
   width: 100%;
@@ -239,8 +239,9 @@ onMounted(load)
   border-radius: var(--radius);
 }
 .join-btn-primary {
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
 }
 .join-btn-primary:disabled {
   opacity: 0.6;

@@ -91,7 +91,7 @@ func (this *Topic) IPOST(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // IPUT - 更新/恢复标签
@@ -127,7 +127,7 @@ func (this *Topic) IPUT(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // IDEL - 删除标签
@@ -158,7 +158,7 @@ func (this *Topic) IDEL(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // INDEX - 标签索引接口
@@ -175,8 +175,7 @@ func (this *Topic) INDEX(ctx *gin.Context) {
 
 // 删除缓存
 func (this *Topic) delCache() {
-	// 删除缓存
-	facade.Cache.DelTags([]any{"[GET]", "topic"})
+	model.FlushContentCache("topic")
 }
 
 // articleCountByTagId - 统计单个标签被引用的文章数量
@@ -235,7 +234,7 @@ func (this *Topic) getFromCache(ctx *gin.Context, params map[string]any, fetchFu
 
 	data := fetchFunc()
 	if this.cache.enable(ctx) {
-		go facade.Cache.Set(cacheName, data)
+		facade.Cache.Set(cacheName, data)
 	}
 	return data, msg
 }
@@ -328,7 +327,7 @@ func (this *Topic) one(ctx *gin.Context) {
 
 		// 缓存数据
 		if this.cache.enable(ctx) {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 
@@ -399,7 +398,7 @@ func (this *Topic) all(ctx *gin.Context) {
 
 		// 缓存数据
 		if this.cache.enable(ctx) {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 
@@ -713,7 +712,7 @@ func (this *Topic) column(ctx *gin.Context) {
 
 		// 缓存数据
 		if this.cache.enable(ctx) {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 

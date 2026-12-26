@@ -669,7 +669,7 @@ onUnmounted(() => {
 .block-desc code {
   padding: 1px 5px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
 }
 /* 截断提示紧跟在统计卡下面，单独给一点上间距，否则会贴着卡片 */
@@ -911,17 +911,19 @@ onUnmounted(() => {
   padding: 1px 6px;
   font-size: 11px;
   text-align: center;
-  border-radius: 3px;
-  color: #fff;
+  border-radius: calc(var(--radius-xs) / 2);
+  color: var(--primary-contrast, #fff);
   background: var(--text-light);
 }
 .log-level.is-error {
   background: var(--danger);
 }
 .log-level.is-warn {
+  color: var(--warning-contrast, #fff);
   background: var(--warning, #b8860b);
 }
 .log-level.is-info {
+  color: var(--primary-contrast, #fff);
   background: var(--primary, #2f7d6b);
 }
 .log-level.is-debug {

@@ -57,7 +57,8 @@ func (this *Article) getFromCache(ctx *gin.Context, cacheName string) (any, bool
 
 func (this *Article) setCache(ctx *gin.Context, cacheName string, data any) {
 	if this.cache.enable(ctx) {
-		go facade.Cache.Set(cacheName, data)
+		// 同步写入：异步写会与写操作后的缓存失效竞态，把旧数据回填进缓存
+		facade.Cache.Set(cacheName, data)
 	}
 }
 
@@ -147,7 +148,7 @@ func (this *Article) IPOST(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Article) IPUT(ctx *gin.Context) {
@@ -164,7 +165,7 @@ func (this *Article) IPUT(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Article) IDEL(ctx *gin.Context) {
@@ -182,7 +183,7 @@ func (this *Article) IDEL(ctx *gin.Context) {
 		return
 	}
 
-	go this.delCache()
+	this.delCache()
 }
 
 func (this *Article) INDEX(ctx *gin.Context) {
@@ -190,11 +191,8 @@ func (this *Article) INDEX(ctx *gin.Context) {
 }
 
 func (this *Article) delCache() {
-	facade.Cache.DelTags([]any{"[GET]", "article"})
-	// 文章变动会影响标签的引用文章数（tags 接口的 article_count），同步清理标签缓存
-	facade.Cache.DelTags([]any{"[GET]", "tags"})
-	// 认证申请条件里有「已发布文章数」，发布 / 删除 / 审核都会改变这个数字
-	model.CertStatsFlushAll()
+	// 版本号失效 + 旧键清理 + 关联的标签 / 分类 / 用户统计 / 搜索缓存联动失效
+	model.FlushContentCache("article")
 }
 
 func (this *Article) one(ctx *gin.Context) {
@@ -219,9 +217,10 @@ func (this *Article) one(ctx *gin.Context) {
 		self = cast.ToInt(row["uid"]) == uid
 	}
 
+	// 作者本人 / 管理员看到的结果可能包含未审核内容，与公共缓存不一致，不读也不写缓存
+	cacheable := !self && !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	// 作者本人看到的结果可能包含未审核内容，与公共缓存不一致，因此不读也不写缓存
-	if !self {
+	if cacheable {
 		if cached, ok := this.getFromCache(ctx, cacheName); ok {
 			msg[1] = "（来自缓存）"
 			data = cached
@@ -240,7 +239,7 @@ func (this *Article) one(ctx *gin.Context) {
 
 		item, _ := query.Where(table).Find()
 		data = facade.Comm.WithField(item, params["field"])
-		if !self {
+		if cacheable {
 			this.setCache(ctx, cacheName, data)
 		}
 	}
@@ -355,16 +354,23 @@ func (this *Article) all(ctx *gin.Context) {
 	count, _ := query.Where(table).Count()
 
 	nextAfterId := int64(0)
+	// 作者查自己的列表（含草稿 / 未通过）与管理员筛选不读写公共缓存，避免非公开结果写进公共 key
+	cacheable := !this.isSelfQuery(ctx, params) && !this.meta.permit(ctx)
 	cacheName := this.cache.name(ctx)
-	if cached, ok := this.getFromCache(ctx, cacheName); ok {
-		msg[1] = "（来自缓存）"
-		data = cached
-		nextAfterId = facade.LastItemID(data)
-	} else {
+	if cacheable {
+		if cached, ok := this.getFromCache(ctx, cacheName); ok {
+			msg[1] = "（来自缓存）"
+			data = cached
+			nextAfterId = facade.LastItemID(data)
+		}
+	}
+	if !cacheable || data == nil {
 		item, _ := query.Where(table).Limit(limit).Page(page).Order(params["order"]).Select()
 		data = utils.ArrayMapWithField(item, params["field"])
 		nextAfterId = facade.LastItemID(item)
-		this.setCache(ctx, cacheName, data)
+		if cacheable {
+			this.setCache(ctx, cacheName, data)
+		}
 	}
 
 	if !utils.Is.Empty(data) {
@@ -586,6 +592,11 @@ func (this *Article) create(ctx *gin.Context) {
 	if status == 1 && !auditSwitch {
 		model.SubmitCloudAudit(model.SceneArticle, uid, "article", table.Id,
 			table.Title+"\n"+table.Abstract+"\n"+table.Content)
+	}
+	// 正文 / 封面图片单独送云端图像审核：本地词库不覆盖图片，命中后直接驳回文章 + 清缓存
+	if status == 1 {
+		model.SubmitContentImageAudit(model.SceneArticle, uid, "article", table.Id,
+			table.Title, table.Abstract, table.Content, table.Covers)
 	}
 
 	// 待审核：通知管理员去审核（邮件受「系统设置 → 邮件通知」的 article.pending 控制，站内信始终发）
@@ -811,12 +822,18 @@ func (this *Article) update(ctx *gin.Context) {
 	// 回查库里**完整内容**而不是只送 payload：编辑器通常只提交改动过的字段，
 	// 只审片段会把未改动部分里的违规内容漏掉，也会因为缺字段被误判。
 	// 只在正文 / 标题 / 摘要真的变了才送：改标签、改审核状态不必消耗配额。
-	if _, ok := payload["content"]; ok || payload["title"] != nil || payload["abstract"] != nil {
+	if _, ok := payload["content"]; ok || payload["title"] != nil || payload["abstract"] != nil || payload["covers"] != nil {
 		if row, _ := facade.DB.Model(&model.Article{}).Find(cast.ToInt(params["id"])); !utils.Is.Empty(row) {
 			// 本地审核关闭 + 已发布，才需要机审兜底
 			if cast.ToInt(row["status"]) == 1 && !auditSwitch {
 				model.SubmitCloudAudit(model.SceneArticle, cast.ToInt(row["uid"]), "article", cast.ToInt(row["id"]),
 					cast.ToString(row["title"])+"\n"+cast.ToString(row["abstract"])+"\n"+cast.ToString(row["content"]))
+			}
+			// 图片不受本地审核开关影响，正文 / 封面变更后重新按内容绑定送审
+			if cast.ToInt(row["status"]) == 1 {
+				model.SubmitContentImageAudit(model.SceneArticle, cast.ToInt(row["uid"]), "article", cast.ToInt(row["id"]),
+					cast.ToString(row["title"]), cast.ToString(row["abstract"]),
+					cast.ToString(row["content"]), cast.ToString(row["covers"]))
 			}
 		}
 	}

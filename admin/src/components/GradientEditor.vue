@@ -312,7 +312,7 @@ function clear() {
   height: 24px;
   padding: 0 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   font-size: 11px;
@@ -367,7 +367,7 @@ function clear() {
   height: 24px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   font-size: 11px;
@@ -384,7 +384,7 @@ function clear() {
   height: 24px;
   padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   color: var(--text-muted);
   font-size: 11px;
@@ -438,7 +438,7 @@ function clear() {
   flex: 0 0 26px;
   height: 26px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-light);
   font-size: 10px;

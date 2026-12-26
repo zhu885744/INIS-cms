@@ -49,7 +49,7 @@ export const USER_FILTERS = [
     label: '待审核',
     tabLabel: '待审核',
     icon: 'bi bi-hourglass-split',
-    color: '#0ea5e9',
+    color: 'var(--primary)',
     where: { status: USER_STATUS_AUDIT }
   },
   {

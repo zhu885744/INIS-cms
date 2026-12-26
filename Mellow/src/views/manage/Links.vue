@@ -330,10 +330,10 @@ onMounted(load)
 .link-status {
   padding: 1px 7px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .link-status.is-ok {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .link-status.is-pending {
@@ -349,7 +349,7 @@ onMounted(load)
   word-break: break-word;
 }
 .link-status.is-reject {
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 .link-url {

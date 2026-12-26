@@ -915,7 +915,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1136,7 +1136,7 @@ onMounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   word-break: break-all;
 }
 .key-sub {
@@ -1160,11 +1160,11 @@ onMounted(() => {
 .meta-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .meta-chip.is-on {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .meta-chip.is-off {
   color: var(--text-muted);
@@ -1172,7 +1172,7 @@ onMounted(() => {
 }
 .meta-chip.is-expired {
   color: var(--danger);
-  background: rgba(220, 38, 38, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 /* 顶部校验状态（只读；修改入口在「系统设置 → 安全 → API KEY」） */
 .key-state {

@@ -62,6 +62,18 @@ func BaiduImageAudit(imgURL string, savePath string) (BaiduAuditResult, error) {
 		return baiduImageCensorOnce(setting, form, paramName)
 	})
 	if err != nil {
+		// imgUrl 送审失败（防盗链 / 需鉴权 / 内网域名导致百度拉不到图）时，
+		// 回退 base64 再审一次：能拿到图片字节就别把违规图白白放行
+		if paramName == "imgUrl" {
+			if fallback, buildErr := baiduImageBase64Form(imgURL, savePath, setting.ImageStrategy); buildErr == nil {
+				if retried, retryErr := baiduDoWithRetry(func() (BaiduAuditResult, error) {
+					return baiduImageCensorOnce(setting, fallback, "image")
+				}); retryErr == nil {
+					baiduBreakerOK()
+					return retried, nil
+				}
+			}
+		}
 		baiduBreakerByError(err)
 		return result, err
 	}
@@ -84,13 +96,77 @@ func baiduImageForm(imgURL string, savePath string) (url.Values, string, error) 
 		return form, "imgUrl", nil
 	}
 
-	encoded, err := localImageBase64(savePath)
+	encoded, err := imageAuditBase64(imgURL, savePath)
 	if err != nil {
 		return nil, "", err
 	}
 	form.Set("image", encoded)
 
 	return form, "image", nil
+}
+
+// baiduImageBase64Form - 构造 base64 送审参数（imgUrl 失败后的回退）
+func baiduImageBase64Form(imgURL string, savePath string, strategy string) (url.Values, error) {
+
+	encoded, err := imageAuditBase64(imgURL, savePath)
+	if err != nil {
+		return nil, err
+	}
+	form := url.Values{}
+	form.Set("image", encoded)
+	if strategy != "" {
+		form.Set("strategyId", strategy)
+	}
+	return form, nil
+}
+
+// imageAuditBase64 - 优先读本地文件，读不到再按 URL 下载
+//
+// COS / 多吉云等远程存储没有本地文件，只有公网地址；直接下载字节转 base64
+// 可以绕开百度拉图失败、CDN 防盗链、内网域名等问题。
+func imageAuditBase64(imgURL string, savePath string) (string, error) {
+
+	if encoded, err := localImageBase64(savePath); err == nil {
+		return encoded, nil
+	}
+	if strings.TrimSpace(imgURL) != "" {
+		return httpImageBase64(imgURL)
+	}
+	return "", errors.New("图片路径为空，无法送审")
+}
+
+// httpImageBase64 - 下载图片并转 base64（限制 4MB，与百度上限一致）
+func httpImageBase64(imgURL string) (string, error) {
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, imgURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := baiduHTTPClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("下载待审图片失败：%w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("下载待审图片失败：HTTP %d", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, baiduImageMaxBytes+1))
+	if err != nil {
+		return "", fmt.Errorf("读取待审图片失败：%w", err)
+	}
+	if len(data) == 0 {
+		return "", errors.New("图片为空（0 字节），无法送审")
+	}
+	if int64(len(data)) > baiduImageMaxBytes {
+		return "", errors.New("图片超过 4MB，无法送审")
+	}
+
+	return base64.StdEncoding.EncodeToString(data), nil
 }
 
 // baiduImageCensorOnce - 调一次图像审核（不含重试）

@@ -1726,25 +1726,25 @@ onMounted(() => {
   background: var(--bg-muted);
 }
 .cond-chip.rarity-rare {
-  color: #2f7fe0;
-  background: rgba(79, 157, 255, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .cond-chip.rarity-epic {
-  color: #7c5cff;
-  background: rgba(160, 107, 255, 0.14);
+  color: var(--primary-deep);
+  background: color-mix(in srgb, var(--primary-deep) 14%, transparent);
 }
 .cond-chip.rarity-legendary {
-  color: #b8860b;
-  background: rgba(240, 180, 41, 0.18);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
 }
 .cond-chip.is-limit {
-  color: #e08b00;
-  background: rgba(240, 160, 32, 0.12);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 /* 续期档位：与「限时」区分开（续期是运营配的付费选项，不是勋章本身的限制） */
 .cond-chip.is-renew {
-  color: #2f8f5b;
-  background: rgba(47, 143, 91, 0.12);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .badge-actions {
   display: flex;

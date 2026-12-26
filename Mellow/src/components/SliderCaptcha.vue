@@ -327,8 +327,8 @@ onUnmounted(() => {
   padding: 16px 18px 14px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: 4px;
-  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.26);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
 }
 
 /* ---------- 头部 ---------- */
@@ -345,11 +345,12 @@ onUnmounted(() => {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  border-radius: 4px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+  border-radius: var(--radius-xs);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary), var(--primary-deep));
   color: var(--primary-deep-contrast, #fff);
   font-size: 16px;
-  box-shadow: 0 4px 12px rgba(140, 40, 40, 0.28);
+  box-shadow: 0 4px 12px var(--accent-glow);
 }
 .captcha-head-text {
   flex: 1;
@@ -375,7 +376,7 @@ onUnmounted(() => {
   height: 26px;
   flex-shrink: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-light);
   cursor: pointer;
@@ -391,7 +392,7 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.35),
     0 2px 10px rgba(15, 23, 42, 0.12);
@@ -403,7 +404,7 @@ onUnmounted(() => {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1.5px dashed rgba(255, 255, 255, 0.85);
   background: rgba(15, 23, 42, 0.32);
   box-shadow: inset 0 4px 10px rgba(9, 15, 30, 0.5);
@@ -420,7 +421,7 @@ onUnmounted(() => {
   top: 50%;
   transform: translateY(-50%);
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: grab;
   box-shadow:
     inset 0 0 0 2px rgba(255, 255, 255, 0.92),
@@ -450,7 +451,7 @@ onUnmounted(() => {
   width: 100%;
   height: 46px;
   margin-top: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   overflow: hidden;
@@ -490,17 +491,18 @@ onUnmounted(() => {
   width: 48px;
   height: 100%;
   border: none;
-  border-radius: 4px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+  border-radius: var(--radius-xs);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary), var(--primary-deep));
   color: var(--primary-deep-contrast, #fff);
   font-size: 17px;
   cursor: grab;
   touch-action: none;
-  box-shadow: 0 2px 10px rgba(140, 40, 40, 0.32);
+  box-shadow: 0 2px 10px var(--accent-glow);
   transition: transform 0.06s linear, box-shadow 0.15s;
 }
 .captcha-handle:hover:not(:disabled) {
-  box-shadow: 0 4px 16px rgba(140, 40, 40, 0.42);
+  box-shadow: 0 4px 16px var(--accent-glow);
 }
 .captcha-handle.is-dragging {
   cursor: grabbing;
@@ -537,7 +539,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   font-size: 12px;
@@ -583,7 +585,7 @@ onUnmounted(() => {
 @media (max-width: 420px) {
   .captcha-box {
     padding: 14px 14px 12px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 }
 

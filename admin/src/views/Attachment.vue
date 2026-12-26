@@ -144,7 +144,7 @@
       </div>
 
       <div v-if="trash" class="trash-bar">
-        <span><i class="bi bi-trash3" /> 回收站内的附件已不参与统计，可恢复或彻底删除</span>
+        <span><i class="bi bi-trash3" /> 回收站内的附件已不参与统计，云端机审驳回的图片也在这里，可恢复或彻底删除</span>
         <button class="btn btn-sm btn-danger" :disabled="busy || !total" @click="askClearRecycle()">
           清空回收站
         </button>
@@ -236,6 +236,15 @@
               <span class="attachment-meta-sep" aria-hidden="true" />
               <span>{{ attachmentTypeLabel(item) }}</span>
             </div>
+            <div
+              v-if="Number(item.audit) === 0 || Number(item.audit) === 2"
+              class="attachment-audit"
+              :class="Number(item.audit) === 2 ? 'is-reject' : 'is-review'"
+              :title="auditText(item) + (item.audit_result ? '：' + item.audit_result : '')"
+            >
+              <i :class="Number(item.audit) === 2 ? 'bi bi-x-circle' : 'bi bi-exclamation-triangle'" aria-hidden="true" />
+              <span>{{ auditText(item) }}<template v-if="item.audit_result">：{{ item.audit_result }}</template></span>
+            </div>
           </li>
         </ul>
       </template>
@@ -298,6 +307,10 @@
         <div class="preview-row">
           <dt>上传时间</dt>
           <dd>{{ preview.time }}</dd>
+        </div>
+        <div v-if="preview.auditText" class="preview-row">
+          <dt>云端审核</dt>
+          <dd>{{ preview.auditText }}<template v-if="preview.auditResult"> · {{ preview.auditResult }}</template></dd>
         </div>
         <div class="preview-row">
           <dt>访问地址</dt>
@@ -475,6 +488,8 @@ const preview = reactive({
   driver: '',
   uploader: '',
   time: '',
+  auditText: '',
+  auditResult: '',
   url: '',
   raw: null
 })
@@ -499,7 +514,7 @@ const confirm = reactive({
 const statCards = computed(() => [
   { label: '附件总数', value: stats.total, icon: 'bi bi-paperclip', color: 'var(--primary)' },
   { label: '占用空间', value: formatFileSize(stats.size), icon: 'bi bi-hdd', color: 'var(--success)' },
-  { label: '图片数量', value: stats.image, icon: 'bi bi-image', color: '#0ea5e9' },
+  { label: '图片数量', value: stats.image, icon: 'bi bi-image', color: 'var(--primary-deep)' },
   { label: '回收站', value: stats.trash, icon: 'bi bi-trash3', color: 'var(--text-muted)' }
 ])
 
@@ -521,6 +536,14 @@ function timeText(item) {
 
 // 上传者显示名：后端 attachment/all 已按 uploader_id 批量补好昵称（uploader_name，
 // 昵称为空时后端回退成账号 / 「用户 #id」），这里只做兜底展示
+// 云端图像审核状态：0 待人工复核 / 1 通过 / 2 驳回（与 app/model/attachment.go 一致）
+function auditText(item) {
+  const status = Number(item?.audit)
+  if (status === 0) return '待人工复核'
+  if (status === 2) return '已驳回'
+  return ''
+}
+
 function uploaderName(item) {
   if (item?.uploader_name) return item.uploader_name
   return item?.uploader_id ? `#${item.uploader_id}` : '—'
@@ -701,6 +724,8 @@ function openPreview(item) {
   preview.driver = item.storage_driver || ''
   preview.uploader = uploaderName(item)
   preview.time = formatTime(item.create_time)
+  preview.auditText = auditText(item)
+  preview.auditResult = item.audit_result || ''
   preview.url = item.full_url || ''
   preview.raw = item
   preview.visible = true
@@ -940,7 +965,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 2px;
   padding: 8px;
-  background: var(--bg);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
 }
@@ -1041,7 +1066,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1251,8 +1276,8 @@ onMounted(() => {
   top: 8px;
   z-index: 3;
   padding: 2px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-xs);
+  background: var(--bg-overlay);
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease);
 }
@@ -1311,10 +1336,10 @@ onMounted(() => {
 }
 /* 类型配色：图标颜色即文件类型，和文件名下方的类型文字对应 */
 .attachment-filetype.is-image .bi {
-  color: #0ea5e9;
+  color: var(--primary);
 }
 .attachment-filetype.is-video .bi {
-  color: #8b5cf6;
+  color: var(--primary-deep);
 }
 .attachment-filetype.is-audio .bi {
   color: #d946ef;
@@ -1353,15 +1378,15 @@ onMounted(() => {
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
+  border-radius: var(--radius-xs);
+  background: var(--bg-overlay);
   color: var(--text-soft);
   font-size: 12px;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .thumb-action:hover:not(:disabled) {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--primary);
 }
 .thumb-action.is-danger:hover:not(:disabled) {
@@ -1403,6 +1428,37 @@ onMounted(() => {
   border-radius: 50%;
   background: currentColor;
   opacity: 0.6;
+}
+.attachment-audit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  padding: 2px 7px;
+  margin-top: 4px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  overflow: hidden;
+}
+.attachment-audit i {
+  flex-shrink: 0;
+}
+.attachment-audit span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-audit.is-review {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+.attachment-audit.is-reject {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 /* ---------- 弹窗 ---------- */

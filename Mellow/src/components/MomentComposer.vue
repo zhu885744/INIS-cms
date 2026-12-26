@@ -460,7 +460,7 @@ defineExpose({ submit, reset, hasDraft })
   left: 4px;
   top: 4px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: 9px;
@@ -512,7 +512,7 @@ defineExpose({ submit, reset, hasDraft })
   font-size: 13px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -545,7 +545,7 @@ defineExpose({ submit, reset, hasDraft })
   font-size: 13px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--text);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;

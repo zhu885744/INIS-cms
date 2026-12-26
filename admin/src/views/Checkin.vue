@@ -546,7 +546,7 @@ onMounted(load)
 .hint code {
   padding: 0 4px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .grid-2 {
   display: grid;

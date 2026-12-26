@@ -1265,11 +1265,11 @@ onMounted(() => {
 .state-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .state-chip.is-pass {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .state-chip.is-pending {
   color: var(--warning);
@@ -1277,7 +1277,7 @@ onMounted(() => {
 }
 .state-chip.is-reject {
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 /* 申请人：稍微突出一点，便于审核时核对是谁申请的 */
 .meta-text.is-author {
@@ -1315,7 +1315,7 @@ onMounted(() => {
   gap: 3px;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
@@ -1324,7 +1324,7 @@ onMounted(() => {
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .link-meta {
   display: flex;

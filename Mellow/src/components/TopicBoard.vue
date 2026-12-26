@@ -158,7 +158,7 @@ async function toggleFollow(item) {
 .topic-card-cover {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   object-fit: cover;
   flex-shrink: 0;
   background: var(--bg-muted);
@@ -192,7 +192,7 @@ async function toggleFollow(item) {
 .topic-badge {
   flex-shrink: 0;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--gold-wash);
   color: var(--warning);
   font-size: 11px;

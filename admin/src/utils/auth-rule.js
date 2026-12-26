@@ -23,7 +23,7 @@ export const AUTH_RULE_FIELD =
 export const AUTH_RULE_TYPES = [
   { value: 'default', label: '默认（需权限点）', color: 'var(--text-muted)' },
   { value: 'common', label: '公共（免登录）', color: 'var(--success)' },
-  { value: 'login', label: '需登录', color: '#0ea5e9' }
+  { value: 'login', label: '需登录', color: 'var(--primary)' }
 ]
 
 /** 遗留类型别名：root → default */

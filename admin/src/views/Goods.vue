@@ -1498,7 +1498,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1762,11 +1762,11 @@ onMounted(() => {
 .state-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .state-chip.is-on {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .state-chip.is-off {
   color: var(--text-muted);
@@ -1774,17 +1774,17 @@ onMounted(() => {
 }
 /* 兑换时间窗口标签：限时（未到期）/ 已结束 */
 .state-chip.is-limited {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .state-chip.is-expired {
   color: var(--danger);
-  background: rgba(220, 38, 38, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .type-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
@@ -1856,12 +1856,12 @@ onMounted(() => {
   background: var(--gold-wash);
 }
 .state-chip.is-shipped {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .state-chip.is-done {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .state-chip.is-canceled {
   color: var(--text-muted);

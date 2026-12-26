@@ -33,6 +33,7 @@ const (
 	SceneMoment  = "moment"
 	SceneDM      = "dm"
 	SceneChat    = "chat"
+	SceneImage   = "image"
 
 	// 处置动作
 	ActionAllow  = "allow"  // 白名单 / 未命中
@@ -372,7 +373,7 @@ func (this *sensitiveCompiled) decide(scene, text string) SensitiveDecision {
 // isKnownScene - 是否是已接入的业务场景（配置里拼错场景时用于告警）
 func isKnownScene(scene string) bool {
 	switch scene {
-	case SceneComment, SceneArticle, SceneMoment, SceneDM, SceneChat:
+	case SceneComment, SceneArticle, SceneMoment, SceneDM, SceneChat, SceneImage:
 		return true
 	}
 	return false

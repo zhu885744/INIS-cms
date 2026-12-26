@@ -904,7 +904,7 @@ watch(
   font-size: 19px;
   color: var(--text-light);
   background: var(--bg-muted);
-  border-radius: 11px;
+  border-radius: var(--radius);
 }
 
 .rd-avatar img {
@@ -940,7 +940,7 @@ watch(
   line-height: 17px;
   color: var(--text-light);
   background: var(--bg-muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .rd-tag.is-official {
@@ -1398,7 +1398,7 @@ watch(
   color: var(--text-soft);
   background: var(--bg-muted);
   border-left: 2px solid var(--primary);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

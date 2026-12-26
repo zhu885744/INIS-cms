@@ -970,7 +970,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   padding: 10px;
-  background: var(--bg-alt);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
 }
@@ -1064,7 +1064,7 @@ onMounted(async () => {
   margin-top: 10px;
   font-size: 12px;
   color: var(--text-muted);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
 }
@@ -1204,8 +1204,8 @@ onMounted(async () => {
   background: var(--accent-wash);
 }
 .status-pill.is-2 {
-  color: #b8860b;
-  background: rgba(184, 134, 11, 0.12);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 .docs-empty {
   margin: 12px 6px;
@@ -1336,7 +1336,7 @@ onMounted(async () => {
   padding: 6px 10px;
   font-size: 12px;
   color: var(--text-soft);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1351,7 +1351,7 @@ onMounted(async () => {
 .import-result {
   margin-top: 6px;
   padding: 12px 14px;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
 }
@@ -1370,7 +1370,7 @@ onMounted(async () => {
   overflow-y: auto;
   font-size: 12px;
   line-height: 1.7;
-  color: #b45309;
+  color: var(--warning);
 }
 
 .history-list {

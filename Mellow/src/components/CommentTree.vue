@@ -667,7 +667,7 @@ defineExpose({ load })
   flex-shrink: 0;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--warning, #b8860b);
   background: var(--gold-wash, rgba(184, 134, 11, 0.12));
 }
@@ -729,7 +729,7 @@ defineExpose({ load })
   padding: 12px 14px;
   font-size: 13px;
   color: var(--text-muted);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-lg);
 }
@@ -741,7 +741,7 @@ defineExpose({ load })
   display: flex;
   gap: 10px;
   padding: 12px;
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   margin-bottom: 16px;
@@ -802,23 +802,23 @@ defineExpose({ load })
   padding: 1px 6px;
   border-radius: var(--radius-xs);
   font-weight: 600;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   flex-shrink: 0;
 }
 /* 头衔配色（与 Profile 页 10 个头衔一致） */
-.title-zhangmen { background: linear-gradient(135deg, #c8a04a, #b07d2e); }
-.title-zhanglao { background: linear-gradient(135deg, #8e6f3e, #6c4f24); }
-.title-hufa { background: linear-gradient(135deg, #c0392b, #a93226); }
-.title-neimen { background: linear-gradient(135deg, #2980b9, #1f618d); }
-.title-waimen { background: linear-gradient(135deg, #16a085, #117a65); }
-.title-lianqi { background: linear-gradient(135deg, #27ae60, #1e8449); }
-.title-zhuji { background: linear-gradient(135deg, #7cb342, #558b2f); }
-.title-jiedan { background: linear-gradient(135deg, #e67e22, #ca6f1e); }
-.title-yuanying { background: linear-gradient(135deg, #6c5ce7, #5a3fd4); }
-.title-huashen { background: linear-gradient(135deg, #f6d365, #fda085); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.title-xiake { background: linear-gradient(135deg, #4a9e6f, #2f7d52); }
-.title-xuetu { background: linear-gradient(135deg, #9aa0a6, #6c757d); }
-.title-default { background: #6c757d; }
+.title-zhangmen { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 72%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-zhanglao { background: linear-gradient(135deg, color-mix(in srgb, var(--warning) 78%, var(--ink-900)), color-mix(in srgb, var(--warning) 52%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-hufa { background: linear-gradient(135deg, var(--primary), var(--primary-deep)); color: var(--primary-contrast, #fff); }
+.title-neimen { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 82%, var(--ink-900)), var(--primary-deep)); color: var(--primary-contrast, #fff); }
+.title-waimen { background: linear-gradient(135deg, var(--success), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-lianqi { background: linear-gradient(135deg, color-mix(in srgb, var(--success) 82%, var(--ink-900)), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-zhuji { background: linear-gradient(135deg, var(--success), color-mix(in srgb, var(--success) 62%, var(--ink-900))); color: var(--success-contrast, #fff); }
+.title-jiedan { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 60%, var(--ink-900))); color: var(--warning-contrast, #fff); }
+.title-yuanying { background: linear-gradient(135deg, var(--primary-deep), color-mix(in srgb, var(--primary-deep) 62%, var(--ink-900))); color: var(--primary-contrast, #fff); }
+.title-huashen { background: linear-gradient(135deg, var(--warning), color-mix(in srgb, var(--warning) 60%, var(--ink-300))); color: var(--warning-contrast, #fff); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.title-xiake { background: linear-gradient(135deg, color-mix(in srgb, var(--success) 70%, var(--ink-900)), var(--bamboo-deep)); color: var(--success-contrast, #fff); }
+.title-xuetu { background: linear-gradient(135deg, var(--text-muted), color-mix(in srgb, var(--text-muted) 70%, var(--ink-900))); color: var(--primary-contrast, #fff); }
+.title-default { background: var(--text-muted); color: var(--primary-contrast, #fff); }
 .root-input textarea {
   width: 100%;
   border: 1px solid var(--border);
@@ -869,7 +869,7 @@ defineExpose({ load })
   color: var(--text-muted);
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s, background 0.2s;
 }
@@ -948,7 +948,7 @@ defineExpose({ load })
   left: 2px;
   bottom: 2px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 9px;

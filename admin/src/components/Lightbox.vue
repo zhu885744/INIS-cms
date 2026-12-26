@@ -158,7 +158,7 @@ onUnmounted(() => {
   max-width: 90vw;
   max-height: 85vh;
   object-fit: contain;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
   cursor: zoom-out;
 }
@@ -183,7 +183,7 @@ onUnmounted(() => {
   gap: 5px;
   padding: 5px 12px;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 13px;
@@ -253,7 +253,7 @@ onUnmounted(() => {
   font-size: 13px;
   background: rgba(0, 0, 0, 0.4);
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .lightbox-fade-enter-active,
 .lightbox-fade-leave-active {

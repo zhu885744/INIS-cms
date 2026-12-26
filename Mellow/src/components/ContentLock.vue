@@ -135,7 +135,7 @@ async function pay() {
   padding: 18px;
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-lg);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
 }
 .content-lock.is-compact {
   margin: 8px 0;

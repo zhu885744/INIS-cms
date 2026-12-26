@@ -117,7 +117,7 @@ const commentCount = computed(() =>
 .mc-live {
   left: 8px;
   bottom: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   letter-spacing: 0.4px;
 }
 

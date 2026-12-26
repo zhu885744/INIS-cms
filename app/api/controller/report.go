@@ -575,6 +575,8 @@ func (this *Report) removeReportedContent(targetType string, targetId int) bool 
 		return false
 	}
 
+	// 软删内容后立即失效公开缓存，避免其他访客继续看到被移除内容
+	model.FlushContentCache(targetType)
 	return true
 }
 

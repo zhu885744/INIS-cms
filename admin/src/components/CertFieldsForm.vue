@@ -308,7 +308,7 @@ async function onFilesChange(e) {
   height: 84px;
   font-size: 11.5px;
   color: var(--text-light);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px dashed var(--border-soft);
   border-radius: var(--radius-sm);
   cursor: pointer;

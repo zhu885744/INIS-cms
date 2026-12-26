@@ -258,7 +258,7 @@ onMounted(load)
 .manager-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .manager-head .form-label { margin-bottom: 0; }
 .manager-empty { margin: 0 0 12px; font-size: 12px; color: var(--text-muted); }
-.float-btn-item { background: var(--bg-soft); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.float-btn-item { background: var(--bg-muted); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
 .float-btn-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .float-btn-head strong { font-size: 13px; }
 .float-btn-actions { display: flex; gap: 4px; }

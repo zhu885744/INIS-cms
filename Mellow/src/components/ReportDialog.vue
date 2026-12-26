@@ -265,7 +265,7 @@ function onCancel() {
 }
 .report-reason-tag.is-required {
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .report-reason-options {
   display: flex;

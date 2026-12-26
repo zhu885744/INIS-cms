@@ -90,7 +90,7 @@ function pick(value) {
   height: 14px;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: var(--bg);
+  background: transparent;
   transition: border-color 0.15s;
 }
 .scope-radio-dot::after {

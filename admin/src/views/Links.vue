@@ -54,7 +54,7 @@
 
         <!-- 分组数量不属于筛选维度，单独展示（点击直达分组管理） -->
         <router-link to="/admin/links/group" class="stat-card is-static">
-          <span class="stat-icon" style="color: #0ea5e9"><i class="bi bi-collection" /></span>
+          <span class="stat-icon" style="color: var(--primary-deep)"><i class="bi bi-collection" /></span>
           <span class="stat-body">
             <span class="stat-value">{{ loaded ? format(groupCount) : '···' }}</span>
             <span class="stat-label">友链分组</span>
@@ -275,7 +275,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-muted);
   font-size: 20px;
 }

@@ -149,7 +149,7 @@ onMounted(load)
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  background: var(--bg-alt);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
   text-decoration: none;
@@ -248,7 +248,7 @@ onMounted(load)
   justify-content: space-between;
   gap: 12px;
   padding: 9px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   text-decoration: none;
   transition: background 0.2s;
 }
@@ -276,7 +276,7 @@ onMounted(load)
   line-height: 17px;
   color: var(--primary);
   background: var(--accent-wash);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 @media (max-width: 900px) {

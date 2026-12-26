@@ -1132,7 +1132,7 @@ onMounted(load)
   text-align: center;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 6px 0 0 0;
+  border-radius: var(--radius-xs) 0 0 0;
   /* 点击落在缩略图上，直接预览最后一张 */
   pointer-events: none;
 }
@@ -1172,7 +1172,7 @@ onMounted(load)
   gap: 3px;
   padding: 2px 8px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .meta-chip.is-top {
   background: var(--gold-wash);
@@ -1181,7 +1181,7 @@ onMounted(load)
 /* 驳回原因：单行省略，完整内容看 title */
 .meta-chip.is-reason {
   max-width: 260px;
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1197,10 +1197,10 @@ onMounted(load)
   padding: 1px 7px;
   font-size: 11px;
   font-weight: 400;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .post-status.is-pub {
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 .post-status.is-draft {
@@ -1253,7 +1253,7 @@ onMounted(load)
   justify-content: center;
   width: 26px;
   height: 22px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-light);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -1283,7 +1283,7 @@ onMounted(load)
   color: var(--warning);
 }
 .audit-option.is-active.is-pass {
-  background: rgba(108, 154, 77, 0.14);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
   color: var(--success);
 }
 .audit-option.is-active.is-reject {

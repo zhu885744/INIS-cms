@@ -682,7 +682,7 @@ onMounted(() => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 18px;
@@ -756,14 +756,14 @@ onMounted(() => {
 .my-bar {
   height: 6px;
   margin-top: 10px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
   overflow: hidden;
 }
 .my-bar span {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: linear-gradient(90deg, var(--primary), var(--primary-deep));
   transition: width 0.3s;
 }
@@ -914,7 +914,7 @@ onMounted(() => {
   }
   .my-grid-item {
     padding: 10px 6px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     transition: background 0.15s;
   }
   .my-grid-item:hover {

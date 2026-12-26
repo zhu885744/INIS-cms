@@ -852,7 +852,7 @@ onMounted(loadAll)
   left: 3px;
   width: 18px;
   height: 18px;
-  background: #fff;
+  background: var(--switch-knob, #fff);
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast, 0.15s);
@@ -924,14 +924,15 @@ onMounted(loadAll)
   height: 18px;
   flex-shrink: 0;
   margin-top: 1px;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--bg-muted);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   transition: all var(--dur-fast, 0.15s);
 }
 .tile.is-active .tile-check {
-  background: var(--primary);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand);
   border-color: var(--primary);
 }
 .tile-check .bi {

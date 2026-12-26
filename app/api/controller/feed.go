@@ -130,8 +130,10 @@ func (this *Feed) all(ctx *gin.Context) {
 		limit = feedMaxLimit
 	}
 
+	// 动态审核状态 / 内容变化会提升 moments 版本号，feed 缓存键带上版本号即可立即失效
+	feedVersion := facade.ContentCacheVersion("moments")
 	// follow / recommend 与「我关注了谁」有关 → key 必须带 uid，否则会串流
-	cacheName := fmt.Sprintf("feed:%d:%s:%d:%d", uid, feedType, page, limit)
+	cacheName := fmt.Sprintf("feed:%s:%d:%s:%d:%d", feedVersion, uid, feedType, page, limit)
 	if feedType == "hot" {
 		// hot 的结果与「我关注了谁」无关，但**与「我拉黑了谁」有关**
 		// （hotFeed 里会双向过滤拉黑对象）。所以不能直接用全站共享 key：
@@ -139,7 +141,7 @@ func (this *Feed) all(ctx *gin.Context) {
 		// 要么反过来 A 仍能看到 B（取决于谁的请求先填充缓存）。
 		// 这里把「拉黑集合」做成指纹拼进 key：没拉黑过人（绝大多数）的用户仍共享同一份缓存，
 		// 有拉黑的按集合区分，正确性与命中率兼顾。
-		cacheName = fmt.Sprintf("feed:hot:%d:%d:%s", page, limit, this.blockedFingerprint(uid))
+		cacheName = fmt.Sprintf("feed:hot:%s:%d:%d:%s", feedVersion, page, limit, this.blockedFingerprint(uid))
 	}
 
 	if facade.Cache.Has(cacheName) {
@@ -168,7 +170,7 @@ func (this *Feed) all(ctx *gin.Context) {
 		"type":  feedType,
 	}
 
-	go facade.Cache.Set(cacheName, result, feedCacheTTL)
+	facade.Cache.Set(cacheName, result, feedCacheTTL)
 
 	this.json(ctx, result, facade.Lang(ctx, "数据请求成功！"), 200)
 }

@@ -433,7 +433,7 @@ const resourceCards = computed(() => [
   {
     label: '系统内存',
     icon: 'bi bi-memory',
-    color: '#0ea5e9',
+    color: 'var(--primary)',
     alert: alertState.value.mem,
     value: memory.value.system_usage || '0.00%',
     hint: `已用 ${memory.value.system_used || '—'} / 共 ${memory.value.system_total || '—'}`
@@ -449,28 +449,28 @@ const resourceCards = computed(() => [
   {
     label: '磁盘读写',
     icon: 'bi bi-speedometer2',
-    color: '#8b5cf6',
+    color: 'var(--primary-deep)',
     value: `${disk.value.read_per_sec || '0 B/s'} / ${disk.value.write_per_sec || '0 B/s'}`,
     hint: `读 / 写 · 累计 ${disk.value.read || '—'} → ${disk.value.write || '—'}`
   },
   {
     label: '网络下行',
     icon: 'bi bi-arrow-down-circle',
-    color: '#16a34a',
+    color: 'var(--success)',
     value: network.value.down || '0.00 B/s',
     hint: `累计接收 ${network.value.total_received || '—'}`
   },
   {
     label: '网络上行',
     icon: 'bi bi-arrow-up-circle',
-    color: '#f97316',
+    color: 'var(--warning)',
     value: network.value.up || '0.00 B/s',
     hint: `累计发送 ${network.value.total_sent || '—'}`
   },
   {
     label: 'Go 协程',
     icon: 'bi bi-diagram-3',
-    color: '#64748b',
+    color: 'var(--text-muted)',
     value: resource.value.goroutines ?? '—',
     hint: `进程内存 ${memory.value.alloc || '—'} · GC ${memory.value.gc_count ?? 0} 次`
   },
@@ -506,11 +506,11 @@ const trends = computed(() => [
     key: 'mem',
     name: '系统内存占用',
     icon: 'bi bi-memory',
-    color: '#0ea5e9',
+    color: 'var(--primary)',
     value: memory.value.system_usage || '0.00%',
     max: 100,
     fill: true,
-    series: [{ name: '内存', color: '#0ea5e9', values: historySeries('mem') }]
+    series: [{ name: '内存', color: 'var(--primary)', values: historySeries('mem') }]
   },
   {
     key: 'disk',
@@ -526,17 +526,17 @@ const trends = computed(() => [
     key: 'net',
     name: '网络吞吐（KB/s）',
     icon: 'bi bi-activity',
-    color: '#16a34a',
+    color: 'var(--success)',
     value: `${network.value.down || '0 B/s'} ↓ / ${network.value.up || '0 B/s'} ↑`,
     max: 0,
     fill: false,
     series: [
-      { name: '下行', color: '#16a34a', values: historySeries('down') },
-      { name: '上行', color: '#f97316', values: historySeries('up') }
+      { name: '下行', color: 'var(--success)', values: historySeries('down') },
+      { name: '上行', color: 'var(--warning)', values: historySeries('up') }
     ],
     legend: [
-      { name: '下行', color: '#16a34a', value: network.value.down || '0 B/s' },
-      { name: '上行', color: '#f97316', value: network.value.up || '0 B/s' }
+      { name: '下行', color: 'var(--success)', value: network.value.down || '0 B/s' },
+      { name: '上行', color: 'var(--warning)', value: network.value.up || '0 B/s' }
     ]
   }
 ])
@@ -767,7 +767,7 @@ onUnmounted(() => {
 .block-desc code {
   padding: 1px 5px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
 }
 .head-actions {
@@ -886,7 +886,7 @@ onUnmounted(() => {
 /* 命中告警阈值：整卡描红 + 右上角角标 */
 .resource-card.is-alert {
   border-color: var(--danger);
-  background: var(--danger-wash, rgba(220, 53, 69, 0.08));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 .resource-flag {
   display: inline-flex;
@@ -896,9 +896,9 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 1px 6px;
   font-size: 10px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--danger);
-  background: var(--danger-wash, rgba(220, 53, 69, 0.16));
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 /* 趋势 */
@@ -1074,7 +1074,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
@@ -1086,7 +1086,7 @@ onUnmounted(() => {
   padding: 2px 8px;
   font-size: 11px;
   border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -1120,7 +1120,7 @@ onUnmounted(() => {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-input, var(--bg-card));
+  background: var(--bg-card);
   outline: none;
 }
 .alert-input:focus {

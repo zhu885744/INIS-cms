@@ -326,7 +326,7 @@ code {
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .head-actions {
   flex-shrink: 0;
@@ -360,7 +360,7 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
   color: var(--primary);
@@ -521,11 +521,11 @@ code {
 }
 .badge.ok {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .badge.bad {
   color: var(--danger);
-  background: rgba(220, 53, 69, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .badge.warn {
   color: var(--warning);

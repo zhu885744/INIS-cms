@@ -528,14 +528,7 @@ func (this *Comment) IPOST(ctx *gin.Context) {
 		return
 	}
 
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "删除缓存协程发生错误")
-			}
-		}()
-		this.delCache()
-	}()
+	this.delCache()
 }
 
 func (this *Comment) IPUT(ctx *gin.Context) {
@@ -552,14 +545,7 @@ func (this *Comment) IPUT(ctx *gin.Context) {
 		return
 	}
 
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "删除缓存协程发生错误")
-			}
-		}()
-		this.delCache()
-	}()
+	this.delCache()
 }
 
 func (this *Comment) IDEL(ctx *gin.Context) {
@@ -577,14 +563,7 @@ func (this *Comment) IDEL(ctx *gin.Context) {
 		return
 	}
 
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "删除缓存协程发生错误")
-			}
-		}()
-		this.delCache()
-	}()
+	this.delCache()
 }
 
 func (this *Comment) INDEX(ctx *gin.Context) {
@@ -592,7 +571,7 @@ func (this *Comment) INDEX(ctx *gin.Context) {
 }
 
 func (this *Comment) delCache() {
-	facade.Cache.DelTags([]any{"[GET]", "comment"})
+	model.FlushContentCache("comment")
 }
 
 func (this *Comment) one(ctx *gin.Context) {
@@ -1156,6 +1135,8 @@ func (this *Comment) create(ctx *gin.Context) {
 	if !commentAuditSwitch {
 		model.SubmitCloudAudit(model.SceneComment, user.Id, "comment", table.Id, table.Content)
 	}
+	// 评论配图单独送云端图像审核，命中后直接驳回评论 + 清缓存
+	model.SubmitContentImageAudit(model.SceneComment, user.Id, "comment", table.Id, table.Content, table.Images)
 
 	// 审核通知：评论进入待审核时提醒管理员（与文章 / 动态同一套规则）
 	// 站内信始终发，邮件受「系统设置 → 邮件通知 → 内容审核 → 评论待审核」控制

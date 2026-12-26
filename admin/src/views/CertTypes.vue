@@ -493,7 +493,7 @@ onMounted(load)
 }
 .ct-tag.is-on {
   color: var(--success);
-  background: rgba(58, 160, 106, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .ct-tag.is-off {
   color: var(--text-light);
@@ -574,7 +574,7 @@ onMounted(load)
   padding: 1px 8px;
   font-size: 12px;
   color: var(--text-muted);
-  background: var(--bg-alt);
+  background: var(--bg-muted);
   border: 1px solid var(--border-soft);
   border-radius: 999px;
 }

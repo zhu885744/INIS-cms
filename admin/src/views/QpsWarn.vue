@@ -650,7 +650,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -855,7 +855,7 @@ onMounted(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   word-break: break-all;
 }
 .warn-sub {
@@ -887,15 +887,15 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 600;
   text-align: center;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .method-chip.is-get {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .method-chip.is-post {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .method-chip.is-put {
   color: var(--warning);
@@ -906,8 +906,8 @@ onMounted(() => {
   background: var(--accent-soft);
 }
 .method-chip.is-patch {
-  color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.12);
+  color: var(--primary-deep);
+  background: color-mix(in srgb, var(--primary-deep) 12%, transparent);
 }
 .warn-path {
   font-size: 12px;

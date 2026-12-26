@@ -416,7 +416,7 @@ onMounted(load)
   align-items: flex-start;
   gap: 12px;
   padding: 14px;
-  background: var(--bg);
+  background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   cursor: pointer;
@@ -442,7 +442,7 @@ onMounted(load)
   font-size: 17px;
   color: var(--text-light);
   background: var(--bg-muted);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .group-avatar img {
   width: 100%;
@@ -471,10 +471,10 @@ onMounted(load)
   line-height: 17px;
   color: var(--text-light);
   background: var(--bg-muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .group-row:hover .group-tag {
-  background: var(--bg);
+  background: var(--bg-card);
 }
 .group-tag.is-official {
   color: var(--primary);
@@ -529,7 +529,7 @@ onMounted(load)
 }
 .group-remove:hover:not(:disabled) {
   color: var(--danger);
-  background: var(--bg);
+  background: var(--bg-muted);
 }
 .pager {
   display: flex;

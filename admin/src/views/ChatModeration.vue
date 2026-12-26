@@ -815,7 +815,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1026,8 +1026,8 @@ onMounted(() => {
   background: var(--accent-soft);
 }
 .scene-chip.is-chat {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 .user-cell {
@@ -1073,7 +1073,7 @@ onMounted(() => {
   font-size: 12px;
   color: var(--danger);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1105,7 +1105,7 @@ onMounted(() => {
 }
 .state-chip.is-handled {
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .remark-text {
   display: block;
@@ -1195,7 +1195,7 @@ onMounted(() => {
   font-size: 13px;
   line-height: 1.6;
   color: var(--text);
-  background: var(--bg);
+  background: var(--bg-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   outline: none;

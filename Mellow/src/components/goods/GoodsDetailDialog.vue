@@ -420,10 +420,12 @@ onUnmounted(() => {
   background: rgba(32, 28, 22, 0.55);
 }
 .goods-detail-type.is-virtual {
-  background: rgba(46, 122, 92, 0.9);
+  color: var(--success-contrast, #fff);
+  background: color-mix(in srgb, var(--success) 90%, transparent);
 }
 .goods-detail-type.is-physical {
-  background: rgba(199, 72, 42, 0.9);
+  color: var(--primary-contrast, #fff);
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
 }
 .goods-detail-state {
   left: 12px;
@@ -431,9 +433,11 @@ onUnmounted(() => {
   top: auto;
 }
 .goods-detail-state.is-soon {
+  color: var(--warning-contrast, #fff);
   background: var(--warning);
 }
 .goods-detail-state.is-ending {
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
 }
 .goods-detail-state.is-end {
@@ -464,7 +468,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  color: #d4a148;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 .goods-detail-coin .bi {
@@ -516,10 +520,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   background: var(--gold-wash);
-  color: #c7902f;
+  color: var(--warning);
 }
 .goods-detail-tag.is-bought {
-  background: rgba(46, 122, 92, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
 }
 
@@ -531,7 +535,7 @@ onUnmounted(() => {
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   background: var(--gold-wash);
-  color: #b5822a;
+  color: var(--warning);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -605,7 +609,7 @@ onUnmounted(() => {
 .goods-detail-balance-num {
   font-size: 16px;
   font-weight: 700;
-  color: #d4a148;
+  color: var(--warning);
   font-variant-numeric: tabular-nums;
 }
 .goods-detail-shortage {

@@ -766,8 +766,8 @@ onMounted(() => {
   padding: 8px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
 }
 /* 悬浮桥接：父项与面板之间的空隙仍算 hover 区域，避免鼠标移过去就收起 */
 .nav-has-children::after {
@@ -783,7 +783,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text-soft);
   font-size: 13px;
   text-decoration: none;
@@ -822,17 +822,29 @@ onMounted(() => {
   text-align: center;
   letter-spacing: 0.02em;
 }
-.nav-dropdown-badge.tone-green { background: #e8f7ee; color: #17864b; }
-.nav-dropdown-badge.tone-red { background: #fdeaea; color: #d92b2b; }
-.nav-dropdown-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
-.nav-dropdown-badge.tone-orange { background: #fff2e2; color: #d97706; }
+.nav-dropdown-badge.tone-green {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+.nav-dropdown-badge.tone-red {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.nav-dropdown-badge.tone-blue {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.nav-dropdown-badge.tone-orange {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
 .nav-dropdown-badge.tone-dot {
   min-width: 0;
   width: 7px;
   height: 7px;
   padding: 0;
   border-radius: 50%;
-  background: #e5342b;
+  background: var(--danger);
 }
 
 .header-actions {
@@ -854,7 +866,7 @@ onMounted(() => {
   font-size: 15px;
   border: 1px solid var(--border-soft);
   border-radius: 50%;
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   color: var(--text-soft);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -877,7 +889,7 @@ onMounted(() => {
   border-radius: 50%;
   overflow: hidden;
   border: 1px solid var(--border);
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   color: var(--text-soft);
   font-size: 12px;
   text-decoration: none;
@@ -1036,7 +1048,7 @@ onMounted(() => {
   bottom: 0;
   height: 2px;
   background: var(--primary);
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
 }
 /* 自定义菜单项的前置图标（bootstrap-icons） */
 .nav-item .bi {
@@ -1054,13 +1066,26 @@ onMounted(() => {
   letter-spacing: 0.02em;
   text-align: center;
 }
-.nav-badge.tone-green { background: #e8f7ee; color: #17864b; }
-.nav-badge.tone-red { background: #fdeaea; color: #d92b2b; }
-.nav-badge.tone-blue { background: #e7f0fd; color: #2563eb; }
-.nav-badge.tone-orange { background: #fff2e2; color: #d97706; }
+.nav-badge.tone-green {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+.nav-badge.tone-red {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.nav-badge.tone-blue {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.nav-badge.tone-orange {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
 .nav-badge.tone-dot {
   width: 7px; height: 7px; padding: 0; margin-left: 6px;
-  border-radius: 50%; background: #e5342b;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
 .layout-main {

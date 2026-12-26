@@ -990,36 +990,155 @@ func themeRGBA(value string, alpha string, fallback string) string {
 	if red, green, blue, ok := themeParseHex(value); ok {
 		return fmt.Sprintf("rgba(%d, %d, %d, %s)", red, green, blue, alpha)
 	}
+	// 渐变背景：取第一个色标作为半透明浮层 / 焦点环的底色
+	if stops := themeColorTokens(value); len(stops) > 0 {
+		if red, green, blue, ok := themeParseHex(stops[0]); ok {
+			return fmt.Sprintf("rgba(%d, %d, %d, %s)", red, green, blue, alpha)
+		}
+	}
 	if red, green, blue, ok := themeParseHex(fallback); ok {
 		return fmt.Sprintf("rgba(%d, %d, %d, %s)", red, green, blue, alpha)
 	}
 	return "rgba(128, 128, 128, " + alpha + ")"
 }
 
-// themeParseHex - 解析 #rgb / #rrggbb / #rrggbbaa 为 RGB
+// themeParseHex - 解析 CSS 颜色为 RGB（hex / rgb() / rgba() / hsl() / hsla()，以及黑白关键字）
 func themeParseHex(value string) (int, int, int, bool) {
 	text := strings.TrimSpace(strings.ToLower(value))
-	if !strings.HasPrefix(text, "#") {
+	if strings.HasPrefix(text, "#") {
+		hex := strings.TrimPrefix(text, "#")
+		if len(hex) == 8 {
+			hex = hex[:6]
+		}
+		if len(hex) == 3 {
+			hex = string([]byte{hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]})
+		}
+		if len(hex) != 6 {
+			return 0, 0, 0, false
+		}
+
+		number, err := strconv.ParseUint(hex, 16, 32)
+		if err != nil {
+			return 0, 0, 0, false
+		}
+
+		return int(number >> 16 & 0xff), int(number >> 8 & 0xff), int(number & 0xff), true
+	}
+
+	switch text {
+	case "white":
+		return 255, 255, 255, true
+	case "black":
+		return 0, 0, 0, true
+	}
+
+	if strings.HasPrefix(text, "rgb(") || strings.HasPrefix(text, "rgba(") {
+		return themeParseRGB(text)
+	}
+	if strings.HasPrefix(text, "hsl(") || strings.HasPrefix(text, "hsla(") {
+		return themeParseHSL(text)
+	}
+
+	return 0, 0, 0, false
+}
+
+// themeParseRGB - 解析 rgb(255, 255, 255) / rgba(255 255 255 / 80%)
+func themeParseRGB(text string) (int, int, int, bool) {
+	start := strings.Index(text, "(")
+	if start < 0 || !strings.HasSuffix(text, ")") {
+		return 0, 0, 0, false
+	}
+	content := text[start+1 : len(text)-1]
+	replacer := strings.NewReplacer(",", " ", "/", " ", "\t", " ")
+	fields := strings.Fields(replacer.Replace(content))
+	if len(fields) < 3 {
 		return 0, 0, 0, false
 	}
 
-	hex := strings.TrimPrefix(text, "#")
-	if len(hex) == 8 {
-		hex = hex[:6]
+	channels := make([]int, 0, 3)
+	for _, field := range fields[:3] {
+		percent := strings.HasSuffix(field, "%")
+		raw := strings.TrimSuffix(field, "%")
+		number, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return 0, 0, 0, false
+		}
+		if percent {
+			number = number * 255 / 100
+		}
+		channel := int(math.Round(number))
+		if channel < 0 {
+			channel = 0
+		}
+		if channel > 255 {
+			channel = 255
+		}
+		channels = append(channels, channel)
 	}
-	if len(hex) == 3 {
-		hex = string([]byte{hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]})
+	return channels[0], channels[1], channels[2], true
+}
+
+// themeParseHSL - 解析 hsl(210, 50%, 40%) / hsla(210 50% 40% / 80%)
+func themeParseHSL(text string) (int, int, int, bool) {
+	start := strings.Index(text, "(")
+	if start < 0 || !strings.HasSuffix(text, ")") {
+		return 0, 0, 0, false
 	}
-	if len(hex) != 6 {
+	content := text[start+1 : len(text)-1]
+	replacer := strings.NewReplacer(",", " ", "/", " ", "\t", " ")
+	fields := strings.Fields(replacer.Replace(content))
+	if len(fields) < 3 {
 		return 0, 0, 0, false
 	}
 
-	number, err := strconv.ParseUint(hex, 16, 32)
+	hueText := strings.TrimSuffix(fields[0], "deg")
+	hue, err := strconv.ParseFloat(hueText, 64)
+	if err != nil {
+		return 0, 0, 0, false
+	}
+	saturation, err := strconv.ParseFloat(strings.TrimSuffix(fields[1], "%"), 64)
+	if err != nil {
+		return 0, 0, 0, false
+	}
+	lightness, err := strconv.ParseFloat(strings.TrimSuffix(fields[2], "%"), 64)
 	if err != nil {
 		return 0, 0, 0, false
 	}
 
-	return int(number >> 16 & 0xff), int(number >> 8 & 0xff), int(number & 0xff), true
+	hue = math.Mod(math.Mod(hue, 360)+360, 360) / 360
+	saturation = math.Max(0, math.Min(1, saturation/100))
+	lightness = math.Max(0, math.Min(1, lightness/100))
+
+	var red, green, blue float64
+	if saturation == 0 {
+		red, green, blue = lightness, lightness, lightness
+	} else {
+		q := lightness * (1 + saturation)
+		if lightness >= 0.5 {
+			q = lightness + saturation - lightness*saturation
+		}
+		p := 2*lightness - q
+		convert := func(t float64) float64 {
+			t = math.Mod(t+1, 1)
+			switch {
+			case t < 1.0/6.0:
+				return p + (q-p)*6*t
+			case t < 0.5:
+				return q
+			case t < 2.0/3.0:
+				return p + (q-p)*(2.0/3.0-t)*6
+			}
+			return p
+		}
+		red = convert(hue + 1.0/3.0)
+		green = convert(hue)
+		blue = convert(hue - 1.0/3.0)
+	}
+
+	toChannel := func(input float64) int {
+		return int(math.Round(math.Max(0, math.Min(1, input)) * 255))
+	}
+	return toChannel(red), toChannel(green), toChannel(blue), true
 }
 
 // themeContrastTextOn - 背景可能有多个（主色 + 渐变色标），挑「最差一处仍最清楚」的前景色
@@ -1061,7 +1180,7 @@ func themeContrastTextOn(backgrounds []string, candidates ...string) string {
 	return best
 }
 
-// themeColorTokens - 从渐变里抽出可参与亮度计算的色标（只认 #hex，rgb() 无法解析亮度）
+// themeColorTokens - 从渐变里抽出可参与亮度计算的色标（hex / rgb() / hsl()）
 func themeColorTokens(value string) []string {
 	if !themeGradientValid(value) {
 		return nil
@@ -1077,7 +1196,7 @@ func themeColorTokens(value string) []string {
 	return result
 }
 
-var themeColorPattern = regexp.MustCompile(`#[0-9a-fA-F]{3,8}`)
+var themeColorPattern = regexp.MustCompile(`#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)`)
 
 // themeContrastRatio - WCAG 对比度；任一颜色无法解析时返回 -1
 func themeContrastRatio(first string, second string) float64 {

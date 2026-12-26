@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
   color: var(--primary-deep);
   background: var(--accent-soft);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
@@ -758,15 +758,15 @@ onBeforeUnmount(() => {
   height: 34px;
   flex-shrink: 0;
   font-size: 15px;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .notice-hub-icon.is-dm {
-  color: #12a594;
-  background: rgba(18, 165, 148, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .notice-hub-icon.is-room {
-  color: #4a90e2;
-  background: rgba(74, 144, 226, 0.12);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 .notice-hub-text {
   display: flex;
@@ -796,9 +796,9 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-style: normal;
   font-weight: 600;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 /* 私聊卡片外层：给右上角「一键已读」按钮一个定位基准 */
 .notice-hub-cell {
@@ -850,7 +850,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: 3px;
   background: var(--bg-muted);
-  border-radius: 9px;
+  border-radius: var(--radius);
 }
 .notice-seg-item {
   height: 26px;
@@ -860,7 +860,7 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
     box-shadow var(--dur-fast) var(--ease);
@@ -871,7 +871,7 @@ onBeforeUnmount(() => {
 .notice-seg-item.is-active {
   color: var(--text);
   background: var(--bg-card);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
   font-weight: 600;
 }
 
@@ -899,9 +899,9 @@ onBeforeUnmount(() => {
   padding: 0 4px;
   font-size: 10.5px;
   font-style: normal;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   background: var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .notice-list {
   display: flex;
@@ -939,7 +939,7 @@ onBeforeUnmount(() => {
   height: 34px;
   flex-shrink: 0;
   font-size: 15px;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .notice-item-main {
   flex: 1;
@@ -987,28 +987,28 @@ onBeforeUnmount(() => {
 
 /* 类型配色：互动（青绿 / 粉 / 蓝）、内容（紫）、虚拟物品（玫红）、系统（灰） */
 .notice-item-icon.tone-reply {
-  color: #12a594;
-  background: rgba(18, 165, 148, 0.1);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 .notice-item-icon.tone-like {
-  color: #e8618c;
-  background: rgba(232, 97, 140, 0.1);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .notice-item-icon.tone-follow {
-  color: #4a90e2;
-  background: rgba(74, 144, 226, 0.1);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
 }
 .notice-item-icon.tone-mark {
-  color: #eda13a;
-  background: rgba(237, 161, 58, 0.14);
+  color: var(--warning);
+  background: var(--gold-wash);
 }
 .notice-item-icon.tone-doc {
-  color: #7c6cf0;
-  background: rgba(124, 108, 240, 0.12);
+  color: var(--primary-deep);
+  background: color-mix(in srgb, var(--primary-deep) 12%, transparent);
 }
 .notice-item-icon.tone-gift {
-  color: #e2557a;
-  background: rgba(226, 85, 122, 0.12);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .notice-item-icon.tone-system {
   color: var(--text-soft);
@@ -1030,7 +1030,7 @@ onBeforeUnmount(() => {
   height: 34px;
   flex-shrink: 0;
   background: var(--bg-muted);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .notice-sk-lines {
   display: flex;
@@ -1041,7 +1041,7 @@ onBeforeUnmount(() => {
 .notice-sk-line {
   height: 10px;
   background: var(--bg-muted);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 .notice-sk-line.w55 {
   width: 55%;
@@ -1075,7 +1075,7 @@ onBeforeUnmount(() => {
     width: 32px;
     height: 32px;
     font-size: 14px;
-    border-radius: 9px;
+    border-radius: var(--radius);
   }
   .notice-hub-text strong {
     font-size: 13px;
@@ -1088,7 +1088,7 @@ onBeforeUnmount(() => {
     width: 32px;
     height: 32px;
     font-size: 14px;
-    border-radius: 9px;
+    border-radius: var(--radius);
   }
 }
 /* 实时连接被管理员关闭时的提示条（一行轻提示，细节在 title 里） */

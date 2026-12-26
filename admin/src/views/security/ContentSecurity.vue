@@ -822,6 +822,7 @@ async function runSensitiveTest() {
 
 /** 场景文案 */
 function sensitiveSceneLabel(scene) {
+  if (scene === 'image') return '图片'
   const found = SENSITIVE_SCENES.find((item) => item.value === scene)
   return found?.label || scene
 }
@@ -1154,7 +1155,7 @@ onMounted(loadAll)
   left: 3px;
   width: 18px;
   height: 18px;
-  background: #fff;
+  background: var(--switch-knob, #fff);
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast, 0.15s);

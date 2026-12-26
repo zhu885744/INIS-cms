@@ -396,7 +396,7 @@ watch(() => route.path, (path) => {
   width: 32px;
   height: 32px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-card);
   color: var(--text-soft);
   font-size: 15px;
@@ -424,7 +424,7 @@ watch(() => route.path, (path) => {
   gap: 8px;
   padding: 3px 8px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -455,7 +455,7 @@ watch(() => route.path, (path) => {
   padding: 4px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-md);
 }
 .admin-menu-item {
@@ -465,7 +465,7 @@ watch(() => route.path, (path) => {
   width: 100%;
   padding: 9px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-soft);
   font-size: 14px;
@@ -495,7 +495,7 @@ watch(() => route.path, (path) => {
   color: var(--danger);
 }
 .admin-menu-item.is-danger:hover {
-  background: rgba(217, 84, 77, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
 }
 .admin-menu-item.is-danger:hover i {

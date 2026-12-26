@@ -547,7 +547,7 @@ onMounted(load)
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   font-size: 15px;
 }
 .category-head-main {
@@ -581,13 +581,13 @@ onMounted(load)
 
 /* ---------- 稀有度 / 过期 ---------- */
 .held-item.rarity-rare {
-  box-shadow: inset 0 0 0 1px rgba(79, 157, 255, 0.45);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
 }
 .held-item.rarity-epic {
-  box-shadow: inset 0 0 0 1px rgba(160, 107, 255, 0.5);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-deep) 50%, transparent);
 }
 .held-item.rarity-legendary {
-  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.6), 0 0 10px rgba(240, 180, 41, 0.2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 60%, transparent), 0 0 10px color-mix(in srgb, var(--warning) 20%, transparent);
 }
 .held-item.is-expired {
   opacity: 0.72;
@@ -599,7 +599,7 @@ onMounted(load)
   font-weight: 500;
   color: var(--text-light);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .todo-locked {
   margin: 4px 0 0;
@@ -673,13 +673,13 @@ onMounted(load)
   object-fit: cover;
 }
 .reward-icon.rarity-rare {
-  box-shadow: 0 0 0 2px rgba(79, 157, 255, 0.6);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 60%, transparent);
 }
 .reward-icon.rarity-epic {
-  box-shadow: 0 0 0 2px rgba(160, 107, 255, 0.7), 0 0 16px rgba(160, 107, 255, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-deep) 70%, transparent), 0 0 16px color-mix(in srgb, var(--primary-deep) 40%, transparent);
 }
 .reward-icon.rarity-legendary {
-  box-shadow: 0 0 0 2px #f0b429, 0 0 22px rgba(240, 180, 41, 0.65);
+  box-shadow: 0 0 0 2px var(--warning), 0 0 22px color-mix(in srgb, var(--warning) 65%, transparent);
   animation: reward-pop 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both,
     reward-halo 2s ease-in-out infinite 0.55s;
 }
@@ -704,10 +704,10 @@ onMounted(load)
 @keyframes reward-halo {
   0%,
   100% {
-    box-shadow: 0 0 0 2px #f0b429, 0 0 12px rgba(240, 180, 41, 0.45);
+    box-shadow: 0 0 0 2px var(--warning), 0 0 12px color-mix(in srgb, var(--warning) 45%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 2px #ffd166, 0 0 26px rgba(240, 180, 41, 0.8);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 75%, var(--warning-contrast, #fff)), 0 0 26px color-mix(in srgb, var(--warning) 80%, transparent);
   }
 }
 .reward-enter-active,

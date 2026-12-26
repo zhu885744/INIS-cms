@@ -1265,7 +1265,7 @@ onUnmounted(() => {
   gap: 3px;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .flag.is-title {
   color: var(--warning);
@@ -1282,7 +1282,7 @@ onUnmounted(() => {
 }
 .flag.is-reject {
   color: var(--danger);
-  background: rgba(217, 84, 77, 0.12);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 /* 「审核通过」按钮用成功色，和「驳回」的红色区分开 */
 .comment-actions .ok {
@@ -1295,7 +1295,7 @@ onUnmounted(() => {
   gap: 3px;
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   background: var(--bg-muted);
   color: var(--text-muted);
 }
@@ -1304,12 +1304,12 @@ onUnmounted(() => {
   background: var(--accent-soft);
 }
 .bind-chip.is-page {
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .bind-chip.is-moments {
-  color: #b45309;
-  background: rgba(245, 158, 11, 0.14);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
 
 .comment-content {
@@ -1369,7 +1369,7 @@ onUnmounted(() => {
   text-align: center;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 6px 0 0 0;
+  border-radius: var(--radius-xs) 0 0 0;
   /* 点击落在缩略图上，直接预览最后一张 */
   pointer-events: none;
 }
@@ -1390,7 +1390,7 @@ onUnmounted(() => {
   max-width: 320px;
   padding: 2px 8px;
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

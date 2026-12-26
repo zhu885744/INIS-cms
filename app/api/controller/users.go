@@ -67,7 +67,7 @@ func (this *Users) IPOST(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // IPUT - PUT请求本体
@@ -97,7 +97,7 @@ func (this *Users) IPUT(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // IDEL - DELETE请求本体
@@ -119,7 +119,7 @@ func (this *Users) IDEL(ctx *gin.Context) {
 	}
 
 	// 删除缓存
-	go this.delCache()
+	this.delCache()
 }
 
 // INDEX - GET请求本体
@@ -129,8 +129,7 @@ func (this *Users) INDEX(ctx *gin.Context) {
 
 // 删除缓存
 func (this *Users) delCache() {
-	// 删除缓存
-	facade.Cache.DelTags([]any{"[GET]", "users"})
+	model.FlushContentCache("users")
 }
 
 // one 获取指定数据
@@ -210,7 +209,7 @@ func (this *Users) one(ctx *gin.Context) {
 
 		// 缓存数据（仅游客写入，保证缓存中始终为脱敏数据）
 		if cacheEnable {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 
@@ -360,7 +359,7 @@ func (this *Users) all(ctx *gin.Context) {
 
 		// 缓存数据（仅非管理员写入，保证缓存中始终为脱敏数据）
 		if cacheEnable {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 
@@ -697,7 +696,7 @@ func (this *Users) update(ctx *gin.Context) {
 	facade.Cache.Del(fmt.Sprintf("user[%v]", params["id"]))
 	// 列表 / 详情接口的共享缓存也要失效：只删 user[uid] 会让「用户列表、作者页」继续返回
 	// 旧头像、旧昵称，看起来就像改动没生效（其它写接口都已调用 delCache）
-	go this.delCache()
+	this.delCache()
 
 	this.json(ctx, gin.H{"id": table.Id}, facade.Lang(ctx, "更新成功！"), 200)
 }
@@ -967,7 +966,7 @@ func (this *Users) getFromCache(ctx *gin.Context, params map[string]any, fetchFu
 
 	data := fetchFunc()
 	if cacheEnable {
-		go facade.Cache.Set(cacheName, data)
+		facade.Cache.Set(cacheName, data)
 	}
 	return data, msg
 }
@@ -1558,7 +1557,7 @@ func (this *Users) ban(ctx *gin.Context) {
 	facade.SessionDestroyUser(uid)
 
 	// 删除列表缓存
-	go this.delCache()
+	this.delCache()
 
 	// 审计日志
 	facade.Log.Info(map[string]any{
@@ -1678,7 +1677,7 @@ func (this *Users) unbanByRecordId(ctx *gin.Context, recordId int) {
 
 	// 清除用户缓存
 	facade.Cache.Del(fmt.Sprintf("user[%v]", uid))
-	go this.delCache()
+	this.delCache()
 
 	// 审计日志
 	facade.Log.Info(map[string]any{
@@ -1778,7 +1777,7 @@ func (this *Users) clearBan(ctx *gin.Context) {
 
 	// 清除用户缓存（登录态里的 result.ban 随之刷新）
 	facade.Cache.Del(fmt.Sprintf("user[%v]", uid))
-	go this.delCache()
+	this.delCache()
 
 	// 原本是「生效中的封禁」被清掉 → 账号实际已恢复，发一条强制解封消息
 	if wasBanned {
@@ -1856,7 +1855,7 @@ func (this *Users) blackroom(ctx *gin.Context) {
 		}
 
 		if cacheEnable {
-			go facade.Cache.Set(cacheName, data)
+			facade.Cache.Set(cacheName, data)
 		}
 	}
 
@@ -1943,7 +1942,7 @@ func (this *Users) appeal(ctx *gin.Context) {
 
 	// 清除缓存
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
-	go this.delCache()
+	this.delCache()
 
 	// 审计日志
 	facade.Log.Info(map[string]any{
@@ -2032,7 +2031,7 @@ func (this *Users) appealHandle(ctx *gin.Context) {
 
 		// 清除缓存
 		facade.Cache.Del(fmt.Sprintf("user[%v]", uid))
-		go this.delCache()
+		this.delCache()
 
 		// 审计日志
 		facade.Log.Info(map[string]any{
@@ -2328,7 +2327,7 @@ func (this *Users) appealPublic(ctx *gin.Context) {
 
 	// 清除用户缓存
 	facade.Cache.Del(fmt.Sprintf("user[%v]", uid))
-	go this.delCache()
+	this.delCache()
 
 	// 审计日志
 	facade.Log.Info(map[string]any{

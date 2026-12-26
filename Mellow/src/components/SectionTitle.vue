@@ -43,7 +43,7 @@ defineProps({ title: String })
   height: 20px;
   background: var(--primary);
   margin-right: 10px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-xs) / 3);
 }
 /* Meta：13px / 500 */
 .section-extra {

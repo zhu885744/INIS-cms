@@ -57,7 +57,7 @@ function showToast(message, type = 'info', duration = 2400) {
     padding: 10px 18px;
     background: ${c1.bg};
     border: 1px solid ${c1.border};
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     color: ${c1.color};
     box-shadow: var(--shadow);
     font-size: 14px;

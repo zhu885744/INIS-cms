@@ -876,7 +876,7 @@ onMounted(load)
   color: var(--text-muted);
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   font-variant-numeric: tabular-nums;
 }
 .level-desc {

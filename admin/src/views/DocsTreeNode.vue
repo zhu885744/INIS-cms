@@ -112,7 +112,7 @@ defineEmits(['select', 'edit', 'remove', 'add-child'])
   color: var(--text-light);
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .tree-actions button:hover {

@@ -90,7 +90,7 @@ function onAvatarError(e) {
   justify-content: center;
   font-size: 10px;
   font-weight: 600;
-  color: #fff;
+  color: var(--primary-contrast, #fff);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
 }
 .comment-mini-body {

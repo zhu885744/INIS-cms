@@ -250,14 +250,14 @@ watch(
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--danger);
   color: var(--primary-contrast, #fff);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
   font-weight: 600;
-  border: 1.5px solid var(--bg-card);
+  border: 1.5px solid var(--border-soft);
   box-sizing: border-box;
 }
 .tab-item.is-active {
@@ -290,11 +290,12 @@ watch(
   /* 双保险：主轴方向禁止收缩，任何内边距/高度变化下都保持 46×46 的正圆 */
   flex-shrink: 0;
   font-size: 26px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+  color: var(--primary-contrast, #fff);
+  background-color: var(--primary);
+  background-image: var(--gradient-brand), linear-gradient(135deg, var(--primary), var(--primary-deep));
   border-radius: 50%;
-  border: 3px solid var(--bg-card);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  border: 3px solid var(--border-soft);
+  box-shadow: var(--shadow);
 }
 /* 发布面板展开时：中间按钮的「+」转 45° 变「×」 */
 .tab-item.is-open .tab-icon {
@@ -336,7 +337,7 @@ watch(
   width: 100%;
   padding: 12px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text);
   font-family: inherit;
@@ -355,7 +356,7 @@ watch(
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--accent-soft);
   color: var(--primary-deep);
   font-size: 18px;
@@ -423,7 +424,7 @@ watch(
     background: var(--bg-overlay);
     border: 1px solid var(--border-soft);
     border-radius: 999px;
-    box-shadow: 0 10px 28px rgba(40, 34, 26, 0.16), 0 2px 6px rgba(40, 34, 26, 0.05);
+    box-shadow: var(--shadow);
     backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
   }
@@ -445,7 +446,7 @@ watch(
     margin: 0;
     font-size: 25px;
     border-radius: 50%;
-    border: 3px solid var(--bg-card);
+    border: 3px solid var(--border-soft);
     box-shadow: 0 6px 16px var(--accent-glow);
   }
   /* 角标贴着图标右上角，位置随 Dock 高度收紧 */

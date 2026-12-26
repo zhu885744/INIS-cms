@@ -617,7 +617,7 @@ const userStatCards = computed(() => [
   { label: '有经验用户', value: userStats.hasExp, icon: 'bi bi-star', color: 'var(--success)' },
   { label: '零经验用户', value: Math.max(0, userStats.total - userStats.hasExp), icon: 'bi bi-dash-circle', color: 'var(--text-muted)' },
   { label: '最高经验', value: userStats.topExp, icon: 'bi bi-trophy', color: 'var(--warning)' },
-  { label: '等级数量', value: levels.value.length, icon: 'bi bi-bar-chart', color: '#0ea5e9' }
+  { label: '等级数量', value: levels.value.length, icon: 'bi bi-bar-chart', color: 'var(--primary)' }
 ])
 
 const logStatCards = computed(() => [
@@ -640,7 +640,7 @@ const ruleStatCards = computed(() => {
     { label: '规则数量', value: list.length, icon: 'bi bi-list-check', color: 'var(--primary)' },
     { label: '每日上限合计', value: daily, icon: 'bi bi-calendar-day', color: 'var(--success)' },
     { label: '单次最高经验', value: maxOne, icon: 'bi bi-star', color: 'var(--warning)' },
-    { label: '不限次数规则', value: unlimited, icon: 'bi bi-infinity', color: '#0ea5e9' }
+    { label: '不限次数规则', value: unlimited, icon: 'bi bi-infinity', color: 'var(--primary)' }
   ]
 })
 
@@ -1214,7 +1214,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   font-size: 18px;
 }
@@ -1460,14 +1460,14 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-muted);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .level-chip {
   padding: 1px 8px;
   font-size: 11px;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .user-meta {
   display: flex;
@@ -1492,7 +1492,7 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 600;
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   border-radius: var(--radius-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -1537,7 +1537,7 @@ onMounted(async () => {
   font-weight: 700;
   text-align: center;
   color: var(--success);
-  background: rgba(108, 154, 77, 0.12);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
 }
@@ -1564,7 +1564,7 @@ onMounted(async () => {
 .type-chip {
   padding: 1px 8px;
   font-size: 11px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
   color: var(--text-muted);
   background: var(--bg-muted);
 }
@@ -1633,7 +1633,7 @@ onMounted(async () => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--primary-deep);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 .cell-num {
   text-align: right;

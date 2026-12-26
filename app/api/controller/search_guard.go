@@ -200,7 +200,8 @@ func emptySearchResult(kind string, page int) map[string]interface{} {
 func searchCacheKey(kind, word string, fields []string, page, limit int) string {
 	sorted := append([]string(nil), fields...)
 	sort.Strings(sorted)
-	return fmt.Sprintf("search.%s.%s.%d.%d.%s", searchCacheVersion, kind, page, limit, searchKeyHash(word+"\x00"+strings.Join(sorted, ",")))
+	version := facade.ContentCacheVersion("search")
+	return fmt.Sprintf("search.%s.%s.%s.%d.%d.%s", searchCacheVersion, version, kind, page, limit, searchKeyHash(word+"\x00"+strings.Join(sorted, ",")))
 }
 
 func searchKeyHash(value string) string {

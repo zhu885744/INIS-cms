@@ -69,7 +69,7 @@ export const COMMENT_FILTERS = [
     label: '页面评论',
     tabLabel: '页面',
     icon: 'bi bi-file-earmark',
-    color: '#0ea5e9',
+    color: 'var(--primary)',
     where: { bind_type: BIND_TYPE_PAGE }
   },
   {
@@ -77,7 +77,7 @@ export const COMMENT_FILTERS = [
     label: '动态评论',
     tabLabel: '动态',
     icon: 'bi bi-lightning-charge',
-    color: '#f59e0b',
+    color: 'var(--warning)',
     where: { bind_type: BIND_TYPE_MOMENTS }
   },
   {
@@ -85,7 +85,7 @@ export const COMMENT_FILTERS = [
     label: '文档评论',
     tabLabel: '文档',
     icon: 'bi bi-journal-bookmark',
-    color: '#0d9488',
+    color: 'var(--success)',
     where: { bind_type: BIND_TYPE_DOCS }
   },
   {
@@ -94,7 +94,7 @@ export const COMMENT_FILTERS = [
     label: '待审核评论',
     tabLabel: '待审核',
     icon: 'bi bi-hourglass-split',
-    color: '#f59e0b',
+    color: 'var(--warning)',
     where: { audit: 0 }
   },
   {
