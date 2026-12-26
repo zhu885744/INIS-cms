@@ -19,9 +19,17 @@
           :key="tab.value"
           type="button"
           class="status-tab"
-          :class="{ 'is-active': status === tab.value }"
+          :class="{ 'is-active': !trash && status === tab.value }"
           @click="switchTab(tab.value)"
         >{{ tab.label }}</button>
+        <button
+          type="button"
+          class="status-tab trash-tab"
+          :class="{ 'is-active': trash }"
+          @click="toggleTrash"
+        >
+          <i class="bi bi-trash3" aria-hidden="true" /> 回收站
+        </button>
       </div>
       <div class="search-box">
         <i class="bi bi-search" />
@@ -34,9 +42,17 @@
       </div>
     </div>
 
-    <p v-if="pendingCount > 0" class="audit-tip">
+    <p v-if="pendingCount > 0 && !trash" class="audit-tip">
       <i class="bi bi-info-circle" /> 有 {{ pendingCount }} 条动态正在等待审核，审核通过后会公开显示。
     </p>
+
+    <!-- 回收站提示条 -->
+    <div v-if="trash" class="trash-bar">
+      <span><i class="bi bi-trash3" aria-hidden="true" /> 回收站中的动态不会在前台展示，可恢复或彻底删除</span>
+      <button type="button" class="btn btn-sm btn-danger" :disabled="busy || !total" @click="confirmClearTrash">
+        <i class="bi bi-x-octagon" aria-hidden="true" /> 清空回收站
+      </button>
+    </div>
 
     <!-- 列表 -->
     <div v-if="loading" class="is-loading">
@@ -44,14 +60,14 @@
     </div>
 
     <div v-else-if="!list.length" class="empty-row">
-      <EmptyState :text="keyword ? '没有匹配的动态' : '还没有动态，去发一条吧'" />
-      <div class="empty-action">
+      <EmptyState :text="trash ? '回收站是空的' : keyword ? '没有匹配的动态' : '还没有动态，去发一条吧'" />
+      <div v-if="!trash" class="empty-action">
         <router-link to="/moments" class="btn btn-primary btn-sm">发布动态</router-link>
       </div>
     </div>
 
     <ul v-else class="moment-list">
-      <li v-for="item in list" :key="item.id" class="moment-row">
+      <li v-for="item in list" :key="item.id" class="moment-row" :class="{ 'is-trash': trash }">
         <div class="moment-main">
           <!-- 内容：解析 [emoji:url] 为图片（后端已做 HTML 净化，可安全 v-html） -->
           <p class="moment-content" v-html="renderContent(item)"></p>
@@ -70,35 +86,53 @@
           </div>
 
           <div class="moment-meta">
-            <span class="post-status" :class="item.status === 1 ? 'is-pub' : 'is-draft'">
-              {{ item.status === 1 ? '已发布' : '草稿' }}
-            </span>
-            <span v-if="!item.audit" class="post-status is-pending">待审核</span>
-            <span v-if="Number(item.audit) === 2" class="post-status is-reject">未通过</span>
-            <ScopeBadge :scope="item.scope" :integral="item.scope_integral" />
-            <span v-if="item.location" class="meta-text">
-              <i class="bi bi-geo-alt" /> {{ item.location }}
-            </span>
-            <span class="meta-text"><i class="bi bi-eye" /> {{ item.views || 0 }}</span>
+            <template v-if="trash">
+              <span class="post-status is-deleted">已删除</span>
+              <span v-if="item.delete_time" class="meta-text is-deleted">
+                <i class="bi bi-trash3" /> {{ fromNow(item.delete_time) }}删除
+              </span>
+            </template>
+            <template v-else>
+              <span class="post-status" :class="item.status === 1 ? 'is-pub' : 'is-draft'">
+                {{ item.status === 1 ? '已发布' : '草稿' }}
+              </span>
+              <span v-if="!item.audit" class="post-status is-pending">待审核</span>
+              <span v-if="Number(item.audit) === 2" class="post-status is-reject">未通过</span>
+              <ScopeBadge :scope="item.scope" :integral="item.scope_integral" />
+              <span v-if="item.location" class="meta-text">
+                <i class="bi bi-geo-alt" /> {{ item.location }}
+              </span>
+              <span class="meta-text"><i class="bi bi-eye" /> {{ item.views || 0 }}</span>
+            </template>
             <span class="meta-text"><i class="bi bi-clock" /> {{ fromNow(item.create_time) }}</span>
           </div>
 
           <!-- 驳回原因：管理员审核未通过时填写，作者据此修改（审核通过后后端会清空） -->
-          <p v-if="item.reason" class="audit-reason">
+          <p v-if="item.reason && !trash" class="audit-reason">
             <i class="bi bi-info-circle" /> 驳回原因：{{ item.reason }}
           </p>
         </div>
 
         <div class="moment-actions">
-          <button class="btn btn-ghost btn-sm" title="查看" @click="viewMoment(item)">
-            <i class="bi bi-eye" />
-          </button>
-          <button class="btn btn-ghost btn-sm" title="编辑" @click="openEdit(item)">
-            <i class="bi bi-pencil" />
-          </button>
-          <button class="btn btn-ghost btn-sm danger" title="删除" @click="confirmRemove(item)">
-            <i class="bi bi-trash" />
-          </button>
+          <template v-if="trash">
+            <button class="btn btn-ghost btn-sm" title="恢复" aria-label="恢复" :disabled="busy" @click="restoreItem(item)">
+              <i class="bi bi-arrow-counterclockwise" />
+            </button>
+            <button class="btn btn-ghost btn-sm danger" title="彻底删除" aria-label="彻底删除" :disabled="busy" @click="confirmForceRemove(item)">
+              <i class="bi bi-x-octagon" />
+            </button>
+          </template>
+          <template v-else>
+            <button class="btn btn-ghost btn-sm" title="查看" @click="viewMoment(item)">
+              <i class="bi bi-eye" />
+            </button>
+            <button class="btn btn-ghost btn-sm" title="编辑" @click="openEdit(item)">
+              <i class="bi bi-pencil" />
+            </button>
+            <button class="btn btn-ghost btn-sm danger" title="删除" @click="confirmRemove(item)">
+              <i class="bi bi-trash" />
+            </button>
+          </template>
         </div>
       </li>
     </ul>
@@ -253,7 +287,7 @@ import AttachmentLibrary from '@/components/AttachmentLibrary.vue'
 import LivePhotoVideoPicker from '@/components/LivePhotoVideoPicker.vue'
 import ScopeRadio from '@/components/ScopeRadio.vue'
 import ScopeBadge from '@/components/ScopeBadge.vue'
-import { listMoments, updateMoment, removeMoment, uploadMomentImages } from '@/api/moments'
+import { listMoments, updateMoment, removeMoment, restoreMoment, forceDeleteMoment, clearMomentRecycle, uploadMomentImages } from '@/api/moments'
 import { likesCount } from '@/api/tags'
 import { renderEmojiWithBreaks } from '@/utils/emoji'
 import { openLightbox } from '@/utils/lightbox'
@@ -276,9 +310,11 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
+const busy = ref(false)
 const pendingCount = ref(0)
 
 const status = ref('')
+const trash = ref(false)
 const keyword = ref('')
 const searchKey = ref('')
 
@@ -327,13 +363,20 @@ async function load() {
   if (!uid.value) return
   loading.value = true
   try {
-    const where = { uid: uid.value }
-    if (status.value !== '') where.status = status.value
     const params = {
       page: page.value,
-      limit: pageSize,
-      order: 'create_time desc',
-      where: JSON.stringify(where)
+      limit: pageSize
+    }
+    if (trash.value) {
+      // 回收站：只查当前用户自己的软删除动态，按删除时间倒序
+      params.where = JSON.stringify({ uid: uid.value })
+      params.onlyTrashed = true
+      params.order = 'delete_time desc'
+    } else {
+      const where = { uid: uid.value }
+      if (status.value !== '') where.status = status.value
+      params.where = JSON.stringify(where)
+      params.order = 'create_time desc'
     }
     // like 使用后端支持的「字段名|搜索值」格式，并剔除危险字符
     const kw = searchKey.value.replace(/['"\\%_|]/g, '').trim()
@@ -342,12 +385,12 @@ async function load() {
     const res = await listMoments(params)
     list.value = res.data?.data || []
     total.value = res.data?.count || 0
-    await loadLikes(list.value)
+    if (!trash.value) await loadLikes(list.value)
 
     // 从首页「更多 → 编辑」跳过来会带 ?edit=<id>：直接打开这条的编辑弹窗，
     // 打开后把参数清掉，避免刷新或翻页时重复弹
     const editId = Number(route.query.edit) || 0
-    if (editId > 0) {
+    if (editId > 0 && !trash.value) {
       const target = list.value.find((item) => Number(item.id) === editId)
       if (target) {
         openEdit(target)
@@ -379,8 +422,15 @@ async function loadPending() {
 }
 
 function switchTab(val) {
-  if (status.value === val) return
+  if (!trash.value && status.value === val) return
+  trash.value = false
   status.value = val
+  page.value = 1
+  load()
+}
+
+function toggleTrash() {
+  trash.value = !trash.value
   page.value = 1
   load()
 }
@@ -413,6 +463,49 @@ function confirmRemove(item) {
       loadPending()
     })
     .catch(() => {})
+}
+
+function restoreItem(item) {
+  if (busy.value) return
+  busy.value = true
+  restoreMoment(item.id)
+    .then(() => {
+      toast.success('已恢复')
+      if (list.value.length === 1 && page.value > 1) page.value -= 1
+      load()
+      loadPending()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
+}
+
+function confirmForceRemove(item) {
+  if (busy.value) return
+  const text = (item.content || '').slice(0, 20)
+  if (!window.confirm(`彻底删除这条动态后将无法恢复${text ? `（内容：${text}…）` : ''}，确定继续吗？`)) return
+  busy.value = true
+  forceDeleteMoment(item.id)
+    .then(() => {
+      toast.success('已彻底删除')
+      if (list.value.length === 1 && page.value > 1) page.value -= 1
+      load()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
+}
+
+function confirmClearTrash() {
+  if (busy.value || !total.value) return
+  if (!window.confirm('确定清空回收站吗？清空后所有已删除动态都将无法恢复。')) return
+  busy.value = true
+  clearMomentRecycle()
+    .then(() => {
+      toast.success('回收站已清空')
+      page.value = 1
+      load()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
 }
 
 /* ========== 编辑弹窗 ========== */
@@ -972,6 +1065,44 @@ onMounted(() => {
 .dialog-fade-enter-from,
 .dialog-fade-leave-to {
   opacity: 0;
+}
+
+/* 回收站 */
+.trash-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trash-tab.is-active {
+  background: var(--danger);
+  color: var(--primary-contrast, #fff);
+}
+.trash-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--primary-deep);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.trash-bar .bi {
+  margin-right: 4px;
+}
+.post-status.is-deleted {
+  background: var(--accent-soft);
+  color: var(--danger);
+}
+.meta-text.is-deleted {
+  color: var(--danger);
+}
+.moment-row.is-trash .moment-img {
+  opacity: 0.6;
+  filter: grayscale(0.4);
 }
 
 @media (max-width: 640px) {

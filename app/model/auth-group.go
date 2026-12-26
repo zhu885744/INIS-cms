@@ -58,18 +58,20 @@ type builtinAuthGroup struct {
 
 // ordinaryAuthPermits - 「普通用户」内置分组自带的权限点（"METHOD /api/模块/动作"）
 //
-// 只给「发布 / 编辑 / 删除自己的内容」，一律不给后台管理类接口
-// （全站列表统计、审核、置顶、清空回收站等）。
+// 只给「发布 / 编辑 / 删除 / 回收站」自己的内容，一律不给后台管理类接口
+// （全站列表统计、审核、置顶等）。回收站相关接口在控制器里都按 uid 限定，
+// 普通用户只能恢复 / 彻底删除 / 清空自己的数据（清空接口对非管理员同样追加 uid 条件）。
 // 评论区与友链的写接口是 type=login（登录即放行），不需要在这里列；
 // 附件上传同样只需登录，普通人发文配图不受影响。
 var ordinaryAuthPermits = []string{
-	// 文章：发布 / 编辑 / 回收站恢复 / 删除（均为本人数据）
+	// 文章：发布 / 编辑 / 回收站恢复 / 删除 / 彻底删除 / 清空（均为本人数据）
 	"POST /api/article/save",
 	"POST /api/article/create",
 	"PUT /api/article/update",
 	"PUT /api/article/restore",
 	"DELETE /api/article/remove",
 	"DELETE /api/article/delete",
+	"DELETE /api/article/clear",
 
 	// 动态：同上（置顶 set_top 仍需要额外授权，不给）
 	"POST /api/moments/save",
@@ -78,17 +80,13 @@ var ordinaryAuthPermits = []string{
 	"PUT /api/moments/restore",
 	"DELETE /api/moments/remove",
 	"DELETE /api/moments/delete",
+	"DELETE /api/moments/clear",
 }
 
-// ordinaryAuthRules - 把 ordinaryAuthPermits 换算成权限点 hash 串（逗号分隔）
-//
-// 通过 createAuthRules() 反查真实规则，避免手写 hash 或路由拼错；
-// 只有 type=default / root 的规则才对应「需要权限点」，common / login 直接跳过。
-// 计算结果与 EnsureAuthRules 写入的 hash 完全一致（同为 [METHOD]route 的 Sum32）。
-func ordinaryAuthRules() string {
-
-	permits := make(map[string]bool, len(ordinaryAuthPermits))
-	for _, item := range ordinaryAuthPermits {
+// ordinaryPermitHashes - 把权限点列表换算成权限点 hash 列表
+func ordinaryPermitHashes(list []string) []string {
+	permits := make(map[string]bool, len(list))
+	for _, item := range list {
 		// 只把请求方法转大写，路由本身区分大小写（/api/article/save）
 		method, route, exist := strings.Cut(item, " ")
 		if !exist {
@@ -97,7 +95,7 @@ func ordinaryAuthRules() string {
 		permits[strings.ToUpper(strings.TrimSpace(method))+" "+strings.TrimSpace(route)] = true
 	}
 
-	hashes := make([]string, 0, len(ordinaryAuthPermits))
+	hashes := make([]string, 0, len(list))
 	for _, rule := range createAuthRules() {
 		if utils.InArray(rule.Type, []string{"common", "login"}) {
 			continue
@@ -108,8 +106,69 @@ func ordinaryAuthRules() string {
 		}
 		hashes = append(hashes, utils.Hash.Sum32(fmt.Sprintf("[%s]%s", method, rule.Route)))
 	}
+	return hashes
+}
 
-	return strings.Join(hashes, ",")
+// ordinaryAuthRules - 把 ordinaryAuthPermits 换算成权限点 hash 串（逗号分隔）
+//
+// 通过 createAuthRules() 反查真实规则，避免手写 hash 或路由拼错；
+// 只有 type=default / root 的规则才对应「需要权限点」，common / login 直接跳过。
+// 计算结果与 EnsureAuthRules 写入的 hash 完全一致（同为 [METHOD]route 的 Sum32）。
+func ordinaryAuthRules() string {
+	return strings.Join(ordinaryPermitHashes(ordinaryAuthPermits), ",")
+}
+
+// ordinaryRecyclePermits - 后补的「清空自己回收站」权限点
+//
+// 老库里已存在的普通用户分组不会被 EnsureAuthGroups 覆盖（管理员可能调整过），
+// 这里只追加这两个缺失的 hash，让升级后的老站普通用户也能清空自己的回收站。
+var ordinaryRecyclePermits = []string{
+	"DELETE /api/article/clear",
+	"DELETE /api/moments/clear",
+}
+
+// ensureOrdinaryRecyclePermits - 给已存在的普通用户分组补齐回收站清空权限（幂等）
+func ensureOrdinaryRecyclePermits() {
+	item, _ := facade.DB.Model(&AuthGroup{}).Where("key", OrdinaryAuthGroupKey).Find()
+	if utils.Is.Empty(item) {
+		return
+	}
+	id := cast.ToInt(item["id"])
+	if id <= 0 {
+		return
+	}
+
+	rules := strings.Split(strings.TrimSpace(cast.ToString(item["rules"])), ",")
+	have := make(map[string]bool, len(rules))
+	kept := make([]string, 0, len(rules)+2)
+	for _, rule := range rules {
+		rule = strings.TrimSpace(rule)
+		if rule == "" || have[rule] {
+			continue
+		}
+		have[rule] = true
+		kept = append(kept, rule)
+	}
+
+	added := false
+	for _, hash := range ordinaryPermitHashes(ordinaryRecyclePermits) {
+		if hash != "" && !have[hash] {
+			have[hash] = true
+			kept = append(kept, hash)
+			added = true
+		}
+	}
+	if !added {
+		return
+	}
+
+	if _, err := facade.DB.Model(&AuthGroup{}).Where("id", id).UpdateColumn("rules", strings.Join(kept, ",")); err != nil {
+		facade.Log.Error(map[string]any{"error": err.Error(), "key": OrdinaryAuthGroupKey}, "补充普通用户回收站权限失败")
+		return
+	}
+	// 用户权限列表有缓存，改动分组后失效
+	facade.Cache.DelTags([]any{"user["})
+	facade.Log.Info(map[string]any{"id": id, "key": OrdinaryAuthGroupKey}, "已为普通用户分组补充回收站清空权限")
 }
 
 var builtinAuthGroups = []builtinAuthGroup{
@@ -195,6 +254,9 @@ func EnsureAuthGroups() {
 		facade.Cache.DelTags([]any{"user["})
 		facade.Log.Info(map[string]any{"id": table.Id, "key": builtin.Key, "name": builtin.Name}, "已补齐系统内置权限分组")
 	}
+
+	// 兼容旧库：给已存在的普通用户分组补齐「清空自己的回收站」权限（幂等）
+	ensureOrdinaryRecyclePermits()
 
 	// 菜单合并（37 → 15）：把权限组里旧页面（文章分类 / 勋章管理 …）的 hash 折算成一级模块。
 	// 放在这里是因为它既要在安装时跑，也要在每次启动的维护任务里跑（timer.Run 调本函数）。

@@ -64,7 +64,7 @@ export const getMyArticles = (uid, params = {}) =>
       order: 'create_time desc',
       page: 1,
       limit: 10,
-      field: 'id,uid,title,abstract,views,status,audit,reason,covers,group,tags,scope,scope_integral,declaration,device,edit_count,create_time,update_time,publish_time',
+      field: 'id,uid,title,abstract,views,status,audit,reason,covers,group,tags,scope,scope_integral,declaration,device,edit_count,create_time,update_time,publish_time,delete_time',
       ...params
     }
   })

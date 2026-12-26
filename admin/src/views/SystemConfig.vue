@@ -63,14 +63,14 @@
           <!-- 菜单设置：多菜单组 / 菜单项 / 主菜单（兼容旧 custom_menus） -->
           <SiteMenuForm v-else-if="tab === 'siteLayout'" />
 
-          <!-- ============ 内容配置（文章 / 动态 / 独立页面三份结构相同，同一页并排对比）============ -->
+          <!-- ============ 内容配置（文章 / 动态 / 独立页面 + 评论 / 友链合并为一页）============ -->
           <section v-if="tab === 'contentCfg'" class="content-config">
             <div class="config-head">
               <div>
                 <h3 class="config-title">内容配置</h3>
                 <p class="config-desc">
                   文章、动态、独立页面三份配置结构相同：编辑器、审核与评论开关放在一起对比调整；
-                  审核开启后，用户新发布的内容默认进入待审核
+                  审核开启后，用户新发布的内容默认进入待审核。评论与友链的审核 / 拦截策略也合并在本页下方，按模块分别保存
                 </p>
               </div>
             </div>
@@ -85,10 +85,10 @@
                   </div>
                 </header>
 
-                <div class="form-item">
+                <div v-if="item.hasEditor !== false" class="form-item">
                   <label class="form-label">编辑器</label>
                   <FormSelect v-model="cfg.content[item.key].editor" :options="EDITOR_OPTIONS" />
-                  <p class="form-hint">Mellow 后台编辑器统一使用 Markdown，该值供其它端读取</p>
+                  <p class="form-hint">Mellow 新建{{ item.name }}时按此选择 Markdown 或 TinyMCE；已保存内容沿用原编辑器</p>
                 </div>
 
                 <div class="form-item">
@@ -127,87 +127,87 @@
                 </div>
               </article>
             </div>
-          </section>
 
-          <!-- ============ 评论配置 ============ -->
-          <section v-else-if="tab === 'comment'" class="card card-pad">
-            <header class="config-head">
-              <div>
-                <h3 class="config-title">评论配置</h3>
-                <p class="config-desc">评论开关、限流与内容校验（敏感词已独立为全站词库）</p>
+            <!-- 评论配置（合并自原「评论配置」页，配置本体为 COMMENT 记录） -->
+            <section class="card card-pad content-extra-card">
+              <header class="config-head">
+                <div>
+                  <h3 class="config-title">评论配置</h3>
+                  <p class="config-desc">评论开关、限流与内容校验（敏感词已独立为全站词库）</p>
+                </div>
+              </header>
+
+              <div class="form-grid">
+                <div class="form-item">
+                  <label class="form-label">内容审核</label>
+                  <FormSelect v-model="cfg.comment.audit" :options="ON_OFF" />
+                  <p class="form-hint">
+                    开启后前台新评论进入待审核（在「评论管理」里通过 / 驳回），未通过的评论前台不可见；
+                    关闭则提交即通过
+                  </p>
+                </div>
+                <div class="form-item">
+                  <label class="form-label">允许评论</label>
+                  <FormSelect v-model="cfg.comment.allow" :options="ON_OFF" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">最大长度（字符）</label>
+                  <FormInput v-model="cfg.comment.max_length" type="number" min="0" step="1" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">限流</label>
+                  <FormSelect v-model="cfg.comment.rate_limit.enabled" :options="ON_OFF" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">时间窗口（秒）</label>
+                  <FormInput v-model="cfg.comment.rate_limit.time_window" type="number" min="1" step="1" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">窗口内最大条数</label>
+                  <FormInput v-model="cfg.comment.rate_limit.max_count" type="number" min="1" step="1" />
+                </div>
+                <div class="form-item">
+                  <label class="form-label">必须包含中文</label>
+                  <FormSelect v-model="cfg.comment.require_chinese" :options="ON_OFF" />
+                </div>
               </div>
-            </header>
 
-            <div class="form-grid">
+              <p class="form-hint">
+                敏感词过滤已独立为「敏感词库」，评论 / 文章 / 动态 / 私信 / 群聊共用一份词表；
+                邮件通知（评论 / 回复）见「邮件通知」模块中的「评论互动」分组
+              </p>
+
+              <div class="config-foot">
+                <button class="btn btn-primary btn-sm" :disabled="isSaving('comment')" @click="saveComment">
+                  <i class="bi bi-check2" /> 保存评论配置
+                </button>
+              </div>
+            </section>
+
+            <!-- 友链配置（合并自原「友链配置」页，配置本体为 LINKS 记录） -->
+            <section class="card card-pad content-extra-card">
+              <header class="config-head">
+                <div>
+                  <h3 class="config-title">友链配置</h3>
+                  <p class="config-desc">前台「申请友链」的审核策略</p>
+                </div>
+              </header>
+
               <div class="form-item">
                 <label class="form-label">内容审核</label>
-                <FormSelect v-model="cfg.comment.audit" :options="ON_OFF" />
+                <FormSelect v-model="cfg.links.audit" :options="ON_OFF" />
                 <p class="form-hint">
-                  开启后前台新评论进入待审核（在「评论管理」里通过 / 驳回），未通过的评论前台不可见；
-                  关闭则提交即通过
+                  开启后前台提交的友链进入待审核（在「友链管理」里通过 / 驳回，申请时会通知管理员）；
+                  关闭则提交即通过。管理员在后台自行添加的友链不受该开关影响
                 </p>
               </div>
-              <div class="form-item">
-                <label class="form-label">允许评论</label>
-                <FormSelect v-model="cfg.comment.allow" :options="ON_OFF" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">最大长度（字符）</label>
-                <FormInput v-model="cfg.comment.max_length" type="number" min="0" step="1" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">限流</label>
-                <FormSelect v-model="cfg.comment.rate_limit.enabled" :options="ON_OFF" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">时间窗口（秒）</label>
-                <FormInput v-model="cfg.comment.rate_limit.time_window" type="number" min="1" step="1" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">窗口内最大条数</label>
-                <FormInput v-model="cfg.comment.rate_limit.max_count" type="number" min="1" step="1" />
-              </div>
-              <div class="form-item">
-                <label class="form-label">必须包含中文</label>
-                <FormSelect v-model="cfg.comment.require_chinese" :options="ON_OFF" />
-              </div>
-            </div>
 
-            <p class="form-hint">
-              敏感词过滤已独立为「敏感词库」，评论 / 文章 / 动态 / 私信 / 群聊共用一份词表；
-              邮件通知（评论 / 回复）见「邮件通知」模块中的「评论互动」分组
-            </p>
-
-            <div class="config-foot">
-              <button class="btn btn-primary btn-sm" :disabled="isSaving('comment')" @click="saveComment">
-                <i class="bi bi-check2" /> 保存
-              </button>
-            </div>
-          </section>
-
-          <!-- ============ 友链配置（LINKS）============ -->
-          <section v-else-if="tab === 'links'" class="card card-pad">
-            <header class="config-head">
-              <div>
-                <h3 class="config-title">友链配置</h3>
-                <p class="config-desc">前台「申请友链」的审核策略</p>
+              <div class="config-foot">
+                <button class="btn btn-primary btn-sm" :disabled="isSaving('links')" @click="saveLinks">
+                  <i class="bi bi-check2" /> 保存友链配置
+                </button>
               </div>
-            </header>
-
-            <div class="form-item">
-              <label class="form-label">内容审核</label>
-              <FormSelect v-model="cfg.links.audit" :options="ON_OFF" />
-              <p class="form-hint">
-                开启后前台提交的友链进入待审核（在「友链管理」里通过 / 驳回，申请时会通知管理员）；
-                关闭则提交即通过。管理员在后台自行添加的友链不受该开关影响
-              </p>
-            </div>
-
-            <div class="config-foot">
-              <button class="btn btn-primary btn-sm" :disabled="isSaving('links')" @click="saveLinks">
-                <i class="bi bi-check2" /> 保存
-              </button>
-            </div>
+            </section>
           </section>
 
           <!-- ============ 登录会话 ============ -->
@@ -1455,16 +1455,13 @@ const modules = [
       { key: 'oauth', label: '第三方登录', icon: 'bi bi-share' }
     ]
   },
-  // 内容配置：文章 / 动态 / 独立页面三份结构相同，合并到同一页并排对比（不再拆成三个分页）
-  // 原「互动配置」分组（评论 / 友链）并入这里：它们都是「内容发布之后」的规则，放一起更顺手
+  // 内容配置：文章 / 动态 / 独立页面 + 评论 / 友链合并到同一页
   {
     key: 'contentCfg',
     label: '内容配置',
     icon: 'bi bi-file-earmark-text',
     tabs: [
-      { key: 'contentCfg', label: '内容配置', icon: 'bi bi-file-earmark-text' },
-      { key: 'comment', label: '评论配置', icon: 'bi bi-chat-dots' },
-      { key: 'links', label: '友链配置', icon: 'bi bi-link-45deg' }
+      { key: 'contentCfg', label: '内容配置', icon: 'bi bi-file-earmark-text' }
     ]
   },
   {
@@ -1510,7 +1507,9 @@ const CONTENT_MODULES = [
     title: '动态配置',
     name: '动态',
     sub: '短动态 / 广场',
-    icon: 'bi bi-chat-square-text'
+    icon: 'bi bi-chat-square-text',
+    // 动态不走富文本 / Markdown 文章编辑器，不提供编辑器设置
+    hasEditor: false
   },
   {
     tab: 'pagesCfg',
@@ -1563,13 +1562,15 @@ const LEAF_KEYS = Object.keys(LEAF_GROUP)
 // 默认落在「网站设置」：原来的默认页「安全与限流」已迁到安全中心并并入 WAF 页（/admin/security/waf）
 const DEFAULT_TAB = 'site'
 
-// 旧的三个内容分页（?tab=article / moments / pagesCfg、?tab=content&sub=moments、?tab=content）
+// 旧的内容分页（?tab=article / moments / pagesCfg / comment / links、?tab=content&sub=moments 等）
 // 已合并成「内容配置」一页，这里统一折算过去，老书签 / 老链接不会失效
 const LEGACY_TABS = {
   content: 'contentCfg',
   article: 'contentCfg',
   moments: 'contentCfg',
-  pagesCfg: 'contentCfg'
+  pagesCfg: 'contentCfg',
+  comment: 'contentCfg',
+  links: 'contentCfg'
 }
 
 function resolveTab(value) {

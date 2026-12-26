@@ -19,11 +19,19 @@
           :key="tab.key"
           type="button"
           class="status-tab"
-          :class="{ 'is-active': status === tab.key }"
+          :class="{ 'is-active': !trash && status === tab.key }"
           @click="switchTab(tab.key)"
         >
           {{ tab.label }}
           <em v-if="tab.key === 'audit' && pendingCount > 0" class="tab-badge">{{ pendingCount }}</em>
+        </button>
+        <button
+          type="button"
+          class="status-tab trash-tab"
+          :class="{ 'is-active': trash }"
+          @click="toggleTrash"
+        >
+          <i class="bi bi-trash3" aria-hidden="true" /> 回收站
         </button>
       </div>
       <div class="search-box">
@@ -37,9 +45,17 @@
       </div>
     </div>
 
-    <p v-if="pendingCount > 0" class="audit-tip">
+    <p v-if="pendingCount > 0 && !trash" class="audit-tip">
       <i class="bi bi-info-circle" /> 有 {{ pendingCount }} 篇文章正在等待审核，审核通过后访客才能看到。
     </p>
+
+    <!-- 回收站提示条 -->
+    <div v-if="trash" class="trash-bar">
+      <span><i class="bi bi-trash3" aria-hidden="true" /> 回收站中的文章不会在前台展示，可恢复或彻底删除</span>
+      <button type="button" class="btn btn-sm btn-danger" :disabled="busy || !total" @click="confirmClearTrash">
+        <i class="bi bi-x-octagon" aria-hidden="true" /> 清空回收站
+      </button>
+    </div>
 
     <!-- 列表 -->
     <div v-if="loading" class="is-loading">
@@ -47,22 +63,22 @@
     </div>
 
     <div v-else-if="!list.length" class="empty-row">
-      <EmptyState :text="keyword ? '没有匹配的文章' : '还没有文章，去写一篇吧'" />
-      <div class="empty-action">
+      <EmptyState :text="trash ? '回收站是空的' : keyword ? '没有匹配的文章' : '还没有文章，去写一篇吧'" />
+      <div v-if="!trash" class="empty-action">
         <router-link to="/manage/posts/write" class="btn btn-primary btn-sm">写文章</router-link>
       </div>
     </div>
 
     <ul v-else class="post-list">
-      <li v-for="item in list" :key="item.id" class="post-row">
-        <div class="post-cover" @click="viewArticle(item)">
+      <li v-for="item in list" :key="item.id" class="post-row" :class="{ 'is-trash': trash }">
+        <div class="post-cover" @click="!trash && viewArticle(item)">
           <img v-if="coverOf(item)" :src="coverOf(item)" :alt="item.title" loading="lazy" />
           <i v-else class="bi bi-file-richtext" />
         </div>
 
         <div class="post-main">
           <h3 class="post-title">
-            <a href="javascript:;" @click="viewArticle(item)">{{ item.title || '无标题' }}</a>
+            <a href="javascript:;" @click="!trash && viewArticle(item)">{{ item.title || '无标题' }}</a>
             <span class="post-status" :class="statusClass(item)">
               {{ statusLabel(item) }}
             </span>
@@ -82,26 +98,39 @@
             <span v-for="t in tagNamesOf(item)" :key="t" class="meta-chip">
               <i class="bi bi-tag" /> {{ t }}
             </span>
-            <span class="meta-text"><i class="bi bi-eye" /> {{ item.views || 0 }}</span>
+            <span v-if="trash && item.delete_time" class="meta-text is-deleted">
+              <i class="bi bi-trash3" /> {{ fromNow(item.delete_time) }}删除
+            </span>
+            <span v-else class="meta-text"><i class="bi bi-eye" /> {{ item.views || 0 }}</span>
             <span class="meta-text"><i class="bi bi-clock" /> {{ fromNow(item.create_time) }}</span>
           </div>
 
           <!-- 驳回原因：管理员审核未通过时填写，作者据此修改（审核通过后后端会清空） -->
-          <p v-if="item.reason" class="audit-reason">
+          <p v-if="item.reason && !trash" class="audit-reason">
             <i class="bi bi-info-circle" /> 驳回原因：{{ item.reason }}
           </p>
         </div>
 
         <div class="post-actions">
-          <button class="btn btn-ghost btn-sm" title="查看" @click="viewArticle(item)">
-            <i class="bi bi-eye" />
-          </button>
-          <router-link :to="`/manage/posts/edit/${item.id}`" class="btn btn-ghost btn-sm" title="编辑">
-            <i class="bi bi-pencil" />
-          </router-link>
-          <button class="btn btn-ghost btn-sm danger" title="删除" @click="confirmRemove(item)">
-            <i class="bi bi-trash" />
-          </button>
+          <template v-if="trash">
+            <button class="btn btn-ghost btn-sm" title="恢复" aria-label="恢复" :disabled="busy" @click="restoreItem(item)">
+              <i class="bi bi-arrow-counterclockwise" />
+            </button>
+            <button class="btn btn-ghost btn-sm danger" title="彻底删除" aria-label="彻底删除" :disabled="busy" @click="confirmForceRemove(item)">
+              <i class="bi bi-x-octagon" />
+            </button>
+          </template>
+          <template v-else>
+            <button class="btn btn-ghost btn-sm" title="查看" @click="viewArticle(item)">
+              <i class="bi bi-eye" />
+            </button>
+            <router-link :to="`/manage/posts/edit/${item.id}`" class="btn btn-ghost btn-sm" title="编辑">
+              <i class="bi bi-pencil" />
+            </router-link>
+            <button class="btn btn-ghost btn-sm danger" title="删除" @click="confirmRemove(item)">
+              <i class="bi bi-trash" />
+            </button>
+          </template>
         </div>
       </li>
     </ul>
@@ -124,7 +153,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import Pagination from '@/components/Pagination.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import ScopeBadge from '@/components/ScopeBadge.vue'
-import { getMyArticles, countMyArticles, removeArticle, getArticleGroups } from '@/api/article'
+import { getMyArticles, countMyArticles, removeArticle, restoreArticle, forceDeleteArticle, clearArticleRecycle, getArticleGroups } from '@/api/article'
 import { listAllTags } from '@/api/tags'
 import { useUserStore } from '@/stores/user'
 import { storeToRefs } from 'pinia'
@@ -143,9 +172,11 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
+const busy = ref(false)
 const pendingCount = ref(0)
 
 const status = ref('all')
+const trash = ref(false)
 const keyword = ref('')
 const searchKey = ref('')
 
@@ -215,11 +246,17 @@ async function load() {
   if (!uid.value) return
   loading.value = true
   try {
-    const where = { uid: uid.value, ...currentTab.value.where }
     const params = {
       page: page.value,
-      limit: pageSize,
-      where: JSON.stringify(where)
+      limit: pageSize
+    }
+    if (trash.value) {
+      // 回收站：只查当前用户自己的软删除文章，按删除时间倒序
+      params.where = JSON.stringify({ uid: uid.value })
+      params.onlyTrashed = true
+      params.order = 'delete_time desc'
+    } else {
+      params.where = JSON.stringify({ uid: uid.value, ...currentTab.value.where })
     }
     // like 使用后端支持的「字段名|搜索值」格式，并剔除危险字符
     const kw = searchKey.value.replace(/['"\\%_|]/g, '').trim()
@@ -262,8 +299,15 @@ async function loadMeta() {
 }
 
 function switchTab(val) {
-  if (status.value === val) return
+  if (!trash.value && status.value === val) return
+  trash.value = false
   status.value = val
+  page.value = 1
+  load()
+}
+
+function toggleTrash() {
+  trash.value = !trash.value
   page.value = 1
   load()
 }
@@ -296,6 +340,49 @@ function confirmRemove(item) {
       load()
     })
     .catch(() => {})
+}
+
+function restoreItem(item) {
+  if (busy.value) return
+  busy.value = true
+  restoreArticle(item.id)
+    .then(() => {
+      toast.success('已恢复')
+      // 最后一页只剩一条时回退一页
+      if (list.value.length === 1 && page.value > 1) page.value -= 1
+      load()
+      loadPending()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
+}
+
+function confirmForceRemove(item) {
+  if (busy.value) return
+  if (!window.confirm(`彻底删除《${item.title || '无标题'}》后将无法恢复，确定继续吗？`)) return
+  busy.value = true
+  forceDeleteArticle(item.id)
+    .then(() => {
+      toast.success('已彻底删除')
+      if (list.value.length === 1 && page.value > 1) page.value -= 1
+      load()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
+}
+
+function confirmClearTrash() {
+  if (busy.value || !total.value) return
+  if (!window.confirm('确定清空回收站吗？清空后所有已删除文章都将无法恢复。')) return
+  busy.value = true
+  clearArticleRecycle()
+    .then(() => {
+      toast.success('回收站已清空')
+      page.value = 1
+      load()
+    })
+    .catch(() => {})
+    .finally(() => { busy.value = false })
 }
 
 // 清空关键词时立即恢复完整列表
@@ -557,6 +644,44 @@ onMounted(() => {
 }
 .post-actions .danger:hover {
   border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* 回收站 */
+.trash-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trash-tab.is-active {
+  background: var(--danger);
+  color: var(--primary-contrast, #fff);
+}
+.trash-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--primary-deep);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.trash-bar .bi {
+  margin-right: 4px;
+}
+.post-row.is-trash .post-cover,
+.post-row.is-trash .post-title a {
+  cursor: default;
+}
+.post-row.is-trash .post-cover img {
+  opacity: 0.6;
+  filter: grayscale(0.4);
+}
+.meta-text.is-deleted {
   color: var(--danger);
 }
 
