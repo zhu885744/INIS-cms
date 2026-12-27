@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
   height: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bg-card) 35%, transparent);
   background-image: linear-gradient(45deg, #ccc 25%, transparent 25%),
     linear-gradient(-45deg, #ccc 25%, transparent 25%),
     linear-gradient(45deg, transparent 75%, #ccc 75%),
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-md, 0 14px 34px rgba(0, 0, 0, 0.16));
+  box-shadow: var(--shadow-md);
 }
 .color-picker-panel {
   position: relative;
@@ -483,7 +483,7 @@ onBeforeUnmount(() => {
   height: 12px;
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-900) 35%, transparent);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
   border: 2px solid #fff;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-900) 35%, transparent);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

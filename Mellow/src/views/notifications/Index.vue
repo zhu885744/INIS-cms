@@ -169,13 +169,13 @@
             @keydown.enter.prevent="onClick(n)"
             @keydown.space.prevent="onClick(n)"
           >
-            <span class="notice-item-icon" :class="`tone-${toneOf(n.type)}`">
-              <i :class="iconOf(n.type)" aria-hidden="true" />
+            <span class="notice-item-icon" :class="`tone-${notificationTone(n.type)}`">
+              <i :class="notificationIcon(n.type)" aria-hidden="true" />
             </span>
 
             <div class="notice-item-main">
               <p class="notice-item-title">{{ n.title }}</p>
-              <p class="notice-item-desc">{{ n.content || typeLabel(n.type) }}</p>
+              <p class="notice-item-desc">{{ n.content || notificationTypeLabel(n.type) }}</p>
             </div>
 
             <div class="notice-item-side">
@@ -192,6 +192,13 @@
       :total="total"
       :page-size="pageSize"
       @update:current="(p) => { page = p; load() }"
+    />
+
+    <!-- 通知详情弹窗 -->
+    <NotificationDetailDialog
+      v-model:visible="detailVisible"
+      :notification="detailItem"
+      @navigate="onDetailNavigate"
     />
 
     <!-- 清空已读确认弹窗 -->
@@ -215,6 +222,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import FormCheckbox from '@/components/form/FormCheckbox.vue'
 import Pagination from '@/components/Pagination.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import NotificationDetailDialog from '@/components/NotificationDetailDialog.vue'
 import { listNotifications, readNotification } from '@/api/tags'
 // remove-all 单次有数量上限，用 @/api/notification 的封装循环清理到清空
 import { clearAllNotifications, getNotificationPreferences, saveNotificationPreference } from '@/api/notification'
@@ -222,7 +230,7 @@ import { useNotificationStore } from '@/stores/notification'
 import { useChatStore } from '@/stores/chat'
 import { useRouter } from 'vue-router'
 import { fromNow } from '@/utils/time'
-import { notificationLink } from '@/utils/notification'
+import { notificationIcon, notificationTone, notificationTypeLabel } from '@/utils/notification'
 import { toast } from '@/utils/toast'
 
 const router = useRouter()
@@ -235,6 +243,8 @@ const loading = ref(false)
 const readAllLoading = ref(false)
 const clearReadLoading = ref(false)
 const showClearConfirm = ref(false)
+const detailVisible = ref(false)
+const detailItem = ref(null)
 const page = ref(1)
 const pageSize = 15
 
@@ -286,28 +296,6 @@ const canReadAll = computed(() => unreadCount.value > 0 || unreadInView.value)
 // 聊天入口角标：与 /chat 侧栏同一份数据（私信总数 / 群聊里被 @ 的次数）
 const chatUnread = computed(() => Number(chat.unread) || 0)
 const roomMentions = computed(() => Number(chat.roomMentions) || 0)
-
-const typeMap = {
-  comment: '评论',
-  // @ 提及：文章 / 动态 / 独立页 / 评论里被 @ 到（见 app/model/mention.go）
-  mention: '@我的',
-  like: '点赞',
-  follow: '关注',
-  collect: '收藏',
-  article: '文章',
-  page: '页面',
-  links: '友链',
-  moments: '动态',
-  // 装扮：获得 / 续期 / 被回收 / 即将过期 / 已过期
-  decoration: '装扮',
-  // 勋章：限定勋章即将到期（见 model.BadgeExpireWarn）
-  badge: '勋章',
-  // 兑换：别人消耗积分兑换了你的付费内容（见 model.SendUnlockNotify）
-  unlock: '兑换',
-  // 打赏：别人给你送了积分（见 model.SendTipNotify）
-  tip: '打赏',
-  system: '系统'
-}
 
 /**
  * 按「今天 / 昨天 / 近 7 天 / 具体日期」分组
@@ -390,52 +378,6 @@ function setRead(v) {
   reload()
 }
 
-function typeLabel(t) {
-  return typeMap[t] || '通知'
-}
-
-function iconOf(t) {
-  return ({
-    comment: 'bi bi-chat-dots',
-    mention: 'bi bi-at',
-    like: 'bi bi-hand-thumbs-up',
-    follow: 'bi bi-people',
-    collect: 'bi bi-star',
-    article: 'bi bi-file-text',
-    page: 'bi bi-file-earmark',
-    links: 'bi bi-link-45deg',
-    moments: 'bi bi-chat-square-text',
-    decoration: 'bi bi-gem',
-    // 勋章：到期提醒
-    badge: 'bi bi-award',
-    // 兑换：积分消费类，用金币图标
-    unlock: 'bi bi-coin',
-    // 打赏：收到的积分，用礼物图标区分于「兑换」
-    tip: 'bi bi-gift',
-    system: 'bi bi-megaphone'
-  })[t] || 'bi bi-bell'
-}
-
-/** 图标底色：按通知类型分组，视觉上区分「互动 / 内容 / 虚拟物品 / 系统」 */
-function toneOf(t) {
-  return ({
-    comment: 'reply',
-    mention: 'reply',
-    moments: 'reply',
-    like: 'like',
-    follow: 'follow',
-    collect: 'mark',
-    article: 'doc',
-    page: 'doc',
-    links: 'doc',
-    decoration: 'gift',
-    badge: 'gift',
-    unlock: 'gift',
-    tip: 'gift',
-    system: 'system'
-  })[t] || 'system'
-}
-
 // 私信一键已读：兜底清掉「列表里没有入口」的未读
 const chatReadAllLoading = ref(false)
 
@@ -496,16 +438,18 @@ async function clearRead() {
 }
 
 async function onClick(n) {
-  if (!n.is_read) {
-    try {
-      await readNotification(n.id)
-      n.is_read = 1
-      notif.count = Math.max(0, notif.count - 1)
-    } catch {}
-  }
-  // 跳转：bind_type → 路由的规则统一放在 utils/notification.js
-  // （article/moments/page 进详情、comment 先查所属内容、user 进作者页、其余为固定页面）
-  const link = await notificationLink(n)
+  // 点击先展开详情弹窗，完整正文与目标入口都在弹窗里查看
+  detailItem.value = n
+  detailVisible.value = true
+  if (n.is_read) return
+  try {
+    await readNotification(n.id)
+    n.is_read = 1
+    notif.count = Math.max(0, notif.count - 1)
+  } catch {}
+}
+
+function onDetailNavigate(link) {
   if (link) router.push(link)
 }
 
@@ -615,6 +559,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
   background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
 }
 .notice-prefs-head {
   display: flex;
@@ -743,12 +688,13 @@ onBeforeUnmount(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease),
     transform var(--dur-fast) var(--ease);
 }
 .notice-hub-card:hover {
   border-color: var(--primary-soft);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow);
   transform: translateY(-1px);
 }
 .notice-hub-icon {
@@ -913,6 +859,7 @@ onBeforeUnmount(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 .notice-item {
   display: flex;
@@ -985,7 +932,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
 }
 
-/* 类型配色：互动（青绿 / 粉 / 蓝）、内容（紫）、虚拟物品（玫红）、系统（灰） */
+/* 类型配色：全部由主题语义色派生，随自定义配色变化 */
 .notice-item-icon.tone-reply {
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
@@ -1115,6 +1062,6 @@ onBeforeUnmount(() => {
 .notice-offline i {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--warning, #b8860b);
+  color: var(--warning);
 }
 </style>

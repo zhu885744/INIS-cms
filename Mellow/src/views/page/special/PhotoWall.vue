@@ -120,6 +120,7 @@ onUnmounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 .pw-hero::after {
   content: '';

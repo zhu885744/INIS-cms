@@ -167,8 +167,8 @@ function onChange(event) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg-card);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  background: var(--switch-knob, var(--bg-card));
+  box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast) var(--ease);
 }
 

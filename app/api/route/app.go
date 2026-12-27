@@ -62,6 +62,8 @@ var controllers = map[string]controller.ApiInterface{
 	"user-blocks":        &controller.UserBlocks{},
 	"chat":               &controller.Chat{},
 	"chat-admin":         &controller.ChatAdmin{},
+	// 私聊 / 群聊消息通知：独立控制器，不走 notification
+	"chat-notification":  &controller.ChatNotification{},
 	"room":               &controller.Room{},
 	"report":             &controller.Report{},
 	"cert-type":          &controller.CertType{},

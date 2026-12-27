@@ -394,8 +394,8 @@ onUnmounted(() => {
   overflow: hidden;
   border-radius: var(--radius-xs);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 2px 10px rgba(15, 23, 42, 0.12);
+    inset 0 0 0 1px color-mix(in srgb, var(--bg-card) 35%, transparent),
+    var(--shadow-sm);
   touch-action: none;
 }
 
@@ -405,14 +405,14 @@ onUnmounted(() => {
   top: 50%;
   transform: translateY(-50%);
   border-radius: var(--radius-xs);
-  border: 1.5px dashed rgba(255, 255, 255, 0.85);
-  background: rgba(15, 23, 42, 0.32);
-  box-shadow: inset 0 4px 10px rgba(9, 15, 30, 0.5);
+  border: 1.5px dashed color-mix(in srgb, var(--bg-card) 85%, transparent);
+  background: color-mix(in srgb, var(--ink-900) 32%, transparent);
+  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--ink-900) 50%, transparent);
   transition: border-color 0.15s, background 0.15s;
 }
 .captcha-gap.is-aligned {
-  border-color: #fff;
-  background: rgba(15, 23, 42, 0.18);
+  border-color: var(--bg-card);
+  background: color-mix(in srgb, var(--ink-900) 18%, transparent);
 }
 
 /* 拼图块：内部是缺口那块图，靠 inset 阴影描边（不位移纹理） */
@@ -424,21 +424,21 @@ onUnmounted(() => {
   border-radius: var(--radius-xs);
   cursor: grab;
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.92),
-    0 4px 12px rgba(9, 15, 30, 0.38);
+    inset 0 0 0 2px color-mix(in srgb, var(--bg-card) 92%, transparent),
+    var(--shadow);
   transition: box-shadow 0.15s;
 }
 .captcha-piece.is-dragging {
   cursor: grabbing;
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 1),
-    0 8px 20px rgba(9, 15, 30, 0.44);
+    inset 0 0 0 2px var(--bg-card),
+    var(--shadow-md);
 }
 .captcha-piece.is-aligned {
   box-shadow:
-    inset 0 0 0 2px #ffffff,
-    0 0 0 3px rgba(255, 255, 255, 0.55),
-    0 8px 20px rgba(9, 15, 30, 0.4);
+    inset 0 0 0 2px var(--bg-card),
+    0 0 0 3px color-mix(in srgb, var(--bg-card) 55%, transparent),
+    var(--shadow-md);
 }
 .captcha-piece-view {
   position: absolute;

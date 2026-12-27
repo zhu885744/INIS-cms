@@ -230,6 +230,9 @@ func (this *Users) changeAccount(ctx *gin.Context) {
 
 	// 清资料缓存（口径与 users/update、users/change-password 一致）
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
+	model.SendSecurityNotify(user.Id, "登录账号已修改",
+		"您的登录账号已于 "+model.MailNotifyTime()+" 修改为 "+account+"。"+
+			"如非本人操作，请立即联系管理员。")
 
 	// 审计日志：只记 uid 与新账号（旧账号无需留痕，也不落任何凭证）
 	facade.Log.Info(map[string]any{"user_id": user.Id, "account": account}, "用户修改账号")

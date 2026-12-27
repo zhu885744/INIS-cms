@@ -938,8 +938,8 @@ func (hub *hub) dispatch(message []byte, allowOffline bool) {
 	case msgType == "single":
 		hub.recordMessage("single")
 		hub.singlecast(message, allowOffline)
-	case msgType == "notification":
-		// 站内通知只推给当前在线的设备：离线用户进页面会自己拉取，
+	case msgType == "notification" || msgType == "chat-notification":
+		// 站内通知 / 好友群通知只推给当前在线的设备：离线用户进页面会自己拉取，
 		// 不需要进离线队列（否则重连时白补一份，只是多触发一次刷新）
 		hub.recordMessage("single")
 		if targetUid := chatTargetUid(cast.ToString(content["to"])); targetUid > 0 {

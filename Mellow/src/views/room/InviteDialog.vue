@@ -200,7 +200,7 @@ onMounted(load)
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md, 0 18px 48px rgba(0, 0, 0, 0.18));
+  box-shadow: var(--shadow-md);
 }
 .inv-head {
   display: flex;

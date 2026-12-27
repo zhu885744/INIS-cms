@@ -174,7 +174,7 @@ onUnmounted(() => {
   max-height: 85vh;
   object-fit: contain;
   border-radius: var(--radius-xs);
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-md);
   cursor: zoom-out;
 }
 .lightbox-error {

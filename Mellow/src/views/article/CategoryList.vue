@@ -113,6 +113,7 @@ onMounted(loadAllCategories)
   border-radius: var(--radius);
   background: var(--bg-card);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
   text-align: center;
   transition: all 0.2s;
 }

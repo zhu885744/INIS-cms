@@ -555,6 +555,11 @@ func (this *Topics) togglePin(ctx *gin.Context, on bool) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+	pinAction := "unpin"
+	if on {
+		pinAction = "pin"
+	}
+	notifyTopicContentAction(contentType, targetId, 0, uid, cast.ToString(item["name"]), pinAction)
 
 	this.json(ctx, gin.H{
 		"target_id": targetId,
@@ -619,6 +624,7 @@ func (this *Topics) removeContent(ctx *gin.Context) {
 	(&model.TopicPins{}).ClearTarget(contentType, targetId)
 	// 文章 / 动态的 tags 字段也变了，连带清理内容缓存与搜索缓存
 	model.FlushContentCache(contentType)
+	notifyTopicContentAction(contentType, targetId, 0, uid, cast.ToString(item["name"]), "remove")
 	this.delCache()
 
 	this.json(ctx, gin.H{"target_id": targetId}, facade.Lang(ctx, "已移出话题！"), 200)
@@ -661,6 +667,9 @@ func (this *Topics) deleteContent(ctx *gin.Context) {
 		return
 	}
 
+	// 软删前先记下作者 uid，删除后普通 Find 已查不到这条记录
+	authorUid := topicContentUid(contentType, targetId)
+
 	var err error
 	if contentType == model.TopicTargetArticle {
 		_, err = facade.DB.Model(&model.Article{}).Delete(targetId)
@@ -676,6 +685,7 @@ func (this *Topics) deleteContent(ctx *gin.Context) {
 	(&model.TopicPins{}).ClearTarget(contentType, targetId)
 	// 内容被话题主持人软删：必须同步失效文章 / 动态的公开缓存
 	model.FlushContentCache(contentType)
+	notifyTopicContentAction(contentType, targetId, authorUid, uid, cast.ToString(item["name"]), "delete")
 	this.delCache()
 
 	facade.Log.Warn(map[string]any{
@@ -683,6 +693,63 @@ func (this *Topics) deleteContent(ctx *gin.Context) {
 	}, "话题主持人删除话题内内容")
 
 	this.json(ctx, gin.H{"target_id": targetId}, facade.Lang(ctx, "已删除！"), 200)
+}
+
+// topicContentUid - 话题内文章 / 动态的作者 uid（删除前调用）
+func topicContentUid(contentType string, targetId int) int {
+	if targetId <= 0 {
+		return 0
+	}
+	if contentType == model.TopicTargetArticle {
+		row, _ := facade.DB.Model(&model.Article{}).Find(targetId)
+		return cast.ToInt(row["uid"])
+	}
+	row, _ := facade.DB.Model(&model.Moments{}).Find(targetId)
+	return cast.ToInt(row["uid"])
+}
+
+// notifyTopicContentAction - 话题主持人处置他人内容时给作者发站内信
+// 操作人是作者本人时不通知；不暴露主持人身份，只说明内容与处置结果。
+func notifyTopicContentAction(contentType string, targetId, authorUid, operatorUid int, topicName, action string) {
+	if targetId <= 0 || operatorUid <= 0 {
+		return
+	}
+	if authorUid <= 0 {
+		authorUid = topicContentUid(contentType, targetId)
+	}
+	if authorUid <= 0 || authorUid == operatorUid {
+		return
+	}
+	if topicName == "" {
+		topicName = "话题"
+	}
+	label := "内容"
+	bindType := "article"
+	if contentType == model.TopicTargetArticle {
+		label = "文章"
+	} else {
+		label = "动态"
+		bindType = "moments"
+	}
+
+	var title, content string
+	switch action {
+	case "pin":
+		title = "内容已被话题置顶"
+		content = "您的" + label + "已在话题「" + topicName + "」中被置顶"
+	case "unpin":
+		title = "内容已取消话题置顶"
+		content = "您的" + label + "在话题「" + topicName + "」中的置顶已取消"
+	case "remove":
+		title = "内容已移出话题"
+		content = "您的" + label + "已从话题「" + topicName + "」中移出，内容本身仍保留"
+	case "delete":
+		title = "内容已被移除"
+		content = "您的" + label + "因不符合话题「" + topicName + "」的要求已被删除，可在回收站查看"
+	default:
+		return
+	}
+	model.CreateUserNotify(authorUid, 0, model.NotificationTypeSystem, title, content, bindType, targetId)
 }
 
 // ---------- 内部工具 ----------

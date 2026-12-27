@@ -97,14 +97,14 @@ const tip = computed(() => {
  * 头像右下角的角标形态：圆形实心 + 白色对勾
  *
  * 颜色仍取认证类型色（父级内联 style 的 color），背景用 currentColor，
- * 图标单独刷成白色；1.5px 白描边让角标在深色 / 花哨头像上也立得住。
+ * 图标单独刷成白色；1.5px 主题表面色描边让角标在深色 / 花哨头像上也立得住。
  */
 .verified-badge.is-dot {
   width: 1em;
   height: 1em;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 1.5px var(--bg-card), var(--shadow-sm);
   /* 圆内只放一个对勾，用 flex 居中 + SVG 保证水平/垂直都正 */
   display: inline-flex;
   align-items: center;

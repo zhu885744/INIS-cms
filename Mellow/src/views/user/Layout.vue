@@ -523,6 +523,7 @@ onUnmounted(() => {
   padding: 0 20px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 .user-toggle {
   display: none;

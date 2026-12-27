@@ -230,12 +230,12 @@ function onError() {
 /*
  * VerifiedBadge 自带的 sm 字号（12px）会盖掉父级 font-size，
  * 这里强制继承，角标才能真正跟随头像大小缩放。
- * 双圈白色 drop-shadow 当作描边：浅色头像上也看得清盾牌轮廓。
+ * 主题表面色 + 轻微投影当作描边：浅色头像上也看得清盾牌轮廓。
  */
 .avatar-frame-badge :deep(.verified-badge) {
   font-size: inherit;
-  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
-    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--bg-card) 95%, transparent))
+    drop-shadow(0 1px 2px color-mix(in srgb, var(--ink-900) 18%, transparent));
 }
 
 /*
@@ -278,10 +278,10 @@ function onError() {
 @keyframes avatar-frame-breath {
   0%,
   100% {
-    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
   }
   50% {
-    filter: brightness(1.22) drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+    filter: brightness(1.22) drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 55%, transparent));
   }
 }
 </style>

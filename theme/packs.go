@@ -131,33 +131,6 @@ type Pack struct {
 	Settings *ThemeSettings `json:"settings,omitempty"`
 }
 
-// builtinSettings - 内置 Mellow 的设置表单
-//
-// 侧边栏模块是复杂结构（见 shared/utils/sidebar.js），不适合塞进通用字段 schema，
-// 用 component 字段把已有的可视化编辑器直接嵌进主题设置弹窗。
-func builtinSettings() *ThemeSettings {
-	return &ThemeSettings{
-		Title:       "Mellow 主题设置",
-		Description: "内置主题的可视化设置入口",
-		Fields: []ThemeSettingField{
-			{
-				Key:       "sidebar",
-				Label:     "个性侧边栏",
-				Type:      "component",
-				Component: "sidebar",
-				Hint:      "管理前台右侧栏的模块与内容",
-			},
-			{
-				Key:       "float_buttons",
-				Label:     "右侧悬浮按钮",
-				Type:      "component",
-				Component: "float-buttons",
-				Hint:      "管理前台右侧悬浮按钮与返回顶部入口",
-			},
-		},
-	}
-}
-
 // activePackKey - 当前启用的主题 key（从数据库读回后由 SetActivePack 写入）
 //
 // 用 atomic.Value 而不是加锁字段：每个静态资源请求都会读它，读多写极少。
@@ -352,7 +325,7 @@ func ListPacks() []Pack {
 		Active:      active == PackBuiltinKey,
 		HasPreview:  PreviewFile(PackBuiltinKey) != nil,
 		AuthPages:   true,
-		Settings:    builtinSettings(),
+		// 个性侧边栏与悬浮按钮已内置在 Mellow 的 /manage/functions，后台不再提供设置项
 	}}
 
 	entries, err := os.ReadDir(PacksDir)

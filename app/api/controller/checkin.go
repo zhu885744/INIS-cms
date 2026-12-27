@@ -199,6 +199,8 @@ func (this *Checkin) makeup(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 202)
 		return
 	}
+	model.CreateUserNotify(user.Id, 0, model.NotificationTypeSystem, "补签成功",
+		"您的补签已完成，时间："+model.MailNotifyTime(), "checkin", 0)
 
 	this.json(ctx, result, facade.Lang(ctx, "补签成功！"), 200)
 }

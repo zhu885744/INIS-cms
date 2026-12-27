@@ -477,6 +477,9 @@ func (this *OAuth) unbind(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
 		return
 	}
+	model.SendSecurityNotify(user.Id, "第三方账号已解绑",
+		"您的"+model.OauthPlatformName(platform)+"账号已于 "+model.MailNotifyTime()+" 解绑。"+
+			"如非本人操作，请立即联系管理员。")
 
 	this.json(ctx, gin.H{"bind": false, "platform": platform}, facade.Lang(ctx, "解绑成功！"), 200)
 }
@@ -713,6 +716,9 @@ func (this *OAuth) bindTo(ctx *gin.Context, uid int, identity oauthIdentity) boo
 		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
 		return false
 	}
+	model.SendSecurityNotify(uid, "第三方账号已绑定",
+		"您的账号已于 "+model.MailNotifyTime()+" 绑定"+model.OauthPlatformName(identity.Platform)+"账号。"+
+			"如非本人操作，请立即联系管理员。")
 
 	return true
 }
@@ -945,6 +951,9 @@ func (this *OAuth) registerUser(ctx *gin.Context, identity oauthIdentity, email 
 				"注册方式："+model.OauthPlatformName(identity.Platform),
 				"时间："+model.MailNotifyTime(),
 			)...)
+			model.NotifyAdmins(table.Id, model.NotificationTypeSystem, "有新用户等待审核",
+				"账号："+table.Account+"（"+table.Nickname+"） · 注册方式："+model.OauthPlatformName(identity.Platform)+
+					" · 时间："+model.MailNotifyTime(), "user", table.Id)
 		}
 
 		return table.Id, true, ""

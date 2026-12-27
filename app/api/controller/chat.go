@@ -430,13 +430,14 @@ func (this *Chat) send(ctx *gin.Context) {
 		return
 	}
 
-	// 实时推送：对方在线就立刻收到，离线时这条 push 会被丢弃，由历史记录兜底
+	// 实时推送：对方在线就立刻收到，离线时这条 push 会被丢弃，由好友通知兜底
 	socketctrl.PushPrivate(targetUid, map[string]any{
 		"type": "private",
 		"to":   fmt.Sprintf("user_%d", targetUid),
 		"from": fmt.Sprintf("user_%d", uid),
 		"data": message,
 	})
+	model.SendOfflinePrivateChatNotify(uid, targetUid, msgType, content, "user", uid, !socketctrl.IsChatOnline(targetUid))
 
 	this.json(ctx, message, facade.Lang(ctx, "发送成功！"), 200)
 }
@@ -487,6 +488,7 @@ func (this *Chat) share(ctx *gin.Context) {
 		"from": fmt.Sprintf("user_%d", uid),
 		"data": message,
 	})
+	model.SendOfflinePrivateChatNotify(uid, targetUid, "share", "[分享] "+kind, "share", cast.ToInt(message["id"]), !socketctrl.IsChatOnline(targetUid))
 
 	this.json(ctx, message, facade.Lang(ctx, "已发送！"), 200)
 }
@@ -746,6 +748,8 @@ func (this *Chat) pat(ctx *gin.Context) {
 		"from": fmt.Sprintf("user_%d", uid),
 		"data": message,
 	})
+	model.SendFriendChatNotify(targetUid, uid, model.ChatNotifyTypePat,
+		"拍了拍你", model.ChatNotifyNickname(uid)+" 拍了拍你", "user", uid)
 
 	this.json(ctx, message, facade.Lang(ctx, "已拍一拍！"), 200)
 }

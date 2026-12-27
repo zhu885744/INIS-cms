@@ -479,6 +479,7 @@ onMounted(() => {
   border: 1px solid var(--border-soft);
   border-radius: 999px;
   background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -586,11 +587,14 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   color: var(--text-soft);
   font-size: 13px;
+  transition: border-color 0.25s, box-shadow 0.25s;
 }
 .my-notice:hover {
   border-color: var(--primary);
+  box-shadow: var(--shadow);
 }
 .my-notice-icon {
   position: relative;
@@ -624,6 +628,11 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.25s;
+}
+a.my-card:hover {
+  box-shadow: var(--shadow);
 }
 .my-card-head {
   display: flex;
@@ -792,7 +801,7 @@ onMounted(() => {
   color: var(--text-muted);
 }
 .my-task.is-done .bi {
-  color: var(--success, #16a34a);
+  color: var(--success);
 }
 .my-task-name {
   flex: 1;
@@ -813,6 +822,7 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   /* 让行 hover 底色被圆角裁掉，不溢出卡片外 */
   overflow: hidden;
 }

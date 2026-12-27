@@ -44,12 +44,12 @@ const STYLE = `
     border: 1px solid var(--border-soft, #e6e4dc);
     border-radius: var(--radius-lg);
     background: var(--bg-card, #fff);
-    box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+    box-shadow: var(--shadow-sm);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .player:hover {
     border-color: var(--primary, #4f7cff);
-    box-shadow: var(--shadow, 0 6px 18px rgba(0, 0, 0, 0.07));
+    box-shadow: var(--shadow);
   }
 
   /* 播放键：渐变圆形，播放中带呼吸光环 */
@@ -149,8 +149,8 @@ const STYLE = `
     margin-top: -3px;
     border: 2px solid var(--primary, #4f7cff);
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    background: var(--switch-knob, #fff);
+    box-shadow: var(--shadow-sm);
     opacity: 0;
     transition: opacity 0.15s ease;
   }
@@ -179,7 +179,7 @@ const STYLE = `
   .player.is-error .time { color: var(--danger, #d9544d); }
 
   @keyframes breathe {
-    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow, rgba(79, 124, 255, 0.45)); }
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
     50% { box-shadow: 0 0 0 7px transparent; }
   }
 
@@ -381,7 +381,7 @@ const VIDEO_STYLE = `
     overflow: hidden;
     border-radius: var(--radius-lg);
     background: #000;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--shadow);
   }
 
   .stage {
@@ -509,8 +509,8 @@ const VIDEO_STYLE = `
     margin-top: -3px;
     border: none;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    background: var(--switch-knob, #fff);
+    box-shadow: var(--shadow-sm);
     opacity: 0;
     transition: opacity 0.15s ease;
   }

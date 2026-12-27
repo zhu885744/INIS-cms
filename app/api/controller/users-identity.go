@@ -471,6 +471,11 @@ func (this *Users) changePassword(ctx *gin.Context) {
 		setToken(ctx, sid)
 	}
 
+	// 账号安全站内信：改密后其它设备会被强制下线，用户必须有明确回执
+	model.SendSecurityNotify(user.Id, "账号密码已修改",
+		"您的账号密码已于 "+model.MailNotifyTime()+" 修改，其它设备的登录会话已失效。"+
+			"如非本人操作，请立即联系管理员。")
+
 	// 审计日志只记 user_id：密码相关操作不落任何凭证明文
 	facade.Log.Info(map[string]any{"user_id": user.Id}, "用户修改密码")
 

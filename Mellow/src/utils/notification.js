@@ -11,8 +11,78 @@
  * 消息中心（views/notifications/Index.vue）与侧栏最新消息（components/SidebarRight.vue）
  * 共用本模块，避免两处维护两份跳转规则。
  */
+import { getArticle } from '@/api/article'
 import { getComment } from '@/api/comment'
+import { getMoment } from '@/api/moments'
+import { getPage } from '@/api/pages'
 import { authorPath } from '@/utils/author'
+
+const typeLabels = {
+  comment: '评论',
+  // @ 提及：文章 / 动态 / 独立页 / 评论里被 @ 到（见 app/model/mention.go）
+  mention: '@我的',
+  like: '点赞',
+  follow: '关注',
+  collect: '收藏',
+  article: '文章',
+  page: '页面',
+  links: '友链',
+  moments: '动态',
+  // 装扮：获得 / 续期 / 被回收 / 即将过期 / 已过期
+  decoration: '装扮',
+  // 勋章：限定勋章即将到期（见 model.BadgeExpireWarn）
+  badge: '勋章',
+  // 兑换：别人消耗积分兑换了你的付费内容（见 model.SendUnlockNotify）
+  unlock: '兑换',
+  // 打赏：别人给你送了积分（见 model.SendTipNotify）
+  tip: '打赏',
+  system: '系统'
+}
+
+/** 通知类型中文名 */
+export function notificationTypeLabel(t) {
+  return typeLabels[t] || '通知'
+}
+
+/** 通知类型图标 */
+export function notificationIcon(t) {
+  return ({
+    comment: 'bi bi-chat-dots',
+    mention: 'bi bi-at',
+    like: 'bi bi-hand-thumbs-up',
+    follow: 'bi bi-people',
+    collect: 'bi bi-star',
+    article: 'bi bi-file-text',
+    page: 'bi bi-file-earmark',
+    links: 'bi bi-link-45deg',
+    moments: 'bi bi-chat-square-text',
+    decoration: 'bi bi-gem',
+    badge: 'bi bi-award',
+    unlock: 'bi bi-coin',
+    tip: 'bi bi-gift',
+    system: 'bi bi-megaphone'
+  })[t] || 'bi bi-bell'
+}
+
+/** 通知类型配色分组（对应 tone-* 样式，全部由主题语义色派生） */
+export function notificationTone(t) {
+  return ({
+    comment: 'reply',
+    mention: 'reply',
+    moments: 'reply',
+    like: 'like',
+    follow: 'follow',
+    collect: 'mark',
+    article: 'doc',
+    page: 'doc',
+    links: 'doc',
+    decoration: 'gift',
+    badge: 'gift',
+    unlock: 'gift',
+    tip: 'gift',
+    system: 'system'
+  })[t] || 'system'
+}
 
 /**
  * 内容类型 → 详情地址
@@ -90,4 +160,51 @@ export async function notificationLink(n) {
     default:
       return contentLink(bindType, bindId)
   }
+}
+
+/**
+ * 通知关联内容（跳转地址 + 内容标题）
+ *
+ * 历史通知正文可能没写内容标题（如旧版审核通过通知），详情弹窗按 bind_type / bind_id
+ * 补查一次真实标题；查不到（已删除 / 无权限）时静默降级，不影响弹窗其它信息。
+ */
+export async function notificationTarget(n) {
+  const link = await notificationLink(n)
+  const bindType = String(n?.bind_type || '').toLowerCase()
+  const bindId = Number(n?.bind_id) || 0
+  if (!bindId) return { link, title: '' }
+
+  let kind = bindType
+  let id = bindId
+  let fallback = ''
+
+  if (kind === 'comment') {
+    try {
+      const res = await getComment(bindId, 'id,bind_type,bind_id,content')
+      const data = res?.data || {}
+      kind = String(data.bind_type || '').toLowerCase()
+      id = Number(data.bind_id) || 0
+      fallback = String(data.content || '').trim().slice(0, 60)
+    } catch {
+      return { link, title: '' }
+    }
+  }
+
+  let title = ''
+  try {
+    if (kind === 'article') {
+      const res = await getArticle(id)
+      title = String(res?.data?.title || '').trim()
+    } else if (kind === 'moments' || kind === 'moment') {
+      const res = await getMoment(id)
+      title = String(res?.data?.content || '').replace(/<[^>]*>/g, '').trim().slice(0, 60)
+    } else if (kind === 'page') {
+      const res = await getPage({ id })
+      title = String(res?.data?.title || '').trim()
+    }
+  } catch {
+    title = ''
+  }
+
+  return { link, title: title || fallback }
 }

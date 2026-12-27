@@ -330,6 +330,7 @@ func (this *UserLikes) create(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+	go notifyLikeCreated(uid, table.TargetType, table.TargetId)
 
 	this.json(ctx, gin.H{"id": table.Id}, facade.Lang(ctx, "创建成功！"), 200)
 }
@@ -656,12 +657,21 @@ func (this *UserLikes) like(ctx *gin.Context) {
 	}()
 
 	// 创建点赞通知
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "创建点赞通知协程发生错误")
-			}
-		}()
+	go notifyLikeCreated(uid, targetType, targetId)
+
+	this.json(ctx, gin.H{
+		"target_type": targetType,
+		"target_id":   targetId,
+	}, facade.Lang(ctx, "点赞成功！"), 200)
+}
+
+// notifyLikeCreated - 点赞后的通知（like 与通用 create 共用，避免裸 create 绕过通知）
+func notifyLikeCreated(uid int, targetType string, targetId int) {
+	defer func() {
+		if r := recover(); r != nil {
+			facade.Log.Error(map[string]any{"error": r}, "创建点赞通知协程发生错误")
+		}
+	}()
 
 		var authorId int
 		var bindType, title, content string
@@ -739,15 +749,9 @@ func (this *UserLikes) like(ctx *gin.Context) {
 			notifTitle = "获得新点赞"
 		}
 
-		_, _ = (&model.Notification{}).CreateAggregateNotification(
-			authorId, uid, "like", notifTitle, action, target, bindType, bindId, fromNickname,
-		)
-	}()
-
-	this.json(ctx, gin.H{
-		"target_type": targetType,
-		"target_id":   targetId,
-	}, facade.Lang(ctx, "点赞成功！"), 200)
+	_, _ = (&model.Notification{}).CreateAggregateNotification(
+		authorId, uid, "like", notifTitle, action, target, bindType, bindId, fromNickname,
+	)
 }
 
 func (this *UserLikes) unlike(ctx *gin.Context) {

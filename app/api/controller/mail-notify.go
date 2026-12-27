@@ -23,6 +23,7 @@ package controller
  */
 
 import (
+	"inis/app/facade"
 	"inis/app/model"
 	"strings"
 
@@ -74,8 +75,12 @@ func notifyAuditChange(info auditNotifyInfo) {
 		lines = append(lines, "驳回原因："+reason)
 	}
 
-	// 站内信正文：驳回原因放最前面（消息列表内容区只有 2 行高度，原因比时间更需要被看到）
+	// 站内信正文：必须带上内容标题，否则作者不知道是哪篇文章 / 页面 / 友链；
+	// 驳回原因仍放最前面（消息列表内容区只有 2 行高度，原因比时间更需要被看到）
 	notifyContent := "时间：" + nowText
+	if info.Title != "" {
+		notifyContent = label + "：" + info.Title + " · " + notifyContent
+	}
 	if now == 2 && reason != "" {
 		notifyContent = "驳回原因：" + reason + " · " + notifyContent
 	}
@@ -101,6 +106,128 @@ func notifyAuditChange(info auditNotifyInfo) {
 		title := "您的" + label + "未通过审核"
 		model.MailNotifyUser(info.Uid, info.Kind+".rejected", title, lines...)
 		model.CreateUserNotify(info.Uid, 0, notifyType, title, notifyContent, info.Kind, info.BindId)
+	case 3:
+		// 驳回后重新编辑进入「复审中」：管理员必须收到待审提醒，作者也要知道已进入复审
+		adminTitle := "有" + label + "进入复审"
+		account, nickname := model.MailNotifyUserIdentity(info.Uid)
+		model.MailNotifyAdmin(info.Kind+".pending", adminTitle, append(model.MailNotifyUserInfo(info.Uid), lines...)...)
+		model.NotifyAdmins(info.Uid, notifyType, adminTitle,
+			"作者："+nickname+"（"+account+"） · "+notifyContent, info.Kind, info.BindId)
+		authorTitle := "您的" + label + "已进入复审"
+		model.MailNotifyUser(info.Uid, info.Kind+".reviewing", authorTitle, lines...)
+		model.CreateUserNotify(info.Uid, 0, notifyType, authorTitle, notifyContent, info.Kind, info.BindId)
+	}
+}
+
+// notifyAuditResolved - 人工审核定案（audit-queue/review）后的统一通知入口
+//
+// 审核工作台直接写内容表并调用 model.AuditApplyStatus，原先只留痕不通知作者；
+// 这里按内容类型回查标题 / 摘要，复用各审核通知函数，保证与前台编辑审核、机审
+// 的口径一致（通过时同样补发 @ 提及）。fromStatus == toStatus 时不重复打扰。
+func notifyAuditResolved(targetType string, id, uid, fromStatus, toStatus int, reason string) {
+	if uid <= 0 || id <= 0 || fromStatus == toStatus {
+		return
+	}
+
+	switch targetType {
+	case "article":
+		row, _ := facade.DB.Model(&model.Article{}).Find(id)
+		notifyAuditChange(auditNotifyInfo{
+			Uid: uid, Kind: "article", Title: cast.ToString(row["title"]),
+			BindId: id, PrevAudit: fromStatus, Audit: toStatus, Reason: reason,
+		})
+	case "pages":
+		row, _ := facade.DB.Model(&model.Pages{}).Find(id)
+		notifyAuditChange(auditNotifyInfo{
+			Uid: uid, Kind: "page", Title: cast.ToString(row["title"]),
+			BindId: id, PrevAudit: fromStatus, Audit: toStatus, Reason: reason,
+		})
+	case "links":
+		row, _ := facade.DB.Model(&model.Links{}).Find(id)
+		notifyAuditChange(auditNotifyInfo{
+			Uid: uid, Kind: "links", Title: cast.ToString(row["name"]),
+			BindId: id, PrevAudit: fromStatus, Audit: toStatus, Reason: reason,
+		})
+	case "moment":
+		row, _ := facade.DB.Model(&model.Moments{}).Find(id)
+		notifyMomentsAudit(uid, id, cast.ToString(row["content"]), toStatus, reason)
+	case "comment":
+		row, _ := facade.DB.Model(&model.Comment{}).Find(id)
+		notifyCommentAudit(uid, cast.ToString(row["content"]), toStatus, reason,
+			cast.ToString(row["bind_type"]), cast.ToInt(row["bind_id"]))
+	}
+}
+
+// notifyAdminDeletedContent - 管理员删除他人内容后给作者发站内信
+//
+// root 删除不限 uid，原先作者完全无感知；这里按作者聚合，一条通知列出被删的
+// 文章 / 动态 / 页面 / 友链标题（或摘要），并说明是软删还是彻底删除。
+// 软删与彻底删除都要查 Unscoped 记录，因此在删除成功后调用即可。
+func notifyAdminDeletedContent(kind string, ids []any, operatorUid int, permanent bool) {
+	if operatorUid <= 0 || len(ids) == 0 {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			facade.Log.Error(map[string]any{"error": r, "kind": kind}, "发送管理员删除内容通知时发生panic")
+		}
+	}()
+
+	var (
+		modelRef any
+		label    string
+		bindType string
+	)
+	switch kind {
+	case "article":
+		modelRef, label, bindType = &model.Article{}, "文章", "article"
+	case "moment":
+		modelRef, label, bindType = &model.Moments{}, "动态", "moments"
+	case "page":
+		modelRef, label, bindType = &model.Pages{}, "独立页面", "page"
+	case "links":
+		modelRef, label, bindType = &model.Links{}, "友链", "links"
+	default:
+		return
+	}
+
+	var rows []map[string]any
+	if err := facade.DB.Drive().Unscoped().Model(modelRef).Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		facade.Log.Warn(map[string]any{"error": err.Error(), "kind": kind}, "查询被删内容作者失败")
+		return
+	}
+
+	byUid := map[int][]string{}
+	for _, row := range rows {
+		uid := cast.ToInt(row["uid"])
+		if uid <= 0 || uid == operatorUid {
+			continue
+		}
+		title := cast.ToString(row["title"])
+		if title == "" {
+			title = cast.ToString(row["name"])
+		}
+		if title == "" {
+			title = cast.ToString(row["content"])
+		}
+		runes := []rune(strings.TrimSpace(title))
+		if len(runes) > 40 {
+			title = string(runes[:40]) + "…"
+		}
+		if title == "" {
+			title = "#" + cast.ToString(row["id"])
+		}
+		byUid[uid] = append(byUid[uid], title)
+	}
+
+	action := "已被管理员移除，可在回收站查看"
+	if permanent {
+		action = "已被管理员彻底删除"
+	}
+	for uid, titles := range byUid {
+		content := "您的" + label + "「" + strings.Join(titles, "、") + "」" + action
+		model.CreateUserNotify(uid, 0, model.NotificationTypeSystem,
+			label+"已被管理员处理", content, bindType, 0)
 	}
 }
 

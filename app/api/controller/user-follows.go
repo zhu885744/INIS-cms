@@ -317,8 +317,36 @@ func (this *UserFollows) create(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+	go notifyFollowCreated(uid, followUid)
 
 	this.json(ctx, gin.H{"id": id}, facade.Lang(ctx, "创建成功！"), 200)
+}
+
+// notifyFollowCreated - 关注后的站内信与好友通知（follow 与通用 create 共用）
+func notifyFollowCreated(uid, followUid int) {
+	defer func() {
+		if r := recover(); r != nil {
+			facade.Log.Error(map[string]any{"error": r}, "创建关注通知协程发生错误")
+		}
+	}()
+
+	userInfo, _ := facade.DB.Model(&model.Users{}).Find(uid)
+	fromNickname := cast.ToString(cast.ToStringMap(userInfo)["nickname"])
+
+	_, _ = (&model.Notification{}).CreateNotification(
+		followUid, uid, "follow", "有新关注",
+		fromNickname+" 关注了你",
+		"user", uid,
+	)
+
+	// 好友通知（独立于站内信，走聊天侧「好友通知」入口）
+	if (&model.UserFollows{}).IsMutual(followUid, uid) {
+		model.SendFriendChatNotify(followUid, uid, model.ChatNotifyTypeMutual,
+			"新增互关好友", fromNickname+" 回关了你，你们已成为互关好友，可以开始私信了", "user", uid)
+	} else {
+		model.SendFriendChatNotify(followUid, uid, model.ChatNotifyTypeFollow,
+			"收到好友关注", fromNickname+" 关注了你，回关后即可成为好友并私信", "user", uid)
+	}
 }
 
 func (this *UserFollows) update(ctx *gin.Context) {
@@ -564,6 +592,8 @@ func (this *UserFollows) removeFans(ctx *gin.Context) {
 	this.invalidateSocialStats(append(fanUids, uid)...)
 	for _, fanUid := range fanUids {
 		model.CertStatsFlush(fanUid)
+		model.CreateUserNotify(fanUid, 0, model.NotificationTypeSystem, "关注关系已变更",
+			"您已不再关注 "+model.ChatNotifyNickname(uid)+"，如为误操作可重新关注。", "user", uid)
 	}
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "已移除 %v 位粉丝！", len(ids)), 200)
@@ -681,23 +711,7 @@ func (this *UserFollows) follow(ctx *gin.Context) {
 		return
 	}
 
-	// 创建通知 - 被关注通知
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "创建关注通知协程发生错误")
-			}
-		}()
-
-		userInfo, _ := facade.DB.Model(&model.Users{}).Find(uid)
-		fromNickname := cast.ToString(cast.ToStringMap(userInfo)["nickname"])
-
-		_, _ = (&model.Notification{}).CreateNotification(
-			followUid, uid, "follow", "有新关注",
-			fromNickname+" 关注了你",
-			"user", uid,
-		)
-	}()
+	go notifyFollowCreated(uid, followUid)
 
 	// 关注关系变了 → 清掉双方的社交数据卡片缓存（粉丝 / 关注数）
 	this.invalidateSocialStats(uid, followUid)

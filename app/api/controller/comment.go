@@ -812,11 +812,12 @@ func notifyCommentAudit(uid int, content string, audit int, reason, bindType str
 		lines = append(lines, "驳回原因："+reason)
 	}
 
-	// 站内信正文：驳回原因放最前面（消息列表内容区只有 2 行高度），跳转目标为被评论内容
-	notifyContent := "时间：" + nowText
+	// 站内信正文：带上评论摘要与来源，驳回原因放最前面，跳转目标为被评论内容
+	notifyContent := "评论：" + summary
 	if !utils.Is.Empty(source) {
-		notifyContent = "来源：" + source + " · " + notifyContent
+		notifyContent += " · 来源：" + source
 	}
+	notifyContent += " · 时间：" + nowText
 	if audit == AuditReject && !utils.Is.Empty(reason) {
 		notifyContent = "驳回原因：" + reason + " · " + notifyContent
 	}
@@ -836,6 +837,14 @@ func notifyCommentAudit(uid int, content string, audit int, reason, bindType str
 		title := "您的评论未通过审核"
 		model.MailNotifyUser(uid, "comment.rejected", title, lines...)
 		model.CreateUserNotify(uid, 0, model.NotificationTypeComment, title, notifyContent, bindType, bindId)
+	case 3:
+		adminTitle := "有新的评论待复审"
+		account, nickname := model.MailNotifyUserIdentity(uid)
+		model.MailNotifyAdmin("comment.pending", adminTitle, append(model.MailNotifyUserInfo(uid), lines...)...)
+		model.NotifyAdmins(uid, model.NotificationTypeComment, adminTitle,
+			"评论者："+nickname+"（"+account+"） · "+notifyContent, bindType, bindId)
+		model.MailNotifyUser(uid, "comment.reviewing", "您的评论已进入复审", lines...)
+		model.CreateUserNotify(uid, 0, model.NotificationTypeComment, "您的评论已进入复审", notifyContent, bindType, bindId)
 	}
 }
 
@@ -1283,6 +1292,24 @@ func (this *Comment) create(ctx *gin.Context) {
 			_, _ = (&model.Notification{}).CreateNotification(
 				authorId, user.Id, "comment", title, notifContent, table.BindType, table.BindId,
 			)
+		}
+
+		// 被回复人站内信：此前只有邮件（MailNotifyReply），邮件总开关关闭或对方无邮箱时
+		// 完全收不到提醒；这里补一条必达的站内信，正文带评论摘要便于辨认。
+		if table.Pid > 0 && cast.ToInt(table.Scope) != model.ScopeAuthor && !utils.Is.Empty(notifyData.parentComment) {
+			parentUid := cast.ToInt(cast.ToStringMap(notifyData.parentComment)["uid"])
+			if parentUid > 0 && parentUid != user.Id && parentUid != authorId {
+				nickname := cast.ToString(cast.ToStringMap(notifyData.users[user.Id])["nickname"])
+				if nickname == "" {
+					nickname = "有人"
+				}
+				content := nickname + " 回复了你的评论：" + commentSummary(table.Content)
+				if bindTitle != "" {
+					content += " · 来源：" + bindTitle
+				}
+				model.CreateUserNotify(parentUid, user.Id, model.NotificationTypeComment,
+					"收到新回复", content, table.BindType, table.BindId)
+			}
 		}
 	}()
 

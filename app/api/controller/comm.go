@@ -996,6 +996,10 @@ func (this *Comm) register(ctx *gin.Context) {
 				"邮箱："+cast.ToString(table.Email),
 				"时间："+model.MailNotifyTime(),
 			)...)
+			// 站内信必达，避免邮件开关关闭时新注册用户一直卡在待审核无人处理
+			model.NotifyAdmins(table.Id, model.NotificationTypeSystem, "有新用户等待审核",
+				"账号："+table.Account+"（"+table.Nickname+"） · 时间："+model.MailNotifyTime(),
+				"user", table.Id)
 		}
 
 		this.json(ctx, gin.H{
@@ -1025,6 +1029,14 @@ func (this *Comm) register(ctx *gin.Context) {
 	go this.loginExp(table.Id)
 	// 注册欢迎消息 / 欢迎邮件（按后台开关执行，内部异步）
 	model.SendWelcome(table.Id, table.Account, table.Nickname, cast.ToString(table.Email))
+	// 注册即登录同样签发会话，补发登录通知，与 login / signCode / OAuth 口径一致
+	go func() {
+		if _, e := (&model.Notification{}).CreateLoginNotification(
+			table.Id, table.Account, table.Nickname, ctx.ClientIP(), ctx.Request.UserAgent(),
+		); e != nil {
+			facade.Log.Error(map[string]any{"error": e.Error(), "uid": table.Id}, "发送注册登录通知失败")
+		}
+	}()
 
 	this.json(ctx, result, facade.Lang(ctx, "注册成功！"), 200)
 }
@@ -1197,6 +1209,9 @@ func (this *Comm) password(ctx *gin.Context, socialType string) {
 
 	// 重置密码后该账号的所有登录会话立即失效（含其他设备），必须重新登录
 	go facade.SessionDestroyUser(cast.ToInt(user["id"]))
+	model.SendSecurityNotify(cast.ToInt(user["id"]), "账号密码已重置",
+		"您的账号密码已于 "+model.MailNotifyTime()+" 通过验证码重置，所有登录会话已失效。"+
+			"如非本人操作，请立即联系管理员。")
 
 	this.json(ctx, nil, facade.Lang(ctx, "密码重置成功！"), 200)
 }

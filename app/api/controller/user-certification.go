@@ -278,6 +278,14 @@ func (this *UserCertification) apply(ctx *gin.Context) {
 
 	go this.delCache(uid)
 
+	// 待审待办：提醒管理员审核认证申请，用户侧也确认已提交
+	account, nickname := model.MailNotifyUserIdentity(uid)
+	model.NotifyAdmins(uid, model.NotificationTypeSystem, "有新的认证申请待审核",
+		"申请人："+nickname+"（"+account+"） · 认证类型："+cast.ToString(config["name"])+" · 时间："+model.MailNotifyTime(),
+		"user", uid)
+	model.SendSecurityNotify(uid, "认证申请已提交",
+		"您的认证申请已于 "+model.MailNotifyTime()+" 提交，请等待管理员审核。")
+
 	this.json(ctx, gin.H{"status": model.CertPending}, facade.Lang(ctx, "已提交，等待管理员审核！"), 200)
 }
 

@@ -75,7 +75,7 @@ useDialogFocus({
   background: var(--bg-card, #fff);
   border: 1px solid var(--border-soft, rgba(0, 0, 0, 0.08));
   border-radius: var(--radius-lg, 16px);
-  box-shadow: var(--shadow-md, 0 18px 48px rgba(0, 0, 0, 0.18));
+  box-shadow: var(--shadow-md);
 }
 
 .auth-close {

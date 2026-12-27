@@ -297,6 +297,7 @@ onMounted(load)
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.15s;
 }
 .badge-card:hover {

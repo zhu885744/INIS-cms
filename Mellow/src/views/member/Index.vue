@@ -154,6 +154,7 @@ onMounted(load)
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
 }
 .members-head {
   display: flex;

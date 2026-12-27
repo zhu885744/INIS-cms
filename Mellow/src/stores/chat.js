@@ -463,6 +463,12 @@ export const useChatStore = defineStore('chat', () => {
       return
     }
 
+    // 好友 / 群通知：独立于站内通知，由聊天侧刷新两个入口的未读角标
+    if (payload.type === 'chat-notification') {
+      emitEvent({ type: 'chat-notification', item: payload.data || {} })
+      return
+    }
+
     // 对方正在输入：纯瞬时状态，由页面自己定时清除（这里不维护超时）
     if (payload.type === 'chat_typing') {
       const fromUid = Number(payload.data?.from_uid || 0)

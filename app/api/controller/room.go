@@ -400,6 +400,15 @@ func (this *Room) send(ctx *gin.Context) {
 		"type": "room",
 		"data": message,
 	})
+	// 群聊被 @ 的离线成员补一条群通知（在线成员已有实时提醒）
+	roomName := model.ChatNotifyRoomName(roomId)
+	for _, mentionedUid := range mentionUids {
+		if mentionedUid <= 0 || mentionedUid == uid || socketctrl.IsChatOnline(mentionedUid) {
+			continue
+		}
+		model.SendGroupChatNotify(mentionedUid, uid, model.ChatNotifyTypeRoomMention,
+			"群聊中有人 @ 了你", model.ChatNotifyNickname(uid)+" 在「"+roomName+"」中提到了你", "room", roomId)
+	}
 
 	this.json(ctx, message, facade.Lang(ctx, "发送成功！"), 200)
 }
@@ -589,6 +598,11 @@ func (this *Room) mute(ctx *gin.Context) {
 			"reason":  reason,
 		},
 	})
+	content := "你在群聊「" + model.ChatNotifyRoomName(roomId) + "」中被禁言"
+	if reason != "" {
+		content += "，原因：" + reason
+	}
+	model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomMute, "群聊禁言通知", content, "room", roomId)
 
 	this.json(ctx, gin.H{
 		"uid":    targetUid,
@@ -796,6 +810,12 @@ func (this *Room) join(ctx *gin.Context) {
 				"message": message,
 			},
 		})
+		roomName := model.ChatNotifyRoomName(roomId)
+		content := model.ChatNotifyNickname(uid) + " 申请加入群聊「" + roomName + "」"
+		if message != "" {
+			content += "，验证消息：" + message
+		}
+		model.SendGroupManagersChatNotify(roomId, uid, model.ChatNotifyTypeJoinRequest, "收到入群申请", content)
 	}
 
 	tip := "已加入群聊！"
@@ -858,6 +878,7 @@ func (this *Room) dissolve(ctx *gin.Context) {
 		"type": "room_dissolve",
 		"data": map[string]any{"room_id": roomId, "operator_uid": uid},
 	}
+	roomName := model.ChatNotifyRoomName(roomId)
 	for _, targetUid := range members {
 		item := make(map[string]any, len(payload)+1)
 		for key, value := range payload {
@@ -865,6 +886,10 @@ func (this *Room) dissolve(ctx *gin.Context) {
 		}
 		item["to"] = fmt.Sprintf("user_%d", targetUid)
 		socketctrl.PushPrivate(targetUid, item)
+		if targetUid != uid {
+			model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomDissolve,
+				"群聊已解散", "群聊「"+roomName+"」已被解散", "room", roomId)
+		}
 	}
 
 	this.json(ctx, gin.H{"room_id": roomId}, facade.Lang(ctx, "群聊已解散！"), 200)
@@ -902,6 +927,15 @@ func (this *Room) announce(ctx *gin.Context) {
 		"type": "room_announce",
 		"data": room,
 	})
+	if roomId != model.PublicRoomId {
+		for _, targetUid := range model.RoomMemberUids(roomId) {
+			if targetUid == uid {
+				continue
+			}
+			model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomAnnounce,
+				"群公告已更新", "群聊「"+model.ChatNotifyRoomName(roomId)+"」发布了新公告", "room", roomId)
+		}
+	}
 
 	this.json(ctx, room, facade.Lang(ctx, "公告已发布！"), 200)
 }
@@ -928,6 +962,14 @@ func (this *Room) memberRole(ctx *gin.Context) {
 		"type": "room_member_role",
 		"data": map[string]any{"room_id": roomId, "uid": targetUid, "role": role},
 	})
+	if targetUid != uid {
+		action := "已撤销你的群管理员身份"
+		if role == model.ChatRoomRoleAdmin {
+			action = "已设置你为群管理员"
+		}
+		model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomRole,
+			"群角色变更", "「"+model.ChatNotifyRoomName(roomId)+"」"+action, "room", roomId)
+	}
 
 	this.json(ctx, gin.H{"uid": targetUid, "role": role}, facade.Lang(ctx, "设置成功！"), 200)
 }
@@ -1058,6 +1100,10 @@ func (this *Room) memberAdd(ctx *gin.Context) {
 		"type": "room_member_join",
 		"data": map[string]any{"room_id": roomId, "uid": targetUid, "operator_uid": uid},
 	})
+	if targetUid != uid {
+		model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomInvite,
+			"收到群邀请", model.ChatNotifyNickname(uid)+" 邀请你加入群聊「"+model.ChatNotifyRoomName(roomId)+"」", "room", roomId)
+	}
 
 	this.json(ctx, gin.H{"uid": targetUid}, facade.Lang(ctx, "已邀请加入群聊！"), 200)
 }
@@ -1083,6 +1129,10 @@ func (this *Room) memberRemove(ctx *gin.Context) {
 		"type": "room_member_remove",
 		"data": map[string]any{"room_id": roomId, "uid": targetUid, "operator_uid": uid},
 	})
+	if targetUid != uid {
+		model.SendGroupChatNotify(targetUid, uid, model.ChatNotifyTypeRoomKick,
+			"已被移出群聊", "你已被移出群聊「"+model.ChatNotifyRoomName(roomId)+"」", "room", roomId)
+	}
 
 	this.json(ctx, gin.H{"uid": targetUid}, facade.Lang(ctx, "已移出群聊！"), 200)
 }
@@ -1100,6 +1150,11 @@ func (this *Room) requestHandle(ctx *gin.Context) {
 	requestId := cast.ToInt(this.param(ctx, "request_id", 0))
 	approve := cast.ToBool(this.param(ctx, "approve", false))
 
+	// 审批会把申请置为已处理，先记下申请人 uid 用于回执
+	var applicantUid int
+	facade.DB.Drive().Model(&model.ChatRoomJoinRequests{}).
+		Where("id = ? AND room_id = ?", requestId, roomId).Pluck("uid", &applicantUid)
+
 	if err := model.RoomHandleRequest(roomId, uid, requestId, approve); err != nil {
 		this.json(ctx, nil, facade.Lang(ctx, err.Error()), 400)
 		return
@@ -1110,6 +1165,15 @@ func (this *Room) requestHandle(ctx *gin.Context) {
 			"type": "room_member_join",
 			"data": map[string]any{"room_id": roomId, "uid": 0, "request_id": requestId},
 		})
+	}
+
+	roomName := model.ChatNotifyRoomName(roomId)
+	if approve {
+		model.SendGroupChatNotify(applicantUid, uid, model.ChatNotifyTypeJoinApproved,
+			"入群申请已通过", "你申请加入群聊「"+roomName+"」已通过，现在可以发言了", "room", roomId)
+	} else {
+		model.SendGroupChatNotify(applicantUid, uid, model.ChatNotifyTypeJoinRejected,
+			"入群申请未通过", "你申请加入群聊「"+roomName+"」未通过审核", "room", roomId)
 	}
 
 	this.json(ctx, gin.H{"request_id": requestId, "approve": approve}, facade.Lang(ctx, "处理成功！"), 200)

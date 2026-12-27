@@ -40,6 +40,8 @@ func init() {
 		}
 		BroadcastAll(payload)
 	}
+	// 好友 / 群通知：独立于站内通知的实时提醒，前端据此刷新聊天侧通知角标
+	model.PushChatNotification = PushPrivate
 }
 
 // PushPrivate - 把一条私聊消息推给指定用户（供 API 控制器调用）
@@ -336,5 +338,9 @@ func (this *client) persistPrivate(to string, item map[string]any) (map[string]a
 	// 引用回复：客户端只传被引用消息的 id，内容快照由服务端回查后落库
 	quoteId := cast.ToInt(payload["quote_id"])
 
-	return (&model.ChatMessages{}).Send(sendUid, targetUid, msgType, content, clientMsgId, quoteId)
+	message, err := (&model.ChatMessages{}).Send(sendUid, targetUid, msgType, content, clientMsgId, quoteId)
+	if err == nil {
+		model.SendOfflinePrivateChatNotify(sendUid, targetUid, msgType, content, "user", sendUid, !IsChatOnline(targetUid))
+	}
+	return message, err
 }

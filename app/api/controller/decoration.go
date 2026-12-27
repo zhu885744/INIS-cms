@@ -658,6 +658,26 @@ func (this *Decoration) delete(ctx *gin.Context) {
 		return
 	}
 
+	// 级联清理用户持有记录前先查受影响的用户与装扮名，用于事后通知
+	owned, _ := facade.DB.Model(&[]model.UserDecoration{}).Where("decoration_id IN ?", ids).Select()
+	decoRows, _ := facade.DB.Model(&[]model.Decoration{}).WithTrashed().Where("id IN ?", ids).Select()
+	decoNames := make(map[int]string)
+	for _, row := range decoRows {
+		decoNames[cast.ToInt(row["id"])] = cast.ToString(row["name"])
+	}
+	owners := make(map[int][]string)
+	for _, row := range owned {
+		uid := cast.ToInt(row["uid"])
+		if uid <= 0 {
+			continue
+		}
+		name := decoNames[cast.ToInt(row["decoration_id"])]
+		if name == "" {
+			name = "装扮"
+		}
+		owners[uid] = append(owners[uid], name)
+	}
+
 	if _, err := query.Force().Delete(ids); err != nil {
 		this.json(ctx, nil, facade.Lang(ctx, "删除失败！"), 400)
 		return
@@ -667,6 +687,15 @@ func (this *Decoration) delete(ctx *gin.Context) {
 	_ = facade.DB.Drive().Unscoped().Where("decoration_id IN ?", ids).Delete(&model.UserDecoration{}).Error
 	_ = facade.DB.Drive().Model(&model.Goods{}).Where("decoration_id IN ?", ids).
 		UpdateColumns(map[string]any{"status": model.GoodsStatusOff}).Error
+
+	operatorUid := this.user(ctx).Id
+	for uid, names := range owners {
+		if uid == operatorUid {
+			continue
+		}
+		model.CreateUserNotify(uid, 0, model.NotificationTypeDecoration, "装扮已被下架",
+			"您拥有的装扮「"+strings.Join(names, "、")+"」已由管理员下架并回收，如有疑问请联系管理员。", "decoration", 0)
+	}
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "删除成功！"), 200)
 }

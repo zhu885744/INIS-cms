@@ -685,11 +685,25 @@ func (this *Users) update(ctx *gin.Context) {
 	}
 
 	// 更新用户
-	_, err = facade.DB.Model(&table).WithTrashed().Where("id", params["id"]).Scan(&table).Update(async.Result())
+	changes := async.Result()
+	beforeStatus := table.Status
+	_, err = facade.DB.Model(&table).WithTrashed().Where("id", params["id"]).Scan(&table).Update(changes)
 
 	if err != nil {
 		this.json(ctx, nil, err.Error(), 400)
 		return
+	}
+
+	// 管理员直接改密码 / 改状态绕过 /users/status，补必达的账号安全站内信
+	if root {
+		if _, changed := changes["password"]; changed {
+			model.SendSecurityNotify(table.Id, "登录密码已被管理员重置",
+				"您的账号密码已于 "+model.MailNotifyTime()+" 由管理员重置，请及时登录并修改密码。")
+		}
+		if raw, changed := changes["status"]; changed && cast.ToInt(raw) != beforeStatus {
+			model.SendSecurityNotify(table.Id, "账号状态已变更",
+				"您的账号状态已由管理员调整为「"+userStatusLabel(cast.ToInt(raw))+"」，时间："+model.MailNotifyTime())
+		}
 	}
 
 	// 删除缓存（用户相关缓存均为 user[uid][...] 形式，用标签一次清干净）
@@ -699,6 +713,29 @@ func (this *Users) update(ctx *gin.Context) {
 	this.delCache()
 
 	this.json(ctx, gin.H{"id": table.Id}, facade.Lang(ctx, "更新成功！"), 200)
+}
+
+// phoneTail - 只保留手机号后 4 位，安全通知里不回显完整号码
+func phoneTail(phone string) string {
+	runes := []rune(phone)
+	if len(runes) <= 4 {
+		return phone
+	}
+	return string(runes[len(runes)-4:])
+}
+
+// userStatusLabel - 账号状态中文名（管理员直接改状态的站内信文案用）
+func userStatusLabel(status int) string {
+	switch status {
+	case model.UserStatusNormal:
+		return "正常"
+	case model.UserStatusFrozen:
+		return "冻结"
+	case model.UserStatusAudit:
+		return "待审核"
+	default:
+		return "未知"
+	}
 }
 
 // status 修改用户状态
@@ -1221,6 +1258,10 @@ func (this *Users) email(ctx *gin.Context) {
 		return
 	}
 
+	model.SendSecurityNotify(user.Id, "邮箱已更换",
+		"您的登录邮箱已于 "+model.MailNotifyTime()+" 更换为 "+facade.Comm.MaskEmail(cast.ToString(params["email"]))+"。"+
+			"如非本人操作，请立即联系管理员。")
+
 	// 清资料缓存：邮箱是登录字段，缓存里的用户资料要跟着失效
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
 
@@ -1284,6 +1325,10 @@ func (this *Users) phone(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+
+	model.SendSecurityNotify(user.Id, "手机号已更换",
+		"您的登录手机号已于 "+model.MailNotifyTime()+" 更换，尾号 "+phoneTail(cast.ToString(params["phone"]))+"。"+
+			"如非本人操作，请立即联系管理员。")
 
 	// 清资料缓存：手机号是登录字段，缓存里的用户资料要跟着失效
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
@@ -1944,6 +1989,12 @@ func (this *Users) appeal(ctx *gin.Context) {
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
 	this.delCache()
 
+	// 待审待办：提醒管理员有新的封禁申诉需要处理
+	account, nickname := model.MailNotifyUserIdentity(user.Id)
+	model.NotifyAdmins(user.Id, model.NotificationTypeSystem, "有新的封禁申诉待处理",
+		"申诉人："+nickname+"（"+account+"） · 申诉内容："+truncateSafe(appealContent, 80),
+		"user", user.Id)
+
 	// 审计日志
 	facade.Log.Info(map[string]any{
 		"uid":       user.Id,
@@ -2328,6 +2379,11 @@ func (this *Users) appealPublic(ctx *gin.Context) {
 	// 清除用户缓存
 	facade.Cache.Del(fmt.Sprintf("user[%v]", uid))
 	this.delCache()
+
+	// 待审待办：提醒管理员有新的封禁申诉需要处理
+	model.NotifyAdmins(uid, model.NotificationTypeSystem, "有新的封禁申诉待处理",
+		"申诉人："+account+" · 申诉内容："+truncateSafe(appealContent, 80),
+		"user", uid)
 
 	// 审计日志
 	facade.Log.Info(map[string]any{

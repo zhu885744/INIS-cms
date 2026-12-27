@@ -224,7 +224,7 @@
       v-model:visible="settingsDialog.visible"
       :title="`${settingsPack?.name || '主题'} 设置`"
       icon="bi bi-sliders2"
-      :width="settingsWidth"
+      width="560px"
       :confirm-text="editableFields.length ? '保存设置' : '关闭'"
       :loading="savingSettings"
       @confirm="saveSettings"
@@ -237,23 +237,7 @@
       </div>
       <div v-else class="form-grid">
         <template v-for="field in settingsFields(settingsPack)" :key="field.key || field.label">
-          <div v-if="field.type === 'component'" class="form-item is-component">
-            <label class="form-label">{{ field.label || field.key }}</label>
-            <SiteLayoutForm
-              v-if="field.component === 'sidebar'"
-              :ref="(el) => { sidebarFormRef = el }"
-              sidebar-only
-              embedded
-            />
-            <FloatButtonsForm
-              v-else-if="field.component === 'float-buttons'"
-              :ref="(el) => { floatButtonsFormRef = el }"
-              embedded
-            />
-            <div v-else class="settings-empty">暂不支持的内置编辑器：{{ field.component }}</div>
-            <p v-if="field.hint" class="form-hint">{{ field.hint }}</p>
-          </div>
-          <div v-else-if="field.type === 'link'" class="form-item">
+          <div v-if="field.type === 'link'" class="form-item">
             <button type="button" class="btn" @click="goSettingLink(field.url)">
               <i class="bi bi-box-arrow-up-right" /> {{ field.label }}
             </button>
@@ -322,8 +306,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
-import SiteLayoutForm from '@/components/SiteLayoutForm.vue'
-import FloatButtonsForm from '@/components/FloatButtonsForm.vue'
 import FormInput from '@/components/form/FormInput.vue'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormSelect from '@/components/form/FormSelect.vue'
@@ -368,18 +350,13 @@ const settingsPack = ref(null)
 const settingsDialog = reactive({ visible: false })
 const settingsValues = reactive({})
 const savingSettings = ref(false)
-const sidebarFormRef = ref(null)
-const floatButtonsFormRef = ref(null)
 
 function settingsFields(pack) {
   return Array.isArray(pack?.settings?.fields) ? pack.settings.fields : []
 }
 
 const editableFields = computed(() => settingsFields(settingsPack.value).filter((field) => field.type !== 'link'))
-const componentFields = computed(() => editableFields.value.filter((field) => field.type === 'component'))
 const plainFields = computed(() => editableFields.value.filter((field) => field.type !== 'component'))
-// 内嵌编辑器（如侧边栏画布）需要更宽的弹窗
-const settingsWidth = computed(() => (componentFields.value.length ? '1020px' : '560px'))
 
 function fieldDefault(field) {
   if (field.default !== undefined && field.default !== null) return field.default
@@ -389,8 +366,6 @@ function fieldDefault(field) {
 
 async function openSettings(pack) {
   settingsPack.value = pack
-  sidebarFormRef.value = null
-  floatButtonsFormRef.value = null
   for (const key of Object.keys(settingsValues)) delete settingsValues[key]
   try {
     const config = (await siteStore.load(true)) || {}
@@ -436,14 +411,9 @@ async function saveSettings() {
       })
       savedPlain = true
     }
-    // 内嵌编辑器自己负责保存（如 Mellow 的个性侧边栏 / 悬浮按钮）
-    for (const field of componentFields.value) {
-      if (field.component === 'sidebar') await sidebarFormRef.value?.save()
-      if (field.component === 'float-buttons') await floatButtonsFormRef.value?.save()
-    }
     siteStore.invalidate()
     settingsDialog.visible = false
-    if (savedPlain || !componentFields.value.length) toast.success('主题设置已保存')
+    if (savedPlain) toast.success('主题设置已保存')
   } catch (err) {
     toast.error(err?.msg || '主题设置保存失败')
   } finally {

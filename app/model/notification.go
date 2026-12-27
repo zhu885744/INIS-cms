@@ -395,6 +395,25 @@ func SendAccountNotify(uid int, title, content string) {
 	}
 }
 
+// SendSecurityNotify 账号安全事件的站内通知（系统消息）
+//
+// 覆盖改密 / 重置密码 / 改绑邮箱手机 / 改账号 / OAuth 绑定解绑 / 管理员改状态密码等。
+// 与 SendAccountNotify 一样强制投递、不受邮件开关控制，但 bind_type 用 "security"
+// 以便与封禁类通知区分。任何异常只记日志，不打断主流程。
+func SendSecurityNotify(uid int, title, content string) {
+	defer func() {
+		if r := recover(); r != nil {
+			facade.Log.Error(map[string]any{"error": r, "uid": uid}, "发送账号安全站内通知时发生panic")
+		}
+	}()
+	if uid <= 0 || utils.Is.Empty(title) {
+		return
+	}
+	if _, err := (&Notification{}).CreateNotification(uid, 0, NotificationTypeSystem, title, content, "security", 0); err != nil {
+		facade.Log.Warn(map[string]any{"uid": uid, "error": err.Error()}, "账号安全站内通知发送失败")
+	}
+}
+
 // NotifyAdmins 给所有超级管理员发站内信（「有新的动态待审核」这类提醒运营者的场景）
 //
 // 与邮件通道的区别：
@@ -775,6 +794,8 @@ func (this *Notification) GetNotifications(uid int, typ string, isRead int, page
 	// 可见范围：自己的通知 + 广播通知；广播按 notification_reads 过滤掉「该用户已隐藏」的
 	common := "FROM inis_notification n " +
 		"LEFT JOIN inis_notification_read nr ON nr.notification_id = n.id AND nr.uid = ? " +
+		// 带出触发用户的公开昵称，避免前台只能显示内部 ID；账号等登录凭据不对外暴露
+		"LEFT JOIN inis_users u ON u.id = n.from_uid " +
 		"WHERE (n.uid = ? OR n.uid = 0)" + broadcastAlive +
 		" AND (n.uid != 0 OR nr.id IS NULL OR nr.is_deleted = 0)"
 
@@ -795,6 +816,7 @@ func (this *Notification) GetNotifications(uid int, typ string, isRead int, page
 	// 这里直接使用 Drive().Raw().Scan() 执行原生 SQL，与上方 count 查询的写法保持一致。
 	fields := "SELECT n.id, n.uid, n.from_uid, n.type, n.title, n.content, n.bind_id, n.bind_type, " +
 		"CASE WHEN n.uid = 0 THEN COALESCE(nr.is_read, 0) ELSE n.is_read END AS is_read, " +
+		"u.nickname AS from_nickname, " +
 		"n.`json`, n.`text`, n.create_time, n.update_time, n.delete_time "
 
 	offset := max(0, (page-1)*limit)

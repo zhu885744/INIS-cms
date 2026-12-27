@@ -207,7 +207,9 @@ const routes = [
       { path: 'posts', name: 'manage-posts', component: () => import('@/views/manage/Posts.vue'), meta: { title: '我的文章' } },
       { path: 'posts/write', name: 'manage-post-write', component: () => import('@/views/manage/PostWrite.vue'), meta: { title: '写文章' } },
       { path: 'posts/edit/:id', name: 'manage-post-edit', component: () => import('@/views/manage/PostWrite.vue'), meta: { title: '编辑文章' } },
-      { path: 'links', name: 'manage-links', component: () => import('@/views/manage/Links.vue'), meta: { title: '友链管理' } }
+      { path: 'links', name: 'manage-links', component: () => import('@/views/manage/Links.vue'), meta: { title: '友链管理' } },
+      // 站点功能设置（侧边栏 / 悬浮按钮）：已内置在 Mellow，不再依赖后台主题设置
+      { path: 'functions', name: 'manage-functions', component: () => import('@/views/functions.vue'), meta: { title: '站点功能设置' } }
     ]
   },
   // 认证统一使用 <AuthDialog /> 弹窗；/auth/* 是 admin 提供的系统页，

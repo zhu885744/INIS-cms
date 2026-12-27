@@ -723,8 +723,8 @@ func notifyMomentsAudit(uid, bindId int, content string, audit int, reason strin
 		lines = append(lines, "驳回原因："+reason)
 	}
 
-	// 站内信正文：驳回原因放最前面（消息列表内容区只有 2 行高度，原因比时间更需要被看到）
-	notifyContent := "时间：" + now
+	// 站内信正文：带上动态摘要（动态没有标题），驳回原因放最前面
+	notifyContent := "动态：" + summary + " · 时间：" + now
 	if audit == 2 && reason != "" {
 		notifyContent = "驳回原因：" + reason + " · " + notifyContent
 	}
@@ -746,6 +746,15 @@ func notifyMomentsAudit(uid, bindId int, content string, audit int, reason strin
 		title := "您的动态「" + summary + "」审核未通过"
 		model.MailNotifyUser(uid, "moments.rejected", title, lines...)
 		model.CreateUserNotify(uid, 0, model.NotificationTypeMoments, title, notifyContent, "moments", bindId)
+	case 3:
+		adminTitle := "您有新的动态「" + summary + "」待复审"
+		account, nickname := model.MailNotifyUserIdentity(uid)
+		model.MailNotifyAdmin("moments.pending", adminTitle, append(model.MailNotifyUserInfo(uid), lines...)...)
+		model.NotifyAdmins(uid, model.NotificationTypeMoments, adminTitle,
+			"作者："+nickname+"（"+account+"） · "+notifyContent, "moments", bindId)
+		authorTitle := "您的动态「" + summary + "」已进入复审"
+		model.MailNotifyUser(uid, "moments.reviewing", authorTitle, lines...)
+		model.CreateUserNotify(uid, 0, model.NotificationTypeMoments, authorTitle, notifyContent, "moments", bindId)
 	}
 }
 
@@ -910,6 +919,7 @@ func (this *Moments) remove(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "删除失败！"), 400)
 		return
 	}
+	notifyAdminDeletedContent("moment", ids, this.user(ctx).Id, false)
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "删除成功！"), 200)
 }
@@ -942,6 +952,7 @@ func (this *Moments) delete(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "删除失败！"), 400)
 		return
 	}
+	notifyAdminDeletedContent("moment", ids, this.user(ctx).Id, true)
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "删除成功！"), 200)
 }

@@ -1816,6 +1816,7 @@ func (this *Attachment) delete(ctx *gin.Context) {
 		"file_deleted": len(deleted),
 		"file_failed":  len(failedFiles),
 	}, "物理删除附件")
+	notifyAttachmentPurged(items, successIds, this.meta.user(ctx).Id)
 
 	if len(failedIds) == 0 {
 		this.json(ctx, gin.H{
@@ -1835,6 +1836,44 @@ func (this *Attachment) delete(ctx *gin.Context) {
 		"file_deleted": len(deleted),
 		"file_failed":  len(failedFiles),
 	}, facade.Lang(ctx, "部分删除成功！"), 207)
+}
+
+// notifyAttachmentPurged - 超管彻底删除他人附件 / 清空回收站后给上传者发站内信
+// 只针对本次确实删除成功的记录，按上传者聚合文件名，避免刷屏。
+func notifyAttachmentPurged(items []map[string]any, okIds []any, operatorUid int) {
+	if len(okIds) == 0 || operatorUid <= 0 {
+		return
+	}
+	okSet := make(map[int]bool, len(okIds))
+	for _, raw := range okIds {
+		if id := cast.ToInt(raw); id > 0 {
+			okSet[id] = true
+		}
+	}
+	byUid := map[int][]string{}
+	for _, item := range items {
+		id := cast.ToInt(item["id"])
+		if !okSet[id] {
+			continue
+		}
+		uid := cast.ToInt(item["uploader_id"])
+		if uid <= 0 || uid == operatorUid {
+			continue
+		}
+		name := cast.ToString(item["original_name"])
+		if name == "" {
+			name = "#" + cast.ToString(id)
+		}
+		runes := []rune(name)
+		if len(runes) > 30 {
+			name = string(runes[:30]) + "…"
+		}
+		byUid[uid] = append(byUid[uid], name)
+	}
+	for uid, names := range byUid {
+		model.CreateUserNotify(uid, 0, model.NotificationTypeSystem, "附件已被管理员删除",
+			"您上传的附件「"+strings.Join(names, "、")+"」已由管理员彻底删除，如有疑问请联系管理员。", "attachment", 0)
+	}
 }
 
 // pathsAllDeleted 判断某个记录的文件是否都已从存储删除（没有文件时视为成功）
@@ -1930,6 +1969,7 @@ func (this *Attachment) clear(ctx *gin.Context) {
 		"file_deleted": len(deleted),
 		"file_failed":  len(failedFiles),
 	}, "清空回收站附件")
+	notifyAttachmentPurged(items, okIds, this.meta.user(ctx).Id)
 
 	data := gin.H{
 		"ids":          okIds,

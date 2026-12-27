@@ -72,6 +72,7 @@ onMounted(async () => {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
   text-align: center;
 }
 .oauth-finish-card h2 {

@@ -71,6 +71,7 @@ const commentAllow = computed(() => Number(props.page?.result?.comment?.allow ??
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 .gb-hero::after {
   content: '';
@@ -146,6 +147,7 @@ const commentAllow = computed(() => Number(props.page?.result?.comment?.allow ??
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 .gb-head {
   display: flex;

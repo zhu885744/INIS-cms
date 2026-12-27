@@ -476,6 +476,10 @@ func notifyCloudAudit(bindType string, id int, status int, reason string) {
 		content = "内容：" + title + " · " + content
 	}
 	CreateUserNotify(uid, 0, typ, titleText, content, bind, id)
+	// 已通过内容被机审判 review 改回待审时，必须提醒管理员复核，否则内容会一直下架无人处理
+	account, nickname := MailNotifyUserIdentity(uid)
+	NotifyAdmins(uid, typ, "有"+label+"被机审打回待复核",
+		"作者："+nickname+"（"+account+"） · "+content, bind, id)
 }
 
 // SubmitCloudChatAudit - 私信 / 群聊的云端审核（异步）

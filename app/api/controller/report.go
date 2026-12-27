@@ -341,7 +341,15 @@ func (this *Report) handle(ctx *gin.Context) {
 
 	removeContent := false
 	if status == model.ReportHandled && cast.ToBool(params["remove_content"]) {
+		targetUid := reportedContentUid(cast.ToString(record["target_type"]), cast.ToInt(record["target_id"]))
 		removeContent = this.removeReportedContent(cast.ToString(record["target_type"]), cast.ToInt(record["target_id"]))
+		if removeContent && targetUid > 0 {
+			label := model.ReportTargetText(cast.ToString(record["target_type"]))
+			reasonText := model.ReportReasonText(cast.ToString(record["reason"]))
+			content := "您的" + label + "因被举报（" + reasonText + "）已被移除，可在回收站查看或联系管理员申诉"
+			model.CreateUserNotify(targetUid, 0, model.NotificationTypeSystem,
+				"内容已被移除", content, reportBindType(cast.ToString(record["target_type"])), cast.ToInt(record["target_id"]))
+		}
 	}
 
 	// 审计留痕用 0/1（不是 bool，前端与旧数据都是数字口径）
@@ -378,6 +386,9 @@ func (this *Report) handle(ctx *gin.Context) {
 
 			title := "你的举报已处理"
 			content := "类型：" + targetText + " · 结果：" + model.ReportStatusText(status)
+			if snapshot := cast.ToString(record["snapshot"]); snapshot != "" {
+				content += " · 内容：" + truncateSafe(snapshot, 60)
+			}
 			if removeContent {
 				content += " · 相关内容已被移除"
 			}
@@ -546,6 +557,43 @@ func (this *Report) reportImageList(value string) []string {
 	}
 
 	return list
+}
+
+// reportedContentUid - 删除前取被举报内容的作者 uid（避免依赖举报单里的快照字段）
+func reportedContentUid(targetType string, targetId int) int {
+	if targetId <= 0 {
+		return 0
+	}
+	var row map[string]any
+	var err error
+	switch targetType {
+	case "moment":
+		row, err = facade.DB.Model(&model.Moments{}).Find(targetId)
+	case "article":
+		row, err = facade.DB.Model(&model.Article{}).Find(targetId)
+	case "comment":
+		row, err = facade.DB.Model(&model.Comment{}).Find(targetId)
+	default:
+		return 0
+	}
+	if err != nil {
+		return 0
+	}
+	return cast.ToInt(row["uid"])
+}
+
+// reportBindType - 举报目标类型 → 消息中心跳转用的 bind_type
+func reportBindType(targetType string) string {
+	switch targetType {
+	case "article":
+		return "article"
+	case "moment":
+		return "moments"
+	case "comment":
+		return "comment"
+	default:
+		return ""
+	}
 }
 
 // removeReportedContent - 处理举报时移除被举报内容（软删除，可在回收站恢复）

@@ -406,6 +406,11 @@ func RenewBadge(uid, badgeId, days int) (result facade.H, err error) {
 
 	// 我的勋章带缓存（BadgeProgress），续期后必须失效，否则页面还是「已过期」
 	delBadgeCache(uid)
+	// 续期扣了积分却没有任何回执：补一条必达站内信
+	CreateUserNotify(uid, 0, NotificationTypeBadge, "勋章续期成功",
+		"勋章「"+cast.ToString(result["name"])+"」已续期 "+RenewDurationText(cast.ToInt(result["days"]))+
+			" · 消耗积分 "+cast.ToString(result["price"])+" · 剩余积分 "+cast.ToString(result["integral"]),
+		"badge", badgeId)
 
 	return result, nil
 }
@@ -491,6 +496,11 @@ func RenewDecoration(uid, decorationId, days int) (result facade.H, err error) {
 	if err != nil {
 		return nil, err
 	}
+
+	CreateUserNotify(uid, 0, NotificationTypeDecoration, "装扮续期成功",
+		"装扮「"+cast.ToString(result["name"])+"」已续期 "+RenewDurationText(cast.ToInt(result["days"]))+
+			" · 消耗积分 "+cast.ToString(result["price"])+" · 剩余积分 "+cast.ToString(result["integral"]),
+		"decoration", decorationId)
 
 	return result, nil
 }

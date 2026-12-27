@@ -58,7 +58,7 @@
             </button>
           </div>
 
-          <!-- ============ 网站设置（站点信息 / 备案 / 协议 / 悬浮按钮）============ -->
+          <!-- ============ 网站设置（站点信息 / 备案 / 协议）============ -->
           <SiteSettingsForm v-if="tab === 'site'" />
           <!-- 菜单设置：多菜单组 / 菜单项 / 主菜单（兼容旧 custom_menus） -->
           <SiteMenuForm v-else-if="tab === 'siteLayout'" />

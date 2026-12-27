@@ -707,7 +707,7 @@ onMounted(load)
     box-shadow: 0 0 0 2px var(--warning), 0 0 12px color-mix(in srgb, var(--warning) 45%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 75%, var(--warning-contrast, #fff)), 0 0 26px color-mix(in srgb, var(--warning) 80%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 75%, var(--warning-contrast)), 0 0 26px color-mix(in srgb, var(--warning) 80%, transparent);
   }
 }
 .reward-enter-active,

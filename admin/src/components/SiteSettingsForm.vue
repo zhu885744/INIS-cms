@@ -224,7 +224,7 @@ async function getGlobalConfig() {
         user_agreement_content: config.auth_dialog_agreement?.user_agreement_content || base.auth_dialog_agreement.user_agreement_content,
         privacy_agreement_content: config.auth_dialog_agreement?.privacy_agreement_content || base.auth_dialog_agreement.privacy_agreement_content
       }
-      // 悬浮按钮 / 导航菜单 / 个性侧边栏由主题设置、SiteMenuForm、SiteLayoutForm 各自管理，
+      // 悬浮按钮 / 个性侧边栏已内置在 Mellow 的 /manage/functions，导航菜单由 SiteMenuForm 管理，
       // 本表单不再读写，保存时靠各 key 的原始数据合并原样保留
     }
   } catch {

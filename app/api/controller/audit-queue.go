@@ -335,6 +335,8 @@ func (this *AuditQueue) review(ctx *gin.Context) {
 
 	// 回写内容表：通过时清空原因，驳回 / 转复审时写原因（复用机审的同一套口径）
 	model.AuditApplyStatus(targetType, targetId, toStatus, reason)
+	// 通知作者审核结果（通过时补发 @ 提及），与前台编辑审核保持一致
+	notifyAuditResolved(targetType, targetId, uid, fromStatus, toStatus, reason)
 
 	this.json(ctx, gin.H{
 		"id":          record.Id,

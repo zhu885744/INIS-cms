@@ -769,6 +769,9 @@ func (this *Goods) orderStatus(ctx *gin.Context) {
 			"退还积分："+cast.ToString(order.Refund),
 			"时间："+model.MailNotifyTime(),
 		)
+		model.CreateUserNotify(order.Uid, 0, model.NotificationTypeSystem, "订单已取消并退还积分",
+			"商品："+order.GoodsTitle+" · 订单号："+order.OrderNo+" · 退还积分："+cast.ToString(order.Refund),
+			"order", order.Id)
 
 		this.json(ctx, gin.H{"id": orderId, "status": status}, facade.Lang(ctx, "订单已取消并退还积分！"), 200)
 		return
@@ -788,16 +791,28 @@ func (this *Goods) orderStatus(ctx *gin.Context) {
 		return
 	}
 
-	// 发货：通知买家（开关见「系统设置 → 邮件通知」的 order.shipped）
-	if status == model.OrderStatusShipped {
+	// 发货 / 完成：通知买家（邮件受场景开关控制，站内信必达）
+	if status == model.OrderStatusShipped || status == model.OrderStatusCompleted {
 		order, _ := facade.DB.Model(&model.GoodsOrder{}).Find(orderId)
 		if !utils.Is.Empty(order) {
-			go model.MailNotifyUser(cast.ToInt(order["uid"]), "order.shipped", "您的订单已发货",
+			uid := cast.ToInt(order["uid"])
+			title := "您的订单已完成"
+			mailScene := "order.completed"
+			if status == model.OrderStatusShipped {
+				title = "您的订单已发货"
+				mailScene = "order.shipped"
+			}
+			content := "商品：" + cast.ToString(order["goods_title"]) + " · 订单号：" + cast.ToString(order["order_no"])
+			if status == model.OrderStatusShipped && !utils.Is.Empty(logistics) {
+				content += " · 物流：" + logistics
+			}
+			go model.MailNotifyUser(uid, mailScene, title,
 				"商品："+cast.ToString(order["goods_title"]),
 				"订单号："+cast.ToString(order["order_no"]),
 				"物流："+logistics,
 				"时间："+model.MailNotifyTime(),
 			)
+			model.CreateUserNotify(uid, 0, model.NotificationTypeSystem, title, content, "order", orderId)
 		}
 	}
 
@@ -824,6 +839,9 @@ func (this *Goods) cancelOrder(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 202)
 		return
 	}
+	model.CreateUserNotify(order.Uid, 0, model.NotificationTypeSystem, "订单已取消",
+		"订单号："+order.OrderNo+" · 商品："+order.GoodsTitle+" · 退还积分："+cast.ToString(order.Refund),
+		"order", order.Id)
 
 	this.json(ctx, gin.H{
 		"id":       order.Id,
@@ -877,6 +895,9 @@ func (this *Goods) buy(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 202)
 		return
 	}
+	model.CreateUserNotify(user.Id, 0, model.NotificationTypeSystem, "下单成功",
+		"商品："+order.GoodsTitle+" · 订单号："+order.OrderNo+" · 消耗积分："+cast.ToString(order.Price),
+		"order", order.Id)
 
 	// 返回限购剩余，便于前端即时刷新按钮状态
 	limitRemain := -1

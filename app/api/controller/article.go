@@ -1033,6 +1033,7 @@ func (this *Article) remove(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "删除失败！"), 400)
 		return
 	}
+	notifyAdminDeletedContent("article", ids, this.user(ctx).Id, false)
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "删除成功！"), 200)
 }
@@ -1064,6 +1065,7 @@ func (this *Article) delete(ctx *gin.Context) {
 		this.json(ctx, nil, facade.Lang(ctx, "删除失败！"), 400)
 		return
 	}
+	notifyAdminDeletedContent("article", ids, this.user(ctx).Id, true)
 
 	this.json(ctx, gin.H{"ids": ids}, facade.Lang(ctx, "删除成功！"), 200)
 }

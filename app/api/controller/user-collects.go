@@ -335,6 +335,7 @@ func (this *UserCollects) create(ctx *gin.Context) {
 		this.json(ctx, nil, err.Error(), 400)
 		return
 	}
+	go notifyCollectCreated(uid, table.TargetType, table.TargetId)
 
 	this.json(ctx, gin.H{"id": table.Id}, facade.Lang(ctx, "创建成功！"), 200)
 }
@@ -654,12 +655,21 @@ func (this *UserCollects) collect(ctx *gin.Context) {
 	}()
 
 	// 创建收藏通知
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				facade.Log.Error(map[string]any{"error": r}, "创建收藏通知协程发生错误")
-			}
-		}()
+	go notifyCollectCreated(uid, targetType, targetId)
+
+	this.json(ctx, gin.H{
+		"target_type": targetType,
+		"target_id":   targetId,
+	}, facade.Lang(ctx, "收藏成功！"), 200)
+}
+
+// notifyCollectCreated - 收藏后的通知（collect 与通用 create 共用）
+func notifyCollectCreated(uid int, targetType string, targetId int) {
+	defer func() {
+		if r := recover(); r != nil {
+			facade.Log.Error(map[string]any{"error": r}, "创建收藏通知协程发生错误")
+		}
+	}()
 
 		var authorId int
 		var title, content string
@@ -717,15 +727,9 @@ func (this *UserCollects) collect(ctx *gin.Context) {
 			notifTitle = "获得新收藏"
 		}
 
-		_, _ = (&model.Notification{}).CreateAggregateNotification(
-			authorId, uid, "collect", notifTitle, action, target, targetType, targetId, fromNickname,
-		)
-	}()
-
-	this.json(ctx, gin.H{
-		"target_type": targetType,
-		"target_id":   targetId,
-	}, facade.Lang(ctx, "收藏成功！"), 200)
+	_, _ = (&model.Notification{}).CreateAggregateNotification(
+		authorId, uid, "collect", notifTitle, action, target, targetType, targetId, fromNickname,
+	)
 }
 
 func (this *UserCollects) uncollect(ctx *gin.Context) {

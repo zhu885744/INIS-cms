@@ -52,6 +52,18 @@
           <i class="bi bi-link-45deg" />
           <span class="manage-nav-text">友链管理</span>
         </RouterLink>
+
+        <template v-if="isSiteAdmin">
+          <div class="manage-nav-group">站点</div>
+          <RouterLink
+            to="/manage/functions"
+            class="manage-nav-item"
+            :class="{ 'is-active': isFunctions }"
+          >
+            <i class="bi bi-sliders2" />
+            <span class="manage-nav-text">功能设置</span>
+          </RouterLink>
+        </template>
       </nav>
 
       <div class="manage-sidebar-footer">
@@ -124,6 +136,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
+import { isAdmin } from '@/utils/helper'
 
 const defaultAvatar = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="%23e8e6dd"/><text x="50%25" y="55%25" text-anchor="middle" font-size="36" fill="%238a8a82" font-family="serif">用</text></svg>'
 
@@ -138,13 +151,16 @@ const isWrite = computed(() => /^\/manage\/posts\/(write|edit)/.test(route.path)
 const isPosts = computed(() => route.path === '/manage/posts')
 const isMoments = computed(() => route.path.startsWith('/manage/moments'))
 const isLinks = computed(() => route.path.startsWith('/manage/links'))
+const isFunctions = computed(() => route.path.startsWith('/manage/functions'))
 const isOverview = computed(() => route.path === '/manage' || route.path === '/manage/')
+const isSiteAdmin = computed(() => isAdmin(user.value))
 
 const currentTitle = computed(() => {
   if (isWrite.value) return '写文章'
   if (isPosts.value) return '我的文章'
   if (isMoments.value) return '我的动态'
   if (isLinks.value) return '友链管理'
+  if (isFunctions.value) return '站点功能设置'
   return '创作中心'
 })
 
@@ -313,6 +329,7 @@ onUnmounted(() => {
   padding: 0 20px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 .manage-toggle {
   display: none;

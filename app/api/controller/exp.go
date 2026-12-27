@@ -908,6 +908,16 @@ func (this *EXP) give(ctx *gin.Context) {
 	// 更新用户表的经验值
 	_, _ = facade.DB.Model(&model.Users{}).Where("id", targetUid).Inc("exp", value)
 
+	// 与管理员调整积分（IntegralGiveNotify）保持一致：经验变动必须有站内回执
+	balance := cast.ToInt(userItem["exp"]) + value
+	action := "发放"
+	if value < 0 {
+		action = "扣除"
+	}
+	model.CreateUserNotify(targetUid, 0, model.NotificationTypeSystem, "经验值变动",
+		"管理员为您"+action+"了 "+cast.ToString(utils.Ternary(value > 0, value, -value))+" 点经验值（当前经验："+cast.ToString(balance)+"）"+
+			utils.Ternary(utils.Is.Empty(table.Description), "", " · 说明："+table.Description), "exp", 0)
+
 	// 根据操作类型返回不同消息
 	if value > 0 {
 		this.json(ctx, gin.H{"id": table.Id, "value": value}, facade.Lang(ctx, "发放成功！"), 200)

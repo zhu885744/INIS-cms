@@ -312,7 +312,7 @@ watch(
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow, 0 18px 48px rgba(0, 0, 0, 0.2));
+  box-shadow: var(--shadow);
 }
 
 .dg-head {

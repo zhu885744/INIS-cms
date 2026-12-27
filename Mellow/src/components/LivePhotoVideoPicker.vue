@@ -247,7 +247,7 @@ function onLibrarySelect(urls = []) {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm, 8px);
   background: var(--bg-card, #fff);
-  box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.16));
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   gap: 2px;

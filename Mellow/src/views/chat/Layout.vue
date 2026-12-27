@@ -186,16 +186,18 @@
             </button>
           </li>
 
-          <!-- 通知入口：功能尚未上线，点击统一提示 -->
-          <li class="ct-notice" role="button" tabindex="0" @click="notifyDeveloping" @keydown.enter="notifyDeveloping">
+          <!-- 通知入口：好友通知 / 群通知（独立聊天通知控制器） -->
+          <li class="ct-notice" role="button" tabindex="0" @click="openNotify('friend')" @keydown.enter="openNotify('friend')">
             <span class="ct-notice-label">好友通知</span>
             <span class="ct-notice-right">
+              <em v-if="notifyUnread.friend" class="ct-badge">{{ notifyUnread.friend > 99 ? '99+' : notifyUnread.friend }}</em>
               <i class="bi bi-chevron-right" aria-hidden="true" />
             </span>
           </li>
-          <li class="ct-notice" role="button" tabindex="0" @click="notifyDeveloping" @keydown.enter="notifyDeveloping">
+          <li class="ct-notice" role="button" tabindex="0" @click="openNotify('group')" @keydown.enter="openNotify('group')">
             <span class="ct-notice-label">群通知</span>
             <span class="ct-notice-right">
+              <em v-if="notifyUnread.group" class="ct-badge">{{ notifyUnread.group > 99 ? '99+' : notifyUnread.group }}</em>
               <i class="bi bi-chevron-right" aria-hidden="true" />
             </span>
           </li>
@@ -416,6 +418,13 @@
 
     <!-- ==================== 添加好友（搜索用户 + 关注） ==================== -->
     <AddFriendDialog v-model:visible="addFriendOpen" @changed="loadFriends" />
+
+    <!-- ==================== 好友通知 / 群通知 ==================== -->
+    <ChatNotificationDialog
+      v-model:visible="notifyOpen"
+      v-model:kind="notifyKind"
+      @changed="loadNotifyUnread"
+    />
   </div>
 </template>
 
@@ -427,9 +436,11 @@ import FormSelect from '@/components/form/FormSelect.vue'
 import DiscoverDialog from '@/components/room/DiscoverDialog.vue'
 import FriendManagerDialog from '@/components/user/FriendManagerDialog.vue'
 import AddFriendDialog from '@/components/user/AddFriendDialog.vue'
+import ChatNotificationDialog from '@/components/chat/ChatNotificationDialog.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listChatConversations, listChatFriends } from '@/api/chat'
+import { getChatNotificationUnread } from '@/api/chatNotification'
 import { createRoom, listRooms } from '@/api/room'
 import { useChatStore } from '@/stores/chat'
 import { useUserStore } from '@/stores/user'
@@ -487,6 +498,10 @@ const friendManagerOpen = ref(false)
 // 「+」下拉菜单与「添加好友」弹窗
 const plusMenuOpen = ref(false)
 const addFriendOpen = ref(false)
+// 好友通知 / 群通知
+const notifyOpen = ref(false)
+const notifyKind = ref('friend')
+const notifyUnread = ref({ friend: 0, group: 0 })
 
 // 系统级桌面通知：与私信页共用同一个 composable（权限申请必须在点击栈里，
 // 偏好仍落 chat store 的 alert.desktop，存本机）
@@ -651,9 +666,24 @@ function toggleGroup(key) {
   expanded.value = { ...expanded.value, [key]: !expanded.value[key] }
 }
 
-/** 好友通知 / 群通知：功能未上线，点一下给出明确提示 */
-function notifyDeveloping() {
-  toast.info('功能开发中，敬请期待')
+async function loadNotifyUnread() {
+  if (!userStore.isLogged) return
+  try {
+    const res = await getChatNotificationUnread()
+    if (res?.code !== 200) return
+    notifyUnread.value = {
+      friend: Number(res.data?.friend) || 0,
+      group: Number(res.data?.group) || 0
+    }
+  } catch {
+    /* 错误已由 request.js 提示 */
+  }
+}
+
+/** 好友通知 / 群通知：打开独立弹窗并重置当前分类的未读 */
+function openNotify(kind) {
+  notifyKind.value = kind === 'group' ? 'group' : 'friend'
+  notifyOpen.value = true
 }
 
 /** 「+」下拉：新建群聊 */
@@ -769,6 +799,7 @@ async function submit() {
 }
 
 let unwatchEvent = null
+let unsubscribeEvent = null
 let refreshTimer = null
 let incomingTimer = null
 let fallbackTimer = null
@@ -824,6 +855,10 @@ onMounted(() => {
   chatStore.start()
   loadAll()
   loadFriends()
+  loadNotifyUnread()
+  unsubscribeEvent = chatStore.onEvent((event) => {
+    if (event?.type === 'chat-notification') loadNotifyUnread()
+  })
   syncFallback()
 
   unwatchEvent = router.afterEach((to, from) => {
@@ -875,6 +910,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (unwatchEvent) unwatchEvent()
+  if (unsubscribeEvent) unsubscribeEvent()
   clearTimeout(refreshTimer)
   clearTimeout(incomingTimer)
   stopFallback()

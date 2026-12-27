@@ -116,6 +116,8 @@ func InitTable() {
 		{"ChatRoomMutes", InitChatRoomMutes},
 		{"Notification", InitNotification},
 		{"NotificationRead", InitNotificationRead},
+		// 聊天通知（好友 / 群通知）：独立于站内通知，走 chat-notification 控制器
+		{"ChatNotification", InitChatNotification},
 		{"Integral", InitIntegral},
 		// 积分打赏记录（依赖 Users / Integral 两套表）
 		{"Tip", InitTip},
