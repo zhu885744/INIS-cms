@@ -121,6 +121,10 @@ const HUB_TABS = {
     { label: '复审工作台', to: '/admin/security/audit-queue', icon: 'bi bi-clipboard-check' },
     { label: 'Webhook', to: '/admin/security/webhooks', icon: 'bi bi-webhook' },
     { label: '备份与迁移', to: '/admin/security/backup', icon: 'bi bi-archive' }
+  ],
+  logs: [
+    { label: '系统日志', to: '/admin/logs', icon: 'bi bi-file-earmark-code' },
+    { label: 'MCP 调用日志', to: '/admin/logs/mcp', icon: 'bi bi-robot' }
   ]
 }
 

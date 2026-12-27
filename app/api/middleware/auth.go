@@ -206,6 +206,31 @@ func authenticateToken(token, scope string) (map[string]any, error) {
 	return user, nil
 }
 
+// AuthenticateToken - 校验登录会话并取回用户资料（供 MCP 等内置入口复用）
+// 与站内 Auth() 使用完全相同的会话、密码哈希与冻结/封禁校验口径。
+func AuthenticateToken(token, scope string) (map[string]any, error) {
+	return authenticateToken(token, scope)
+}
+
+// AuthenticateUser - 校验用户状态并取回用户资料（供 API 密钥绑定的服务账号使用）
+func AuthenticateUser(uid int, valid ...int64) (map[string]any, error) {
+	if uid <= 0 {
+		return nil, fmt.Errorf("用户不存在！")
+	}
+	ttl := int64(0)
+	if len(valid) > 0 {
+		ttl = valid[0]
+	}
+	user, err := getUserInfoWithCache(uid, ttl)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateUserStatus(user); err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
 // Auth - 登录凭证校验中间件（容错模式）
 //
 // 语义设计：本中间件只负责「身份识别」，不负责「访问控制」。

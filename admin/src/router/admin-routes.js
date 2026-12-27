@@ -230,8 +230,17 @@ export default [
         ]
       },
       // ==================== 查看日志 ====================
-      // 日志解析：只读查看 runtime/ 下的系统日志与通知日志（后端 app/api/controller/log.go）
-      { path: 'logs', name: 'admin-logs', component: () => import('@/views/Logs.vue'), meta: { title: '日志' } },
+      // 系统日志（runtime/ 下的文本日志）+ MCP 调用日志（结构化落库，app/api/controller/mcp-log.go）
+      {
+        path: 'logs',
+        component: () => import('@/views/AdminHub.vue'),
+        props: { section: 'logs' },
+        meta: { title: '日志' },
+        children: [
+          { path: '', name: 'admin-logs', component: () => import('@/views/Logs.vue'), meta: { title: '查看日志' } },
+          { path: 'mcp', name: 'admin-logs-mcp', component: () => import('@/views/McpLogs.vue'), meta: { title: 'MCP 调用日志' } }
+        ]
+      },
 
       // ==================== 旧地址兼容 ====================
       // 菜单合并（37 → 15）后，老书签 / 站内历史链接仍按原路径访问，这里统一重定向到新位置

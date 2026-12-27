@@ -629,6 +629,12 @@ func permModule() map[string][]string {
 }
 
 // createAuthRules - 生成规则
+// AuthRuleCatalog - 返回全部 API 权限规则清单（纯内存生成，不依赖数据库）
+// MCP 的 site_api_catalog 工具据此向模型暴露每个控制器可用的 method / action 与中文名称。
+func AuthRuleCatalog() []AuthRules {
+	return createAuthRules()
+}
+
 func createAuthRules() (result []AuthRules) {
 
 	batch := map[string]map[string][]string{
@@ -653,6 +659,18 @@ func createAuthRules() (result []AuthRules) {
 				"path=dates&name=日志日期列表&type=default",
 				"path=files&name=日志文件列表&type=default",
 				"path=read&name=解析并读取日志&type=default",
+			},
+		},
+		"mcp-log": {
+			// MCP 工具调用日志（后台「查看日志」子页）：读写都需权限点
+			"GET": {
+				"path=all&type=default&name=MCP调用日志列表",
+				"path=count&type=default&name=MCP调用日志数量",
+				"path=stats&type=default&name=MCP调用日志统计",
+			},
+			"DELETE": {
+				"path=remove&type=default&name=删除MCP调用日志",
+				"path=clear&type=default&name=清空MCP调用日志",
 			},
 		},
 		"stats": {
@@ -1608,6 +1626,7 @@ func createAuthRules() (result []AuthRules) {
 		"theme":              "【主题 API】",
 		"toml":               "【服务配置 API】",
 		"log":                "【日志 API】",
+		"mcp-log":            "【MCP日志 API】",
 		"stats":              "【统计 API】",
 		"ip-black":           "【IP黑名单 API】",
 		"ip-white":           "【IP白名单 API】",

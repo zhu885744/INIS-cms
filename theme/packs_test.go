@@ -342,16 +342,14 @@ func TestActivePackInfo(t *testing.T) {
 	}
 }
 
-// TestThemeSettingsInPack - 主题设置 schema 从清单下发，内置主题提供侧栏与悬浮按钮入口
+// TestThemeSettingsInPack - 主题设置 schema 从清单下发，侧栏与悬浮按钮已内置 Mellow，不再由内置主题包提供
 func TestThemeSettingsInPack(t *testing.T) {
 	chdirTemp(t)
 	markInstalled(t)
 
 	builtin := ListPacks()[0]
-	if builtin.Settings == nil || len(builtin.Settings.Fields) != 2 ||
-		builtin.Settings.Fields[0].Type != "component" || builtin.Settings.Fields[0].Component != "sidebar" ||
-		builtin.Settings.Fields[1].Component != "float-buttons" {
-		t.Fatalf("builtin settings = %+v", builtin.Settings)
+	if builtin.Settings != nil {
+		t.Fatalf("builtin settings = %+v, want nil", builtin.Settings)
 	}
 
 	manifest := `{"key":"aurora","name":"Aurora","settings":{"title":"Aurora 设置","fields":[{"key":"accent","label":"强调色","type":"color","default":"#ff0000"}]}}`

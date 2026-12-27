@@ -55,6 +55,9 @@ func InitConfig() {
 		// 内嵌在二进制里的前端（站点 + 后台）不带 i-api-key，若不放行会让站内（含后台）全部 403。
 		// 判定见 app/api/middleware/api-key.go 的 isLocalRequest；关掉即「所有请求都必须带密钥」
 		{Key: "SYSTEM_API_KEY_LOCAL", Value: "1", Remark: "API KEY放行本站同源/内网请求"},
+		// MCP 内容读写服务：开启后 /mcp 仅接受登录会话或有效 API KEY，匿名一律拒绝
+		{Key: "SYSTEM_MCP_ENABLE", Value: "1", Remark: "MCP 服务开关"},
+		{Key: "SYSTEM_MCP_UID", Value: "1", Remark: "MCP 使用 API KEY 访问时绑定的操作用户ID"},
 		{Key: "SYSTEM_QPS", Value: "1", Json: utils.Json.Encode(facade.H{
 			"point": 120, "global": 600,
 		}), Remark: "接口限流器（QPS）"},

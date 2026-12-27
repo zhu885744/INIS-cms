@@ -323,6 +323,34 @@ go build -tags embed -o inis main.go
 
 设备签名盐值 `DefaultToken` 可用环境变量 `INIS_DEVICE_TOKEN` 覆盖。
 
+### MCP 服务
+
+内置 MCP（Streamable HTTP）端点 `POST /mcp`，供 AI 客户端接管全站操作。所有工具调用复用站内控制器与中间件（参数解析、权限点、用户限制、滑块验证、敏感词、审核、通知与缓存），与网页端完全一致。
+
+- 开关：`SYSTEM_MCP_ENABLE`（默认 `1`）；`SYSTEM_MCP_UID` 指定 API 密钥模式对应的操作用户 ID（默认 `1`）
+- 鉴权（二选一，不做匿名放行）：
+  - `Authorization: Bearer <站点登录会话>`：以该用户自身身份执行
+  - `i-api-key: <后台 API 密钥>`：以 `SYSTEM_MCP_UID` 绑定的服务账号执行
+- 工具：
+  - 18 个精细内容工具（文章 / 动态 / 评论 / 独立页面的查询、详情、搜索、保存、删除，以及文章审核）
+  - 每个已注册控制器自动生成一个 `<resource>_api` 工具（如 `notification_api`、`config_api`、`backup_api`），通过 `action` / `method` / `arguments` 调用该控制器的任意接口
+  - `site_api_catalog`：查询全站控制器、可用方法、中文名称与权限类型
+
+调用示例：`site_api_catalog` 查到 `notification` 的 `POST /send-system` 后，调用 `notification_api` 并传 `{"action":"send-system","arguments":{"title":"...","content":"...","target_type":"all"}}`。
+
+客户端接入示例：
+
+```json
+{
+  "mcpServers": {
+    "inis": {
+      "url": "https://你的域名/mcp",
+      "headers": { "i-api-key": "后台创建的 API 密钥" }
+    }
+  }
+}
+```
+
 ### 文档
 
 在线接口文档：<https://zhuxu.asia/docs/inisdocs>。仓库内的文档按用途分三类，**先看对应入口文档**即可：

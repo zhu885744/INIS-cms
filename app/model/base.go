@@ -143,6 +143,8 @@ func InitTable() {
 		{"AuditQueue", InitAuditQueue},
 		{"Webhook", InitWebhook},
 		{"WebhookDelivery", InitWebhookDelivery},
+		// MCP 工具调用日志（后台「查看日志」页的数据源）
+		{"McpCallLog", InitMcpCallLog},
 	}
 
 	for _, item := range allow {

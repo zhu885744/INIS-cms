@@ -41,6 +41,8 @@
 /theme/runtime/
 /app/facade/config/
 /app/facade/runtime/
+/app/mcp/config/
+/app/mcp/runtime/
 # 安装令牌（未安装时生成，安装完成后自动删除）
 /config/install.token
 # Added by goreleaser init:

@@ -127,7 +127,7 @@ export const ADMIN_MENU_GROUPS = [
         path: '/admin/logs',
         name: '查看日志',
         icon: 'bi bi-journal-text',
-        pages: ['/admin/logs']
+        pages: ['/admin/logs', '/admin/logs/mcp']
       }
     ]
   },

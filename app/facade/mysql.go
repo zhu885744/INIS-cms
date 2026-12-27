@@ -755,7 +755,7 @@ func (this *ModelStruct) ILike(where any) *ModelStruct {
 			params = append(params, value)
 		}
 		if len(conditions) > 0 {
-			this.model.Where(strings.Join(conditions, " OR "), params...)
+			this.model.Where("("+strings.Join(conditions, " OR ")+")", params...)
 		}
 	}
 
