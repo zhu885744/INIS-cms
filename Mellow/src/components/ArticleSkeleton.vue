@@ -1,5 +1,5 @@
 <template>
-  <div class="skeleton-article" :class="{ 'has-cover': cover }">
+  <div class="skeleton-article card" :class="{ 'has-cover': cover }">
     <div v-if="cover" class="skeleton-cover skeleton" />
     <div class="skeleton-main">
       <div class="skeleton-title skeleton" />
@@ -20,11 +20,11 @@ defineProps({
 .skeleton-article {
   display: flex;
   gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px dashed var(--border-soft);
+  padding: 20px;
+  margin-bottom: 14px;
 }
 .skeleton-article:last-child {
-  border-bottom: none;
+  margin-bottom: 0;
 }
 .skeleton-cover {
   width: 160px;

@@ -559,12 +559,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 
 .group-chip:hover {
@@ -656,6 +657,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
     box-shadow var(--dur-fast) var(--ease);
 }

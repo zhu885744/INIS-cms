@@ -497,12 +497,14 @@ onUnmounted(() => {
 /* 与动态详情页对齐：components/MomentItem.vue 的 .moment-card 是
    「背景 + 描边 + 大圆角 + 20px 内边距」的一张卡片，文章详情整块也照这个来，
    两边的阅读体验才一致（评论区在卡片内，和动态展开评论后的形态相同）。
-   不加 hover 阴影：详情页不是列表项，鼠标一直在卡片上会让整块一直泛着阴影。 */
+   基础阴影跟随后台自定义 --shadow-sm；不加 hover 阴影：详情页不是列表项，
+   鼠标一直在卡片上会让整块一直泛着阴影。 */
 .article-detail {
   padding: 20px;
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   margin-bottom: 16px;
 }
 .title {
@@ -662,10 +664,11 @@ onUnmounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s;
 }
 .article-nav-item-next {
   text-align: right;
@@ -673,6 +676,7 @@ onUnmounted(() => {
 a.article-nav-item:hover {
   border-color: var(--primary-soft);
   background: var(--bg-muted);
+  box-shadow: var(--shadow);
   /* 覆盖全局 a:hover 的链接色，标题颜色单独控制 */
   color: var(--text);
 }

@@ -397,6 +397,7 @@ onMounted(load)
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   margin-bottom: 16px;
 }
 /* 自主声明 */

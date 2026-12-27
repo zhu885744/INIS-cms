@@ -1,5 +1,5 @@
 <template>
-  <article class="article-item">
+  <article class="article-item card">
     <!-- 封面图（左图右文布局） -->
     <div class="article-layout" :class="{ 'has-cover': cover }">
       <div v-if="cover" class="article-cover" @click="goDetail">
@@ -118,11 +118,11 @@ function goDetail() {
 
 <style scoped>
 .article-item {
-  padding: 20px 0;
-  border-bottom: 1px dashed var(--border-soft);
+  padding: 20px;
+  margin-bottom: 14px;
 }
 .article-item:last-child {
-  border-bottom: none;
+  margin-bottom: 0;
 }
 
 .article-layout {
