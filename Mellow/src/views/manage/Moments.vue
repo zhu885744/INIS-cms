@@ -16,12 +16,15 @@
       <div class="status-tabs">
         <button
           v-for="tab in tabs"
-          :key="tab.value"
+          :key="tab.key"
           type="button"
           class="status-tab"
-          :class="{ 'is-active': !trash && status === tab.value }"
-          @click="switchTab(tab.value)"
-        >{{ tab.label }}</button>
+          :class="{ 'is-active': !trash && status === tab.key }"
+          @click="switchTab(tab.key)"
+        >
+          {{ tab.label }}
+          <em v-if="tab.key === 'audit' && pendingCount > 0" class="tab-badge">{{ pendingCount }}</em>
+        </button>
         <button
           type="button"
           class="status-tab trash-tab"
@@ -313,16 +316,20 @@ const loading = ref(false)
 const busy = ref(false)
 const pendingCount = ref(0)
 
-const status = ref('')
+const status = ref('all')
 const trash = ref(false)
 const keyword = ref('')
 const searchKey = ref('')
 
+// 筛选标签：where 为附加查询条件（uid 由 load 统一带上），与文章管理页口径保持一致
 const tabs = [
-  { label: '全部', value: '' },
-  { label: '已发布', value: 1 },
-  { label: '草稿', value: 0 }
+  { key: 'all', label: '全部', where: {} },
+  { key: 'pub', label: '已发布', where: { status: 1, audit: 1 } },
+  { key: 'audit', label: '待审核', where: { status: 1, audit: 0 } },
+  { key: 'draft', label: '草稿', where: { status: 0 } }
 ]
+
+const currentTab = computed(() => tabs.find((tab) => tab.key === status.value) || tabs[0])
 
 // 批量统计点赞数
 // 参考前台 MomentItem.vue：点赞数以 user-likes 记录为准，走 counts 批量接口一次性查回，
@@ -373,9 +380,7 @@ async function load() {
       params.onlyTrashed = true
       params.order = 'delete_time desc'
     } else {
-      const where = { uid: uid.value }
-      if (status.value !== '') where.status = status.value
-      params.where = JSON.stringify(where)
+      params.where = JSON.stringify({ uid: uid.value, ...currentTab.value.where })
       params.order = 'create_time desc'
     }
     // like 使用后端支持的「字段名|搜索值」格式，并剔除危险字符
@@ -413,7 +418,7 @@ async function loadPending() {
   try {
     const res = await listMoments({
       limit: 1,
-      where: JSON.stringify({ uid: uid.value, audit: 0 })
+      where: JSON.stringify({ uid: uid.value, status: 1, audit: 0 })
     })
     pendingCount.value = Number(res.data?.count) || 0
   } catch {
@@ -744,6 +749,21 @@ onMounted(() => {
 }
 .status-tab.is-active {
   background: var(--primary);
+  color: var(--primary-contrast, #fff);
+}
+.tab-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-wash);
+  color: var(--warning);
+}
+.status-tab.is-active .tab-badge {
+  background: color-mix(in srgb, var(--primary-contrast, #fff) 24%, transparent);
   color: var(--primary-contrast, #fff);
 }
 .search-box {
