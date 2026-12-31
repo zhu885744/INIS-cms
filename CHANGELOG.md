@@ -1,5 +1,15 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.2.1
+
+### 新增
+
+- 用户资料支持填写个人百科词条
+
+### 修复
+
+- 修复聊天通知接口未注册权限规则导致 403 的问题
+
 ## INIS-cms v1.1.10
 
 ### 新增

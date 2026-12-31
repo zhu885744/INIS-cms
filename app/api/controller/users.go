@@ -660,7 +660,8 @@ func (this *Users) update(ctx *gin.Context) {
 			if key == "json" {
 				// json 是扩展字段容器，必须按「补丁合并 + 键白名单」处理：
 				//  1. 合并而非覆盖 —— 一次改隐私设置不该把佩戴的装扮、勋章一起抹掉；
-				//  2. 普通用户只允许改 privacy。decorations / wearing_badge 是「已拥有物品」
+				//  2. 普通用户只允许改 UserJsonSelfKeys（privacy / cover / website / encyclopedia）。
+				//     decorations / wearing_badge 是「已拥有物品」
 				//     的佩戴结果，只能由佩戴接口在完成拥有校验后写入，否则提交一个
 				//     {"json": {"decorations": {"title": 99}}} 就能白拿任意付费装扮。
 				val = model.MergeUserJsonPatch(params["id"], val, root)

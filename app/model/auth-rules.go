@@ -1079,6 +1079,24 @@ func createAuthRules() (result []AuthRules) {
 				"path=unmute&type=default&name=解除聊天禁言",
 			},
 		},
+		// 私聊 / 群聊消息通知（好友通知 / 群通知）：
+		// 所有接口均需登录，且控制器按 uid 隔离，只读写自己的通知，不设额外权限点。
+		"chat-notification": {
+			"GET": {
+				"path=list&type=login&name=聊天通知列表",
+				"path=all&type=login&name=获取全部聊天通知",
+				"path=count&type=login&name=聊天通知数量",
+				"path=unread-count&type=login&name=聊天通知未读数",
+			},
+			"PUT": {
+				"path=read&type=login&name=标记聊天通知已读",
+				"path=read-all&type=login&name=聊天通知全部标记已读",
+			},
+			"DELETE": {
+				"path=remove&type=login&name=删除聊天通知",
+				"path=clear&type=login&name=清空聊天通知",
+			},
+		},
 		// 群聊：/chat 页面游客可见，只读接口（列表 / 资料 / 大厅消息）放开给未登录用户。
 		// 发言 / 撤回是普通用户的日常操作（type=login）；
 		// 禁言 / 解禁 / 改资料额外要求「超级管理员」，那层判断在控制器里用
@@ -1650,6 +1668,7 @@ func createAuthRules() (result []AuthRules) {
 		"notification":       "【消息通知 API】",
 		"chat":               "【用户私聊 API】",
 		"chat-admin":         "【聊天管理 API】",
+		"chat-notification":  "【聊天通知 API】",
 		"room":               "【群聊 API】",
 		"chat-moderation":    "【聊天审核 API】",
 		"report":             "【举报 API】",

@@ -7,6 +7,7 @@ import (
 	regexp2 "regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/spf13/cast"
 	"github.com/unti-io/go-utils/utils"
@@ -653,12 +654,67 @@ func GetUserJson(uid any) map[string]any {
 //   - privacy：隐私设置（关注 / 收藏 / 点赞可见性）
 //   - cover：个人主页顶部封面（图片或颜色）
 //   - website：个人主页展示的个人网站
+//   - encyclopedia：个人百科词条（标题 / 简介 / 标签 / 正文，见 normalizeUserEncyclopedia）
 //
 // 而 decorations（装扮佩戴）与 wearing_badge（勋章佩戴）是「已拥有物品」的渲染结果，
 // 只能由佩戴接口在完成拥有校验后写入（WearDecoration / WearBadge）。
 // 若不设白名单，用户只要提交 {"json": {"decorations": {"title": 99}}}
 // 就能白拿任意付费头衔、头像框和勋章 —— 等于绕过整个商城。
-var UserJsonSelfKeys = []any{"privacy", "cover", "website"}
+var UserJsonSelfKeys = []any{"privacy", "cover", "website", "encyclopedia"}
+
+// normalizeUserEncyclopedia - 规范化 users.json.encyclopedia（个人百科词条）
+//
+// 只保留可展示字段并限制长度，避免用户往 users.json 塞任意结构或超长文本；
+// updated_at 由服务端写入，防止伪造更新时间。全部字段为空时返回 false，表示删除该键。
+func normalizeUserEncyclopedia(raw any) (map[string]any, bool) {
+	patchMap := cast.ToStringMap(raw)
+	if len(patchMap) == 0 {
+		if decoded, ok := utils.Json.Decode(cast.ToString(raw)).(map[string]any); ok {
+			patchMap = decoded
+		}
+	}
+
+	title := truncateRunes(strings.TrimSpace(cast.ToString(patchMap["title"])), 40)
+	summary := truncateRunes(strings.TrimSpace(cast.ToString(patchMap["summary"])), 200)
+	content := truncateRunes(cast.ToString(patchMap["content"]), 20000)
+
+	tags := make([]string, 0, 10)
+	seen := make(map[string]bool, 10)
+	addTag := func(tag string) {
+		tag = truncateRunes(strings.TrimSpace(tag), 20)
+		if tag == "" || seen[tag] || len(tags) >= 10 {
+			return
+		}
+		seen[tag] = true
+		tags = append(tags, tag)
+	}
+	switch list := patchMap["tags"].(type) {
+	case []any:
+		for _, item := range list {
+			addTag(cast.ToString(item))
+		}
+	case []string:
+		for _, item := range list {
+			addTag(item)
+		}
+	case string:
+		for _, item := range strings.Split(list, ",") {
+			addTag(item)
+		}
+	}
+
+	if title == "" && summary == "" && content == "" && len(tags) == 0 {
+		return nil, false
+	}
+
+	return map[string]any{
+		"title":      title,
+		"summary":    summary,
+		"content":    content,
+		"tags":       tags,
+		"updated_at": time.Now().Unix(),
+	}, true
+}
 
 // MergeUserJsonPatch - 把用户提交的 json 补丁合并进现有 json（返回可写库的 JSON 字符串）
 //
@@ -679,6 +735,14 @@ func MergeUserJsonPatch(uid any, patch any, isAdmin bool) string {
 
 	for key, val := range patchMap {
 		if !isAdmin && !utils.In.Array(key, UserJsonSelfKeys) {
+			continue
+		}
+		if key == "encyclopedia" {
+			if enc, ok := normalizeUserEncyclopedia(val); ok {
+				jsonMap[key] = enc
+			} else {
+				delete(jsonMap, key)
+			}
 			continue
 		}
 		jsonMap[key] = val
