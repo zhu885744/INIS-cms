@@ -147,7 +147,7 @@ import FormSelect from '@/components/form/FormSelect.vue'
  * 动态发布器（**唯一实现**）
  *
  * 唯一调用方是 `components/MomentComposeDialog.vue`（发布动态弹窗，首页 / 手机端底栏 / 「我的」
- * 三处入口都用它）。动态列表页（原 `views/moments/Index.vue`）已下线，不要再为某个页面另写一份表单。
+ * 三处入口都用它）。动态列表页（原 `views/content/moments/Index.vue`）已下线，不要再为某个页面另写一份表单。
  *
  * 接口与参数口径：api/moments.js 的 createMoment —— content 必填、images 传逗号分隔字符串、
  * status=1 表示发布（0 为草稿）；不传 audit，是否进待审核由后端按站点「动态审核」开关决定

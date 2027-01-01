@@ -348,7 +348,7 @@ const dialog = reactive({
   name: '',
   description: '',
   avatar: '',
-  // 话题（Hashtag）扩展字段：话题即 tags 表，见 Mellow/src/views/topic/*
+  // 话题（Hashtag）扩展字段：话题即 tags 表，见 Mellow/src/views/content/topic/*
   moderator_uid: 0,
   recommend: 0
 })

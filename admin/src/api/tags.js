@@ -127,7 +127,7 @@ export const myLikes = (params = {}) =>
   call('user-likes', 'likes', { method: 'GET', params })
 
 // 关注相关接口（follow / unfollow / is-following / relation / suggest / stats）由
-// views/user/Author.vue 直接调 call('user-follows', ...)，这里不再另做一层封装。
+// views/account/user/Author.vue 直接调 call('user-follows', ...)，这里不再另做一层封装。
 
 // 通知
 export const listNotifications = (params = {}) =>

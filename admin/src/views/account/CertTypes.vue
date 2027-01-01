@@ -232,7 +232,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *   - 认证领域：该类型下「认证领域」下拉的候选值；
  *   - 申请字段：用户要填哪些项、类型 / 必填 / 选项 / 公开展示范围（CertFieldsEditor）。
  *
- * 保存后申请页（views/user/Verification.vue）立刻按新配置渲染，前端没有枚举副本需要同步。
+ * 保存后申请页（views/account/user/Verification.vue）立刻按新配置渲染，前端没有枚举副本需要同步。
  */
 import { onMounted, reactive, ref } from 'vue'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'

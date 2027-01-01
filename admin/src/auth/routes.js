@@ -14,7 +14,7 @@ export const authPages = [
   {
     path: 'login',
     name: 'login',
-    component: () => import('../views/auth/Login.vue')
+    component: () => import('../views/system/auth/Login.vue')
   },
   {
     path: 'register',

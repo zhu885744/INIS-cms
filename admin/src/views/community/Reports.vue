@@ -299,7 +299,7 @@ onMounted(load)
 <style scoped>
 /*
  * 基础样式：项目里 .panel-head / .block-title / .chip 这些**都不是全局样式**，
- * 每个页面在自己 scoped 里声明一份（见 views/admin/UserList.vue、views/admin/TagList.vue），
+ * 每个页面在自己 scoped 里声明一份（见 views/admin/account/UserList.vue、views/admin/content/TagList.vue），
  * 这里照抄同一套口径，保证与其它后台页面视觉统一。
  */
 .reports-admin {

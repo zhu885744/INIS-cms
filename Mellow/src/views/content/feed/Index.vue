@@ -240,7 +240,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-/* 基础样式：.is-loading 不是全局样式（各页面自带一份，见 views/home/Index.vue） */
+/* 基础样式：.is-loading 不是全局样式（各页面自带一份，见 views/content/home/Index.vue） */
 .is-loading {
   padding: 40px;
   text-align: center;

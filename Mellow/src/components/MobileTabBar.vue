@@ -65,7 +65,7 @@ import MomentComposeDialog from './MomentComposeDialog.vue'
 /**
  * 移动端底部 Tab Bar
  *
- * 为什么抽成独立组件：用户中心（views/user/*）挂在 views/user/Layout.vue 下，
+ * 为什么抽成独立组件：用户中心（views/account/user/*）挂在 views/account/user/Layout.vue 下，
  * 与 MainLayout 是两套壳。底栏原先只写在 MainLayout 里，导致点进「我的」后底栏消失、
  * 只能靠抽屉返回。抽出来后两套壳共用同一份底栏，行为完全一致。
  *

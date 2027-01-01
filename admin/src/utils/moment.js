@@ -1,7 +1,7 @@
 /**
  * 动态（moments）领域公共逻辑
  *
- * 后台统计卡片（views/admin/Moments.vue）与列表筛选（views/admin/MomentList.vue）
+ * 后台统计卡片（views/admin/content/Moments.vue）与列表筛选（views/admin/content/MomentList.vue）
  * 共用同一份筛选定义，避免两处各自维护 where 条件导致统计与列表口径不一致。
  */
 

@@ -3,7 +3,7 @@
  *
  * 标题由两段拼成：**页面标题 - 站点名**
  *   - 页面标题：路由 `meta.title`（字符串，或 `(route) => string` 用于动态标题）。
- *     这个字段本来就是「页面名称」的公共约定 —— 后台各页早已用它（见 views/admin/Layout.vue
+ *     这个字段本来就是「页面名称」的公共约定 —— 后台各页早已用它（见 views/admin/manage/Layout.vue
  *     的 currentTitle）与后台菜单名一致，所以后台页天然就有各自的标签标题；
  *   - 站点名：站点配置里的 title（异步加载，见 utils/siteAssets.js）。
  *

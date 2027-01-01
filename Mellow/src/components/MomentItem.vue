@@ -225,7 +225,7 @@ const props = defineProps({
   highlightId: { type: [String, Number], default: null },
   forceOpen: { type: Boolean, default: false },
   /**
-   * 列表页批量下发的互动状态（见 views/home/Index.vue）
+   * 列表页批量下发的互动状态（见 views/content/home/Index.vue）
    *
    * 有值时不再自己请求 is-liked / counts / comment/count ——
    * 否则每条动态 2~3 个请求，滚动几屏就是上百个。
@@ -236,7 +236,7 @@ const props = defineProps({
   /**
    * 列表卡片模式：正文按可见字符截断、图片只展示前几张，其余走「查看更多」进详情页
    *
-   * 详情页（views/moments/Detail.vue）不传，保持全文 + 全部图片。
+   * 详情页（views/content/moments/Detail.vue）不传，保持全文 + 全部图片。
    */
   compact: { type: Boolean, default: false }
 })

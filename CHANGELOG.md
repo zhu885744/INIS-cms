@@ -1,14 +1,15 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
-## INIS-cms v1.2.1
+## INIS-cms v1.1.11
 
-### 新增
+### 优化
 
-- 用户资料支持填写个人百科词条
+- Mellow 与 admin 页面目录按业务域重组为 content / community / account / manage / system
 
 ### 修复
 
 - 修复聊天通知接口未注册权限规则导致 403 的问题
+- 修复 Mellow 我的附件缩略图拼接 imageView2 参数导致破图的问题
 
 ## INIS-cms v1.1.10
 

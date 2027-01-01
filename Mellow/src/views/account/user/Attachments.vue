@@ -37,7 +37,7 @@
           >
             <img
               v-if="isImage(item)"
-              :src="imageSrc(item, 480)"
+              :src="item.full_url"
               class="attachments-thumb"
               :alt="item.original_name"
               loading="lazy"
@@ -194,7 +194,6 @@ import FormInput from '@/components/form/FormInput.vue'
 import { listMyAttachments, updateAttachment, removeAttachments } from '@/api/attachment'
 import { formatFileSize } from '@/utils/attachment'
 import { extOf, isImageFile, VIDEO_EXTS, AUDIO_EXTS } from '@/utils/attachmentFilter'
-import { previewUrl, thumbUrl } from '@/utils/image'
 import { openLightbox } from '@/utils/lightbox'
 import { formatTime, fromNow } from '@/utils/time'
 import { toast } from '@/utils/toast'
@@ -245,14 +244,6 @@ function typeIcon(item) {
   if (['ppt', 'pptx'].includes(ext)) return 'bi bi-file-earmark-ppt'
   if (['txt', 'md'].includes(ext)) return 'bi bi-file-earmark-text'
   return 'bi bi-file-earmark'
-}
-
-// 缩略图：已知图床按宽度取图；浏览器不能直显的 HEIC / TIFF 走 imageView2 转 JPEG
-function imageSrc(item, width = 480) {
-  const url = String(item?.full_url || '')
-  if (!url) return ''
-  if (/\.(heic|heif|tif|tiff)(?:[?#]|$)/i.test(url)) return previewUrl(url, width)
-  return thumbUrl(url, width)
 }
 
 async function load() {

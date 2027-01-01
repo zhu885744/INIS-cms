@@ -1,7 +1,7 @@
 /**
  * 评论（comment）领域公共逻辑
  *
- * 后台统计卡片（views/admin/Comments.vue）与列表筛选（views/admin/CommentList.vue）
+ * 后台统计卡片（views/admin/content/Comments.vue）与列表筛选（views/admin/content/CommentList.vue）
  * 共用同一份筛选定义，避免统计与列表口径不一致（与 utils/moment.js、utils/user.js 一致）。
  *
  * 后端约束（app/api/controller/comment.go）：

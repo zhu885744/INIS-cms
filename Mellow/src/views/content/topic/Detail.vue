@@ -380,7 +380,7 @@ async function toggleFollow() {
 /**
  * 分享话题：复制「话题名 + 话题链接」
  *
- * 与独立页面（views/page/Index.vue 的 sharePage）同一口径：统一复制文本而不是调
+ * 与独立页面（views/content/page/Index.vue 的 sharePage）同一口径：统一复制文本而不是调
  * navigator.share —— 桌面端没有原生分享面板，行为一致更可预期。
  * 链接用 id 形式的规范地址（而不是当前地址栏），这样即使用户是从
  * /topic/旅行 进来的、或话题后来改了名，分享出去的链接依然有效。

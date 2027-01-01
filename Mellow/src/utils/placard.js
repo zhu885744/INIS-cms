@@ -2,7 +2,7 @@
  * 公告类型（placard.type）：notice 公告 / warning 警告 / info 提示
  *
  * 后台「公告类型」下拉与列表圆点/标签（views/admin/Placard.vue）、首页轮播圆点与
- * 公告内容弹窗的类型标签（views/home/Index.vue）全部读这里，改文案或配色只动一处。
+ * 公告内容弹窗的类型标签（views/content/home/Index.vue）全部读这里，改文案或配色只动一处。
  *
  * 配色说明：三者的色相刻意拉开，避免「公告」和「警告」看起来是同一个颜色
  * （历史上公告用主题朱砂 --primary、警告用 #d9544d，两个红色几乎无法区分）：

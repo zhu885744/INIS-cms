@@ -24,14 +24,14 @@ const routes = [
     component: () => import('@/layouts/AuthLayout.vue'),
     redirect: AUTH_PATHS.login,
     children: [
-      { path: 'login', name: 'login', component: () => import('@/views/auth/Login.vue'), meta: { title: '登录' } },
+      { path: 'login', name: 'login', component: () => import('@/views/system/auth/Login.vue'), meta: { title: '登录' } },
       { path: 'register', name: 'register', component: () => import('@/auth/pages/RegisterPage.vue'), meta: { title: '注册' } },
       { path: 'forgot', name: 'forgot', component: () => import('@/auth/pages/ForgotPage.vue'), meta: { title: '找回密码' } },
-      { path: 'oauth', name: 'auth-oauth', component: () => import('@/views/auth/OAuth.vue'), meta: { title: '第三方登录' } }
+      { path: 'oauth', name: 'auth-oauth', component: () => import('@/views/system/auth/OAuth.vue'), meta: { title: '第三方登录' } }
     ]
   },
   // 安装向导：未安装时由后端放行的系统页
-  { path: '/install', name: 'install', component: () => import('@/views/install/Index.vue'), meta: { title: '安装向导' } },
+  { path: '/install', name: 'install', component: () => import('@/views/system/install/Index.vue'), meta: { title: '安装向导' } },
 
   // 老书签兼容：统一转到系统认证页
   {

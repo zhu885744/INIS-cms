@@ -1,7 +1,7 @@
 <template>
   <div class="msg-app is-embedded" :class="{ 'is-chat': !!activeUid }">
     <!-- ==================== 会话列表 ==================== -->
-    <!-- 私信与群聊的列表已上移到 /chat 的统一左栏（views/chat/Layout.vue），
+    <!-- 私信与群聊的列表已上移到 /chat 的统一左栏（views/community/chat/Layout.vue），
          这里只为「单独复用本组件」保留结构；在 /chat 路由下 embedded=true，整块不渲染 -->
     <aside v-if="!embedded" class="msg-sidebar">
       <header class="msg-sidebar-head">

@@ -1,7 +1,7 @@
 /**
  * 用户（users）领域公共逻辑
  *
- * 后台统计卡片（views/admin/Users.vue）与列表筛选（views/admin/UserList.vue）
+ * 后台统计卡片（views/admin/account/Users.vue）与列表筛选（views/admin/account/UserList.vue）
  * 共用同一份筛选定义，避免两处各自维护 where 条件导致统计与列表口径不一致
  * （与 utils/moment.js 保持同样的组织方式）。
  */

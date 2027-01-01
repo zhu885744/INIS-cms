@@ -1,7 +1,7 @@
 /**
  * 友链（links）领域公共逻辑
  *
- * 后台统计卡片（views/admin/Links.vue）与列表筛选（views/admin/LinkList.vue）
+ * 后台统计卡片（views/admin/content/Links.vue）与列表筛选（views/admin/content/LinkList.vue）
  * 共用同一份筛选定义，避免两处各自维护 where 条件导致统计与列表口径不一致
  * （与 utils/user.js、utils/moment.js 保持同样的组织方式）。
  */

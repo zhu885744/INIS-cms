@@ -5,8 +5,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import LoginPanel from '../../auth/panels/LoginPanel.vue'
-import { AUTH_PATHS } from '../../auth/paths.js'
+import LoginPanel from '../../../auth/panels/LoginPanel.vue'
+import { AUTH_PATHS } from '../../../auth/paths.js'
 
 const router = useRouter()
 const route = useRoute()

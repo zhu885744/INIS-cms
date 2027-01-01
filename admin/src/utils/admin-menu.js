@@ -2,8 +2,8 @@
  * 后台菜单（侧边栏 / 概览页快捷跳转）共享口径
  *
  * 菜单合并（37 → 15）之后，侧边栏只保留一级模块入口，子功能由
- * views/admin/AdminHub.vue 的标签页承载。这里负责「分组顺序 + 权限过滤 + 图标解析」：
- * - 侧边栏（views/admin/Layout.vue）与概览页快捷跳转（views/admin/Dashboard.vue）
+ * views/admin/manage/AdminHub.vue 的标签页承载。这里负责「分组顺序 + 权限过滤 + 图标解析」：
+ * - 侧边栏（views/admin/manage/Layout.vue）与概览页快捷跳转（views/admin/manage/Dashboard.vue）
  *   共用同一份结果，避免出现「侧边栏有、快捷入口没有」或权限过滤不一致；
  * - 新增一级模块时只需在 ADMIN_MENU_GROUPS 里补一条（想固定在「概览」下方则加到 ADMIN_PINNED）。
  *

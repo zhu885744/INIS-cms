@@ -334,7 +334,7 @@ export const isAdmin = (user) => {
 }
 
 /**
- * 用户是否为后台页面权限集合（供菜单 / 路由过滤，见 views/admin/Layout.vue）
+ * 用户是否为后台页面权限集合（供菜单 / 路由过滤，见 views/admin/manage/Layout.vue）
  *
  * @returns {null|Set<string>} null 表示拥有全部页面（系统管理员 / pages=all），
  *                             否则为允许访问的后台页面 path 集合（空集合 = 没有任何后台页面）
