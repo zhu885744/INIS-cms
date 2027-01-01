@@ -304,7 +304,7 @@ func (this *Comment) commentReplyTree(rootIds []int, field any) map[int][]map[st
 
 	level := rootIds
 	for depth := 0; depth < maxCommentDepth && len(level) > 0; depth++ {
-		raw, _ := facade.DB.Model(&model.Comment{}).
+		raw, _ := facade.DB.Model(&[]model.Comment{}).
 			WhereIn("pid", level).
 			Where("audit", AuditPassed).
 			Order("create_time asc").
@@ -1544,7 +1544,7 @@ func (this *Comment) auditBatch(ctx *gin.Context, ids []any) {
 		ids = ids[:maxCommentBatch]
 	}
 
-	raw, _ := facade.DB.Model(&model.Comment{}).WithTrashed().WhereIn("id", ids).Select()
+	raw, _ := facade.DB.Model(&[]model.Comment{}).WithTrashed().WhereIn("id", ids).Select()
 	rows := cast.ToSlice(raw)
 
 	if len(rows) == 0 {
@@ -1934,8 +1934,8 @@ func (this *Comment) flat(ctx *gin.Context) {
 	mold = mold.Where("audit", AuditPassed)
 
 	// key 带 audit=passed 后缀：让加入过滤前写入的旧缓存（可能含待审核评论）自然失效；
-	// v=2 是「评论树 + count」的新结构，旧 key 里的纯列表数据不再命中
-	cacheName := this.cache.name(ctx) + "&audit=passed&v=2"
+	// v=3 是修复 replies 查询后带子评论树的新结构，让 v=2 里没有 replies 的旧缓存自然失效
+	cacheName := this.cache.name(ctx) + "&audit=passed&v=3"
 	count := int64(0)
 
 	if cached, ok := this.getFromCache(ctx, cacheName); ok {

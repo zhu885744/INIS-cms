@@ -416,7 +416,7 @@ func (this *Install) lock(ctx *gin.Context) {
 
 	// 不能只凭 database.toml 存在就标记已安装：必须真的有超级管理员，否则装完谁都登不进去
 	facade.WatchDB(false)
-	users, err := facade.DB.Model(&model.Users{}).Select()
+	users, err := facade.DB.Model(&[]model.Users{}).Select()
 	if err != nil || len(users) == 0 {
 		this.json(ctx, nil, facade.Lang(ctx, "未找到任何用户，请先完成管理员初始化！"), DefaultErrorCode)
 		return

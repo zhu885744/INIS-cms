@@ -1074,6 +1074,19 @@ func (this *ModelStruct) WithoutField(args ...any) *ModelStruct {
 // Select - 查询多条
 func (this *ModelStruct) Select(args ...any) (result []map[string]any, err error) {
 
+	// 只支持切片 dest：传单结构体时 GORM 只扫描一行，且后续 cast.ToSlice(map) 恒为 nil，
+	// 会静默返回空列表（如评论子回复查不出来），因此直接返回错误避免无声失效。
+	if this.dest == nil {
+		return nil, errors.New("Select 查询目标不能为空")
+	}
+	kind := reflect.TypeOf(this.dest).Kind()
+	if kind == reflect.Ptr {
+		kind = reflect.TypeOf(this.dest).Elem().Kind()
+	}
+	if kind != reflect.Slice && kind != reflect.Array {
+		return nil, errors.New("Select 查询目标必须是切片")
+	}
+
 	if len(args) > 0 {
 		if reflect.TypeOf(args[0]).Kind() == reflect.Slice {
 			tx := this.model.Where(args[0]).Find(this.dest)
