@@ -59,7 +59,7 @@
                   <i class="bi bi-trash3" aria-hidden="true" /> 移除
                 </button>
               </div>
-              <p class="hint">支持 JPG、PNG、WebP；GIF 保留动图、不裁切。保存修改后生效。</p>
+              <p class="hint">支持 JPG、PNG、WebP；GIF 保留动图、不裁切。从附件库选择将直接引用原图，保存修改后生效。</p>
             </div>
           </div>
 
@@ -163,7 +163,7 @@
                 <i class="bi bi-folder2-open" aria-hidden="true" /> 附件库
               </button>
             </div>
-            <p class="hint">建议 3:1（如 1620×540），主体放中间；保存修改后生效。</p>
+            <p class="hint">建议 3:1（如 1620×540），主体放中间；从附件库选择将直接引用原图，保存修改后生效。</p>
           </template>
 
           <!-- 自定义颜色 -->
@@ -324,19 +324,17 @@
       </div>
     </div>
 
-    <!-- 裁切弹窗：异步加载，只有真正上传图片时才拉这段代码 -->
+    <!-- 裁切弹窗：仅本地上传时按需加载，附件库选图不经过这里 -->
     <ImageCropper
       v-if="crop.visible"
       v-model:visible="crop.visible"
       :file="crop.file"
-      :src="crop.src"
       :title="cropPreset.title"
       :aspect="cropPreset.aspect"
       :shape="cropPreset.shape"
       :output-width="cropPreset.outputWidth"
       :busy="crop.busy"
       @confirm="onCropConfirm"
-      @unsupported="onCropUnsupported"
     />
   </div>
 </template>
@@ -345,7 +343,7 @@
 import FormRadio from '@/components/form/FormRadio.vue'
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
-import { ref, reactive, computed, onMounted, watch, nextTick, defineAsyncComponent } from 'vue'
+import { ref, reactive, computed, onMounted, watch, defineAsyncComponent } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
 import { updateUser, uploadAvatar } from '@/api/users'
@@ -495,16 +493,14 @@ const crop = reactive({
   visible: false,
   target: 'avatar',
   file: null,
-  src: '',
   busy: false
 })
 const cropPreset = computed(() => CROP_PRESETS[crop.target] || CROP_PRESETS.avatar)
 
-// 关闭后立刻放掉 File / 远程地址引用，避免大图长期驻留内存
+// 关闭后立刻放掉 File 引用，避免大图长期驻留内存
 watch(() => crop.visible, (visible) => {
   if (visible) return
   crop.file = null
-  crop.src = ''
 })
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
@@ -522,10 +518,9 @@ function validateImage(file) {
   return true
 }
 
-function openCropper(target, { file = null, src = '' } = {}) {
+function openCropper(target, file) {
   crop.target = target
   crop.file = file
-  crop.src = src
   crop.busy = false
   crop.visible = true
 }
@@ -565,7 +560,7 @@ function onAvatarFileChange(event) {
     uploadDirect(file, 'avatar')
     return
   }
-  openCropper('avatar', { file })
+  openCropper('avatar', file)
 }
 
 function onCoverFileChange(event) {
@@ -576,7 +571,7 @@ function onCoverFileChange(event) {
     uploadDirect(file, 'cover')
     return
   }
-  openCropper('cover', { file })
+  openCropper('cover', file)
 }
 
 /** 不裁切、直接上传（GIF 动图） */
@@ -612,42 +607,17 @@ async function onCropConfirm({ blob }) {
   }
 }
 
-/**
- * 远程图无法导出（图床未开 CORS，canvas 会被污染）：
- * 不阻断流程，直接沿用原图，把「裁切」降级为「选取」。
- * 但如果这张图本身就打不开（404 / 失效链接），不能把死链写进资料里。
- */
-function canLoadImage(url) {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(true)
-    img.onerror = () => resolve(false)
-    img.src = url
-  })
-}
-
-async function onCropUnsupported() {
-  const target = crop.target
-  const url = crop.src
-  crop.visible = false
-  if (!url) return
-  if (await canLoadImage(url)) {
-    if (applyImage(url, target)) toast.info('该图片不支持在线裁切，已直接使用原图')
-  } else {
-    toast.error('图片读取失败，请换一张试试')
-  }
-}
-
-// 附件库：选择已上传图片作为头像 / 封面（同样尝试裁切，失败自动回落原图）
-// 延后到 nextTick 再开裁切：附件库关闭时会恢复 body 滚动，同步打开会被它「解锁」
+// 附件库：选择已上传图片直接引用原地址，不再裁切 / 二次上传
 function onLibrarySelect(urls = []) {
   const url = urls[0]
-  if (url) nextTick(() => openCropper('avatar', { src: url }))
+  if (!url) return
+  if (applyImage(url, 'avatar')) toast.success('已选择附件库图片，请点击「保存修改」完成更新')
 }
 
 function onCoverLibrarySelect(urls = []) {
   const url = urls[0]
-  if (url) nextTick(() => openCropper('cover', { src: url }))
+  if (!url) return
+  if (applyImage(url, 'cover')) toast.success('已选择附件库图片，请点击「保存修改」完成更新')
 }
 
 function selectDefaultAvatar(url) {

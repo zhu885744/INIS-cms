@@ -1,5 +1,15 @@
 最新版下载地址：[INIS-cms/releases](https://github.com/zhu885744/INIS-cms/releases)
 
+## INIS-cms v1.1.12
+
+### 优化
+
+- Mellow 首页公告横幅统一单行省略显示，完整内容点击弹窗查看
+
+### 修复
+
+- 修复 Mellow 资料页从附件库选图后二次上传、未直接引用原附件的问题
+
 ## INIS-cms v1.1.11
 
 ### 新增

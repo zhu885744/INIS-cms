@@ -21,11 +21,7 @@
           >
             <span class="placard-dot" :style="{ background: placardTypeColor(current.type) }" />
             <span class="placard-name">{{ current.title }}</span>
-            <span
-              v-if="current.content"
-              class="placard-content"
-              v-html="current.content"
-            />
+            <span v-if="placardText" class="placard-content">{{ placardText }}</span>
           </button>
         </transition>
       </div>
@@ -183,7 +179,7 @@ import { likeStates } from '@/api/tags'
 import { countCommentsBatch } from '@/api/comment'
 import { getFullUrl } from '@/utils/runtimeConfig'
 import { call } from '@/api/request'
-import { placardTypeLabel, placardTypeColor, placardTypeStyle } from '@/utils/placard'
+import { placardTypeLabel, placardTypeColor, placardTypeStyle, placardPreview } from '@/utils/placard'
 import { formatDate } from '@/utils/time'
 import { toast } from '@/utils/toast'
 import { safeUrl } from '@/utils/url'
@@ -289,6 +285,7 @@ async function loadInteractionStates(rows) {
 
 
 const current = computed(() => placards.value[index.value] || {})
+const placardText = computed(() => placardPreview(current.value.content))
 
 const activePlacard = ref(null)
 function openPlacard(p) {
@@ -655,17 +652,15 @@ onBeforeUnmount(() => {
   color: var(--text);
   transition: color var(--dur) var(--ease);
 }
+/* 纯文本单行预览：无论后台富文本含列表、换行还是图片，横幅都只占一行 */
 .placard-content {
+  display: block;
   flex: 1;
   min-width: 0;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.placard-content :deep(p) {
-  display: inline;
-  margin: 0;
 }
 /* 指示器：短条，当前项拉长 —— 比小圆点更易瞄准 */
 .placard-dots {

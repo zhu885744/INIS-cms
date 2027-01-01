@@ -60,3 +60,14 @@ export function placardTypeStyle(type) {
   const item = placardTypeOf(type)
   return { color: item.color, background: item.bg }
 }
+
+/**
+ * 公告单行摘要：把后台富文本压成纯文本，保证首页横幅无论什么内容都只占一行。
+ * 列表 / 换行 / 图片 / 表格等块级结构在横幅里一律展平，完整富文本留在详情弹窗中渲染。
+ */
+export function placardPreview(html) {
+  if (!html) return ''
+  const doc = new DOMParser().parseFromString(String(html), 'text/html')
+  doc.querySelectorAll('script, style').forEach((node) => node.remove())
+  return (doc.body.textContent || '').replace(/\s+/g, ' ').trim()
+}
