@@ -306,7 +306,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 与公告一样字段不多，做成单页 CRUD：全部轮播 + 回收站两个视图，配合新增/编辑弹窗。
  *
- * 后端约束（app/api/controller/banner.go）：
+ * 后端约束（app/transport/api/controller/banner.go）：
  * - banner/save 会自动分流 create / update，新增与编辑共用一个弹窗；
  * - 允许字段为 title,content,url,image,target,start_time,end_time,remark,json,text；
  * - url / image 走 SanitizeURL（避免 & 被转义），其余文本字段会做 XSS 检测；

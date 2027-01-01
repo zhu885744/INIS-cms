@@ -465,7 +465,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *  2. 经验流水   —— exp 表全站记录，支持类型筛选、删除与回收站恢复
  *  3. 经验规则   —— SYSTEM_EXP_RULES 配置（读取走 exp/rules，保存走 config/save）
  *
- * 后端约束（app/api/controller/exp.go、app/model/exp.go）：
+ * 后端约束（app/transport/api/controller/exp.go、app/model/exp.go）：
  * - exp/give 仅 root 可用，且**只接受单个 uid**（无批量接口），批量由前端顺序调用；
  *   value 为 0 会被拒绝，负数时要求用户当前经验足够（否则返回「用户经验值不足！」）；
  * - exp/rules 只返回 type/name/value/daily_limit（签到已独立，不再返回 check-in）；

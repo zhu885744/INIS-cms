@@ -340,7 +340,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 聊天审核（/admin/chat/moderation）
  *
- * 后端约束（app/api/controller/chat-moderation.go、app/model/chat_moderation.go）：
+ * 后端约束（app/transport/api/controller/chat-moderation.go、app/model/chat_moderation.go）：
  * - 记录由消息命中词库时自动写入，不支持手动新增；
  * - 只存命中片段（命中词前后各 40 字），图片消息不参与判定；
  * - 页面只做「查看 + 标记处理 + 删除」，撤回 / 禁言 / 封号各自走对应页面。

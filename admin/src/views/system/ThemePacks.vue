@@ -294,7 +294,7 @@
 /**
  * 主题管理（/admin/themes）
  *
- * 数据来自 /api/theme/packs（app/api/controller/theme.go + inis/theme）：
+ * 数据来自 /api/theme/packs（app/transport/api/controller/theme.go + inis/theme）：
  * - packs：内置主题（key=mellow，不可卸载）+ themes/ 下已安装的主题
  * - 启用：POST pack-activate，写 config 表的 SYSTEM_THEME_PACK，站点静态产物即时切换
  * - 安装：POST pack-install（zip），后端校验清单 / index.html / 路径后解到 themes/<key>

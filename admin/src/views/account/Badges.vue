@@ -571,7 +571,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *  1. 勋章定义 CRUD（名称/图标/颜色/条件/阈值/启用状态）；
  *  2. 手动发放 / 收回（按 uid + 勋章 ID 批量），以及查看「谁获得了」。
  *
- * 自动发放由后端负责（app/model/badge.go 的 BadgeAutoGrant + app/timer/badge.go），
+ * 自动发放由后端负责（app/model/badge.go 的 BadgeAutoGrant + app/service/timer/badge.go），
  * 本页只负责配置与人工干预；改完条件对「已经发放」的记录不追溯，需要收回请手动操作。
  */
 import { ref, reactive, computed, onMounted } from 'vue'

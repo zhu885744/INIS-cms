@@ -3,7 +3,7 @@ import { call } from './request'
 /**
  * 群聊（公共大厅 id=1 + 用户自建群聊）
  *
- * 后端：app/api/controller/room.go（模块 room，全部 type=login）。
+ * 后端：app/transport/api/controller/room.go（模块 room，全部 type=login）。
  * 实时消息走同一个 WebSocket：服务端按房间扇出
  *   { type:'room' | 'room_revoke' | 'room_delete' | 'room_mute' | 'room_unmute'
  *         | 'room_update' | 'room_clear' | 'room_announce' | 'room_dissolve'
@@ -236,7 +236,7 @@ export const setRoomMaxMembers = (roomId, members) =>
  * 自动清空配置（仅超级管理员，仅公共大厅）
  *
  * 返回 { days, options, last_time, last_count, next_time }：
- * 清空本身由服务端定时任务执行（app/timer/room.go），前端只负责改间隔。
+ * 清空本身由服务端定时任务执行（app/service/timer/room.go），前端只负责改间隔。
  */
 export const getRoomAutoClear = () => call('room', 'auto-clear', { method: 'GET' })
 

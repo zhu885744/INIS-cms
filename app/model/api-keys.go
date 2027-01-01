@@ -42,7 +42,7 @@ const (
 
 // Usable - 密钥当前是否可用（启用中且未过期）
 //
-// 校验口径（与 app/api/middleware/api-key.go 一致）：
+// 校验口径（与 app/transport/api/middleware/api-key.go 一致）：
 //   - status != 1 → 停用；
 //   - expire_time > 0 且已过 → 过期；
 //   - expire_time = 0 → 永久有效。

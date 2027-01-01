@@ -237,7 +237,7 @@ import FormInput from '@/components/form/FormInput.vue'
 /**
  * 安装向导（/install）
  *
- * 未安装时后端 Install 中间件会把首页 302 到这里（见 app/middleware/install.go）。
+ * 未安装时后端 Install 中间件会把首页 302 到这里（见 app/common/middleware/install.go）。
  * 本页只调用 /dev/install/*，**不使用任何 /api 接口**：
  * 未安装时 /api 会被中间件整体拦住（412），加载站点数据只会产生无意义的报错
  * （所以 App.vue 也在本路由跳过 siteStore.load）。

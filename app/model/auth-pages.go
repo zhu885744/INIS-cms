@@ -84,7 +84,7 @@ var defaultAuthPages = []AuthPages{
 	{Name: "系统配置", Icon: "bi bi-gear", Path: "/admin/system", Size: "14px"},
 	// 安全中心：权限规则 / 权限分组 / 接口密钥 / IP 黑白名单 / QPS 预警
 	{Name: "安全中心", Icon: "bi bi-shield-lock", Path: "/admin/security", Size: "14px"},
-	// 数据统计：实时资源 / 数据库 / 在线用户（数据来自 socket 推送，见 app/socket/controller/status.go）
+	// 数据统计：实时资源 / 数据库 / 在线用户（数据来自 socket 推送，见 app/transport/socket/controller/status.go）
 	{Name: "数据统计", Icon: "bi bi-graph-up-arrow", Path: "/admin/stats", Size: "14px"},
 	{Name: "查看日志", Icon: "bi bi-journal-text", Path: "/admin/logs", Size: "14px"},
 }

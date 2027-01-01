@@ -84,7 +84,7 @@ func InitChatNotification() {
 }
 
 // PushChatNotification - 聊天通知实时推送钩子（与 PushNotification 相互独立）
-// 由 app/socket/controller/init 注入，避免 model 反向 import socket。
+// 由 app/transport/socket/controller/init 注入，避免 model 反向 import socket。
 var PushChatNotification func(uid int, payload map[string]any)
 
 func pushChatNotificationRealtime(item *ChatNotification) {

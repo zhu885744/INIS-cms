@@ -287,7 +287,7 @@ func MailNotifyTime() string {
 //
 // 取值顺序：
 //  1. app.toml 的 app.domain（显式配置，最准）；
-//  2. 最近一次请求推导出的站点地址 —— 中间件 app/middleware/params.go 的 domain()
+//  2. 最近一次请求推导出的站点地址 —— 中间件 app/common/middleware/params.go 的 domain()
 //     会把 scheme://host 写进缓存与进程内存（键名就是 "domain"，facade/comm.go 也这么用）；
 //  3. 缓存未开启时的进程内存兜底。
 //

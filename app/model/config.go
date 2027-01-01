@@ -53,7 +53,7 @@ func InitConfig() {
 		{Key: "SYSTEM_API_KEY", Value: "0", Remark: "API KEY验证"},
 		// 开启密钥校验后，本站来源（同源浏览器请求 / 本机·内网直连）是否免密钥 —— **默认开**：
 		// 内嵌在二进制里的前端（站点 + 后台）不带 i-api-key，若不放行会让站内（含后台）全部 403。
-		// 判定见 app/api/middleware/api-key.go 的 isLocalRequest；关掉即「所有请求都必须带密钥」
+		// 判定见 app/transport/api/middleware/api-key.go 的 isLocalRequest；关掉即「所有请求都必须带密钥」
 		{Key: "SYSTEM_API_KEY_LOCAL", Value: "1", Remark: "API KEY放行本站同源/内网请求"},
 		// MCP 内容读写服务：开启后 /mcp 仅接受登录会话或有效 API KEY，匿名一律拒绝
 		{Key: "SYSTEM_MCP_ENABLE", Value: "1", Remark: "MCP 服务开关"},
@@ -121,7 +121,7 @@ func InitConfig() {
 			// 注：评论 / 回复的邮件开关已并入「统一邮件通知」（SYSTEM_MAIL_NOTIFY 的
 			// comment.notify / comment.reply 场景），此处不再保留 email_notify
 		}), Remark: "评论配置"},
-		// 友链配置（见 app/api/controller/links.go）：目前只有审核开关
+		// 友链配置（见 app/transport/api/controller/links.go）：目前只有审核开关
 		{Key: "LINKS", Json: utils.Json.Encode(facade.H{
 			// 1 开启：前台「申请友链」进入待审核，管理员在「友链管理」里通过/驳回；0 关闭：申请直接通过
 			"audit": 1,

@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 日志解析（后台运维）接口封装 —— 只读
  *
- * 后端见 app/api/controller/log.go，三类数据：
+ * 后端见 app/transport/api/controller/log.go，三类数据：
  *   - dates：可查看的日期（runtime/logs/<日期>）+ 通知日志文件（runtime/sms）
  *   - files：某一天的日志文件列表（含 lumberjack 轮转备份 info-2026-10-10T12-00-00.000.log）
  *   - read ：读取并解析日志条目（级别 / 关键字过滤 + 分页，默认最新在前）

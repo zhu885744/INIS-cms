@@ -230,7 +230,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * QPS 预警（/admin/qps/warn）
  *
- * 后端约束（app/api/controller/qps-warn.go、app/model/qps-warn.go）：
+ * 后端约束（app/transport/api/controller/qps-warn.go、app/model/qps-warn.go）：
  * - 记录由系统按请求频率自动写入，允许字段只有 ip（agent / path / method 不可写），
  *   因此后台不提供新建与编辑，只做查看与清理；
  * - 非 root 查询时后端会对 ip 做脱敏（MaskIP）；

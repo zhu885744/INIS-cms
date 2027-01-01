@@ -668,7 +668,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *  2. 积分卡密管理 —— 卡密生成、导出、删除（integral/card-*）
  *  3. 积分获取规则 —— 各行为积分与每日上限（integral/rules + 配置表 SYSTEM_INTEGRAL_RULES）
  *
- * 后端约束（app/api/controller/integral.go、app/model/integral*.go）：
+ * 后端约束（app/transport/api/controller/integral.go、app/model/integral*.go）：
  * - integral/give 需权限点，支持 uid（单个）或 uids（数组批量），value 不能为 0；
  *   扣除时后端校验余额（不足返回「积分不足！」），批量时逐个处理、失败不影响其它用户；
  * - integral/all 只返回「当前登录用户」的流水，后端无全站 / 指定用户的流水接口，

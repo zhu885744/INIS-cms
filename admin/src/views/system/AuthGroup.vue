@@ -478,7 +478,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 把权限规则与后台页面打包成组，再把用户加进组完成批量授权。
  *
- * 后端约束（app/api/controller/auth-group.go、app/model/auth-group.go）：
+ * 后端约束（app/transport/api/controller/auth-group.go、app/model/auth-group.go）：
  * - 存储格式：uids 为 "|1|2|"；rules / pages 为 hash 逗号分隔，字面量 "all" 表示全部；
  *   鉴权时按 hash 反查规则，再拼成 [METHOD][route] 比对；
  * - 允许字段只有 name/key/rules/uids/root/pages/storage/remark/json/text，

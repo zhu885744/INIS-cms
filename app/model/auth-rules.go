@@ -54,7 +54,7 @@ func InitAuthRules() {
 
 // EnsureAuthRules - 补齐缺失的权限规则（幂等，可重复执行）
 //
-// 为什么需要它：中间件（app/api/middleware/rule.go）对「查不到规则」的接口会走默认分支
+// 为什么需要它：中间件（app/transport/api/middleware/rule.go）对「查不到规则」的接口会走默认分支
 // （需要权限点），匿名请求会直接 401。而 saveAuthRules 只在 hash 不存在时插入，
 // 因此新增接口的规则在**已安装**的库里不会自动出现——启动时补录一次即可解决。
 //
@@ -387,7 +387,7 @@ func SyncProxyRules() {
 //
 // 早期初始化数据用过 type=root（exp/give、积分卡密、商品管理、动态置顶等），
 // 但中间件只识别 common（免登录放行）/ login（登录即放行）/ 其余（需权限点）三类
-// （见 app/api/middleware/rule.go），root 的运行时行为与 default 完全一致，
+// （见 app/transport/api/middleware/rule.go），root 的运行时行为与 default 完全一致，
 // 属于错误的类型标注：会导致后台「默认」统计与筛选漏掉这些规则。
 // 这里统一纠正为 default，保持与种子数据（createAuthRules）口径一致。
 //
@@ -644,7 +644,7 @@ func createAuthRules() (result []AuthRules) {
 			// 原来五种方法一律 type=login，等于任何注册用户都能把服务器当通用出站代理
 			//（任意方法 + 任意请求体 + 任意公网地址，把响应原样取回）。
 			// GET 保留登录可用是产品需要（编辑器抓链接预览），并额外加了按用户的分钟级限流
-			//（见 app/api/controller/proxy.go 的 allowRequest）。
+			//（见 app/transport/api/controller/proxy.go 的 allowRequest）。
 			"GET":    {"path=&name=代理 GET 请求&type=login"},
 			"PUT":    {"path=&name=代理 PUT 请求&type=default"},
 			"POST":   {"path=&name=代理 POST 请求&type=default"},
@@ -675,7 +675,7 @@ func createAuthRules() (result []AuthRules) {
 		},
 		"stats": {
 			// 数据统计（后台）：只有资源告警阈值。
-			//   - 实时数据不走这里，而是 WebSocket 推送（见 app/socket/controller/status.go）；
+			//   - 实时数据不走这里，而是 WebSocket 推送（见 app/transport/socket/controller/status.go）；
 			//   - type=default：阈值会直接影响告警是否触发，不宜开放给普通用户。
 			"GET": {
 				"path=alert&name=统计告警阈值&type=default",
@@ -1340,7 +1340,7 @@ func createAuthRules() (result []AuthRules) {
 			},
 		},
 		// 勋章：one/held 是前台可见的展示接口，mine 是登录用户自己的进度；
-		// 定义管理、持有记录、发放/收回都是后台权限点（见 app/api/controller/badge.go）
+		// 定义管理、持有记录、发放/收回都是后台权限点（见 app/transport/api/controller/badge.go）
 		"badge": {
 			"GET": {
 				"path=one&type=common&name=勋章详情",

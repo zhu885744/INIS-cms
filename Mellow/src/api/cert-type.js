@@ -3,7 +3,7 @@ import { call } from './request'
 /**
  * 认证类型配置（后台可自定义）
  *
- * 后端：app/model/cert-type.go + app/api/controller/cert-type.go
+ * 后端：app/model/cert-type.go + app/transport/api/controller/cert-type.go
  *   - 公开：GET  cert-type/enable   启用中的类型（领域候选 / 字段定义 / 认证说明）
  *   - 后台：GET  cert-type/all      全部类型（含停用，带 used 记录数）
  *   - 后台：POST cert-type/create / PUT cert-type/update / DELETE cert-type/remove

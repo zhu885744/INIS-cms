@@ -154,7 +154,7 @@ func (this *Notification) fromUserSync(wg *sync.WaitGroup, result *any) {
 // PushNotification - 站内通知的实时推送钩子
 //
 // 与 PushChatRevoke 同一套注入方式：model 不能 import socket（socket 已经 import model），
-// 由 app/socket/controller 在 init 里赋值。
+// 由 app/transport/socket/controller 在 init 里赋值。
 //   - uid > 0：单播给该用户（type=notification）；
 //   - uid == 0：广播通知，推给所有在线连接（type=notification_all）。
 //

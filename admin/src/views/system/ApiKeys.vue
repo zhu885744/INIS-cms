@@ -345,7 +345,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 接口密钥（/admin/api/keys）
  *
- * 后端约束（app/api/controller/api-keys.go、app/api/middleware/api-key.go）：
+ * 后端约束（app/transport/api/controller/api-keys.go、app/transport/api/middleware/api-key.go）：
  * - 允许字段：value / remark / status / expire_time，value 会被统一转大写；
  * - create：value 为空时自动生成（UUID 去横线转大写），重复则返回「已经存在！」；status 缺省为「启用」；
  * - update：value 为空时**重新生成**密钥，因此编辑弹窗留空即等于重置密钥；

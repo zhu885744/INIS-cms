@@ -48,7 +48,7 @@ go test ./...
 安装向导相关改动至少运行：
 
 ```bash
-go test ./app/dev/... ./theme
+go test ./app/transport/dev/... ./theme
 ```
 
 ## 前端验证

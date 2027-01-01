@@ -160,7 +160,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *
  * 只对超级管理员开放：room/list?scope=all 在后端用 IsRootAdmin 校验，
  * 解散复用 room/dissolve（超级管理员可解散任意群），公告复用 room/announce。
- * 定时自动清空只作用于公共大厅，用户自建的群不参与（见 app/timer/room.go）。
+ * 定时自动清空只作用于公共大厅，用户自建的群不参与（见 app/service/timer/room.go）。
  *
  * 原来独立的「群聊消息」标签已并入这里：点击任一卡片打开详情弹窗，
  * 在里面看资料 / 成员 / 最近消息（可直接撤回）并管理公告、解散。

@@ -304,7 +304,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * IP 黑名单（/admin/ip/black）
  *
- * 后端约束（app/api/controller/ip-black.go、app/model/ip-black.go）：
+ * 后端约束（app/transport/api/controller/ip-black.go、app/model/ip-black.go）：
  * - 封禁等级 level 1~3 对应 1 / 24 / 168 小时；**4 级不会自动变永久**，
  *   永久要显式提交 is_permanent=true（后端会把 duration / expire_time 归零）；
  * - 未传 duration 时按 level 取默认时长并推出 expire_time；

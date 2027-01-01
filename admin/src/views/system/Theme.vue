@@ -330,7 +330,7 @@ import FormCheckbox from '@/components/form/FormCheckbox.vue'
 /**
  * 主题配色（/admin/theme）
  *
- * 数据来自 /api/theme/config（app/api/controller/theme.go）：
+ * 数据来自 /api/theme/config（app/transport/api/controller/theme.go）：
  * - tokens / groups：带类型的设计 token（color / paint / length / shadow）
  * - presets：内置预设（颜色取值；圆角 / 阴影 / 渐变由后端默认值补齐）
  * - settings / defaults：当前配色与默认配色，extras 为自由 CSS 变量

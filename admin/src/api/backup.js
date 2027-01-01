@@ -6,7 +6,7 @@ import { TOKEN_NAME } from '@/api/request.js'
 /**
  * 站点备份与迁移接口封装
  *
- * 后端见 app/api/controller/backup.go（路由 /api/backup/<method>）：
+ * 后端见 app/transport/api/controller/backup.go（路由 /api/backup/<method>）：
  *   - preview ：只读预览（表/行数、附件、驱动）
  *   - export  ：流式 zip 下载（manifest.json + volumes/*.json.gz + attachments/*）
  *   - validate：上传备份包校验完整性与 SHA256，不写库

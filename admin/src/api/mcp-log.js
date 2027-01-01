@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * MCP 工具调用日志（后台「查看日志 → MCP 调用日志」）
  *
- * 后端：app/api/controller/mcp-log.go
+ * 后端：app/transport/api/controller/mcp-log.go
  *   GET  mcp-log/all / count / stats
  *   DEL  mcp-log/remove / clear
  */

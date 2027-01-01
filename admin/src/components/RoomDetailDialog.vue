@@ -233,7 +233,7 @@
                 </div>
 
                 <p class="rd-hint is-tip">
-                  由服务端定时任务执行（app/timer/room.go）：从「上次清空」起算，到期后清理大厅聊天记录，不影响私信与用户自建群；
+                  由服务端定时任务执行（app/service/timer/room.go）：从「上次清空」起算，到期后清理大厅聊天记录，不影响私信与用户自建群；
                   首次运行会把上次清空时间设为当前时间，避免一上线就误删历史
                 </p>
               </div>
@@ -385,7 +385,7 @@ import FormTextarea from '@/components/form/FormTextarea.vue'
  * - GET  room/messages 历史消息（before_id 往前翻；超级管理员可读任意群）
  * - POST chat-admin/revoke（scene=chat）撤回
  * - PUT  room/update 公共大厅资料（名称 / 简介 / 头像）
- * - GET/PUT room/auto-clear 公共大厅自动清空（只改间隔，实际清理在 app/timer/room.go）
+ * - GET/PUT room/auto-clear 公共大厅自动清空（只改间隔，实际清理在 app/service/timer/room.go）
  * - POST room/announce 公告、room/dissolve 解散由父组件处理（解散要二次确认并刷新列表）
  */
 import { computed, nextTick, reactive, ref, watch } from 'vue'

@@ -19,12 +19,12 @@ import (
 //
 // 用途：后台「数据统计」页配置的 CPU / 内存 / 磁盘 告警阈值。
 //
-// 采样由 app/timer/stats.go 按 stats.sample_interval（默认 60 秒）触发，
+// 采样由 app/service/timer/stats.go 按 stats.sample_interval（默认 60 秒）触发，
 // **不判断有没有管理员在线** —— 阈值判定必须 24 小时持续进行，
 // 否则就成了「没打开后台就收不到告警」，那这个功能没意义。
 //
 // 采样结果只在内存里过一遍（不落库）：页面上的实时曲线走 socket 推送
-// （见 app/socket/controller/status.go），历史数据没有保留。
+// （见 app/transport/socket/controller/status.go），历史数据没有保留。
 //
 // 成本：3 个 syscall + 一次配置读取，没有 COUNT 查询。
 type StatsSample struct {

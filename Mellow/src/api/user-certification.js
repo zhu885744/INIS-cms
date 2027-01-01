@@ -4,7 +4,7 @@ import { uploadAttachments } from './attachment'
 /**
  * 用户认证（类型 / 领域 / 申请字段由后台配置，见 @/api/cert-type）
  *
- * 后端：app/api/controller/user-certification.go
+ * 后端：app/transport/api/controller/user-certification.go
  *   - 公开：GET  user-certification/one?uid=   用户主页展示的认证摘要（未认证返回 null）
  *   - 本人：GET  user-certification/mine       我的认证（含状态 / 驳回原因 / 已提交资料 / fields）
  *   - 本人：POST user-certification/apply      提交或修改申请（values 里按字段 key 传值）

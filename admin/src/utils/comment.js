@@ -4,7 +4,7 @@
  * 后台统计卡片（views/admin/content/Comments.vue）与列表筛选（views/admin/content/CommentList.vue）
  * 共用同一份筛选定义，避免统计与列表口径不一致（与 utils/moment.js、utils/user.js 一致）。
  *
- * 后端约束（app/api/controller/comment.go）：
+ * 后端约束（app/transport/api/controller/comment.go）：
  * - 评论表有 audit 字段（0 待审核 1 通过 2 未通过）；是否开启审核由 COMMENT 配置的 json.audit
  *   决定（「系统设置 → 评论配置 → 内容审核」）：关闭审核时提交即通过，开启时进待审核；
  *   非管理员在接口层只能看到 audit=1 的评论，管理端可筛选「待审核」并做通过 / 驳回；

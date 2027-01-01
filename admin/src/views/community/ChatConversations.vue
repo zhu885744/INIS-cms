@@ -175,7 +175,7 @@ import FormInput from '@/components/form/FormInput.vue'
 /**
  * 私信会话（/admin/chat/conversations）
  *
- * 后端（app/api/controller/chat-admin.go、app/model/chat-admin.go）：
+ * 后端（app/transport/api/controller/chat-admin.go、app/model/chat-admin.go）：
  * - GET  chat-admin/conversations：全部会话（uid 过滤 / 摘要关键词 / 分页）；
  * - GET  chat-admin/messages：某会话的消息（before_id 往前翻，倒序取一页、正序返回）；
  * - POST chat-admin/revoke：撤回（不限 2 分钟、不限发送者），只清内容不物理删除。

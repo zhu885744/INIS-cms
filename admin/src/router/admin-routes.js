@@ -230,7 +230,7 @@ export default [
         ]
       },
       // ==================== 查看日志 ====================
-      // 系统日志（runtime/ 下的文本日志）+ MCP 调用日志（结构化落库，app/api/controller/mcp-log.go）
+      // 系统日志（runtime/ 下的文本日志）+ MCP 调用日志（结构化落库，app/transport/api/controller/mcp-log.go）
       {
         path: 'logs',
         component: () => import('@/views/manage/AdminHub.vue'),

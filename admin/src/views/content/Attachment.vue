@@ -363,7 +363,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 附件列表（网格）、预览与详情、重命名、删除与回收站。
  *
- * 后端约束（app/api/controller/attachment.go、app/model/attachment.go）：
+ * 后端约束（app/transport/api/controller/attachment.go、app/model/attachment.go）：
  * - attachment/all 与 count：非管理员只能查到 uploader_id 为自己的附件，
  *   后台依赖管理员身份才能管理全站附件；count 支持 onlyTrashed；
  * - attachment/all 的每行会额外补 uploader_account / uploader_name（昵称，为空回退账号），

@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 出站 Webhook 订阅管理（后台）
  *
- * 后端：app/api/controller/webhook.go
+ * 后端：app/transport/api/controller/webhook.go
  *   GET  webhook/all / count / deliveries
  *   POST webhook/create / test
  *   PUT  webhook/update / restore

@@ -4,9 +4,9 @@
 
 | 项 | 说明 |
 | :--- | :--- |
-| 端点 | `GET /socket`（WebSocket）——见 `app/socket/route/app.go` |
+| 端点 | `GET /socket`（WebSocket）——见 `app/transport/socket/route/app.go` |
 | 中间件 | `api/middleware.Auth()` + `socket/middleware.App` |
-| 鉴权 | 握手时按登录校验中间件取 token（请求头 `Authorization` 或 Cookie `INIS_LOGIN_TOKEN`，即服务端会话 id）；浏览器无法给握手设置请求头、跨域也带不上 Cookie，所以连接后应发送 `{"type":"auth","token":"…"}` 升级身份（`app/socket/controller/index.go#handleAuth`，内部走 `facade.AuthenticateToken`，与 HTTP 同一套会话校验），升级成功后会重新广播在线状态 |
+| 鉴权 | 握手时按登录校验中间件取 token（请求头 `Authorization` 或 Cookie `INIS_LOGIN_TOKEN`，即服务端会话 id）；浏览器无法给握手设置请求头、跨域也带不上 Cookie，所以连接后应发送 `{"type":"auth","token":"…"}` 升级身份（`app/transport/socket/controller/index.go#handleAuth`，内部走 `facade.AuthenticateToken`，与 HTTP 同一套会话校验），升级成功后会重新广播在线状态 |
 | 心跳 | 服务端定期发 WS `ping`（浏览器自动回 `pong`）；客户端可发 `{"type":"ping"}` 收到 `{"type":"pong"}` |
 | 前端封装 | `shared/utils/socket.js`（`createSocketClient`，断线自动重连，退避 1s→20s） |
 | 后台页面 | 「管理 → 数据统计」`/admin/stats`（`admin/src/views/Stats.vue`） |
@@ -28,7 +28,7 @@ enabled = true    # false = 关闭实时连接
 | 受影响 | 私信 / 群聊的实时推送、群聊在线人数、后台「数据统计」的实时曲线（页面显示「实时连接已关闭」） |
 | 不受影响 | 私信 / 群聊本身（历史、发送、已读都走 HTTP，刷新即可看到新消息）、其它后台功能 |
 
-实现位置：开关判断在 `app/socket/route/app.go` 的路由注册阶段；关闭时 Hub 的后台 goroutine 仍然运行（空转开销极小），只是不再接受新连接。
+实现位置：开关判断在 `app/transport/socket/route/app.go` 的路由注册阶段；关闭时 Hub 的后台 goroutine 仍然运行（空转开销极小），只是不再接受新连接。
 
 ### 连接建立与准入
 
@@ -40,7 +40,7 @@ enabled = true    # false = 关闭实时连接
    - 访客：`guest_<md5(User-Agent + IP + Host + Accept + Accept-Language)>`（同一浏览器稳定，换 IP 会变）；
 3. 服务端在握手响应头里回传 `X-Client-Id`，**客户端应保存它**：重连时离线消息补发、私聊 `to`、后台踢下线都靠这个 id 定位。
 
-握手阶段的准入检查（`app/socket/controller/index.go#Connect`），任一不通过直接以 HTTP 响应拒绝、不升级：
+握手阶段的准入检查（`app/transport/socket/controller/index.go#Connect`），任一不通过直接以 HTTP 响应拒绝、不升级：
 
 | 顺序 | 检查 | 失败响应 |
 | :--- | :--- | :--- |
@@ -83,7 +83,7 @@ enabled = true    # false = 关闭实时连接
 
 `notification` / `notification_all` 是**站内通知的实时提醒**：`model.CreateNotification`、
 `CreateAggregateNotification`、`CreateBroadcastNotification` 落库成功后通过注入的
-`model.PushNotification` 推送（注入点在 `app/socket/controller/chat.go` 的 init）。
+`model.PushNotification` 推送（注入点在 `app/transport/socket/controller/chat.go` 的 init）。
 它只负责「告诉在线用户有新通知」，前端收到后统一走 `notification/unread-count` +
 `notification/list` 刷新，不在推送里维护第二套未读状态；离线用户进页面拉取同样能看到。
 socket 被关闭（`[socket] enabled = false`）时前端自动退回 60 秒轮询兜底。
@@ -148,7 +148,7 @@ socket 被关闭（`[socket] enabled = false`）时前端自动退回 60 秒轮�
 > `single` 的目标不在线时，服务端会把它缓存为离线消息（见下文「离线消息」）；
 > 私聊 `private` 还会补 `msg_id` 并等待 ACK。
 
-客户端可发送的控制消息（见 `app/socket/controller/index.go` 的 `read()`）：
+客户端可发送的控制消息（见 `app/transport/socket/controller/index.go` 的 `read()`）：
 
 | type | 负载 | 说明 |
 | :--- | :--- | :--- |
@@ -158,7 +158,7 @@ socket 被关闭（`[socket] enabled = false`）时前端自动退回 60 秒轮�
 | `typing` | `{ type, to }` 或 `{ type, room: 1 }` | 正在输入。私聊带 `to:"user_<uid>"`，群聊带 `room:1`。必须已登录；服务端按 1.5 秒 / 连接节流，丢了不影响消息本身 |
 
 > 两种 `status` 靠 `content` 字段区分：含 `online_count` → 在线状态；含 `resource` / `database` → 系统状态。
-> 系统状态由 `app/socket/controller/status.go` 推送，间隔见 `socket.status_interval`（默认 3 秒）；
+> 系统状态由 `app/transport/socket/controller/status.go` 推送，间隔见 `socket.status_interval`（默认 3 秒）；
 > **非管理员连接不会收到**，且无管理员在线时服务端会跳过采集（见下文「采集成本与节流」）。
 
 #### ⚠️ 一帧可能包含多条消息
@@ -292,7 +292,7 @@ Go 的 `json.Marshal` 会把字符串内的换行转义成 `\n` 两个字符，�
 ### 多实例部署（Redis Pub/Sub）
 
 hub 的连接表与分发全在进程内存里，多实例时 A 上的广播 / 单播 / 私聊 / 踢下线默认只对 A 的连接生效，
-因此 `app/socket/controller/cluster.go` 用 Redis Pub/Sub 做了跨实例转发：
+因此 `app/transport/socket/controller/cluster.go` 用 Redis Pub/Sub 做了跨实例转发：
 
 | 项 | 说明 |
 | :--- | :--- |

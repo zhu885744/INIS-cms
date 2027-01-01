@@ -641,7 +641,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *  1. 装扮列表 —— 头像框 / 头衔的增删改查、上下架、回收站；
  *  2. 发放 / 回收 —— 批量用户 × 批量装扮，发放幂等（重复发放只续期）。
  *
- * 后端约束（app/api/controller/decoration.go、app/model/decoration.go）：
+ * 后端约束（app/transport/api/controller/decoration.go、app/model/decoration.go）：
  * - 装扮商城是独立分区，与积分商城（goods）完全解耦：价格 / 库存 / 经验门槛
  *   都存在装扮自身，前台兑换走 decoration/buy（只扣积分，不生成商品与订单）；
  * - 库存取值：-1 不限量（默认）、0 已售罄、>0 剩余数量（稀缺性只用库存控制，

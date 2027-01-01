@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 聊天审核（私信 + 公共群聊）
  *
- * 后端：app/api/controller/chat-moderation.go、app/model/chat_moderation.go
+ * 后端：app/transport/api/controller/chat-moderation.go、app/model/chat_moderation.go
  *
  * 数据来源：消息命中敏感词库时由服务端自动留证（只存命中词前后各 40 字的片段，
  * 不含整条消息）。私信 / 群聊对 review / warn / log 是放行的，这条记录是后台

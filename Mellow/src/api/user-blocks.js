@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 拉黑（黑名单）
  *
- * 后端：app/api/controller/user-blocks.go
+ * 后端：app/transport/api/controller/user-blocks.go
  *   GET  user-blocks/mine     我的拉黑列表（含被拉黑用户的公开信息）
  *   GET  user-blocks/status   我是否已拉黑某人
  *   POST user-blocks/block    拉黑（同时解除双方的关注关系）

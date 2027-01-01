@@ -1,7 +1,7 @@
 import { devService } from '@/api/request.js'
 
 /**
- * 安装向导接口（后端 app/dev/controller/install.go）
+ * 安装向导接口（后端 app/transport/dev/controller/install.go）
  *
  * 走 devService（不带 /api 前缀）：未安装时 /api 会被 Install 中间件整体拦住（412），
  * 而这些接口正是用来完成安装的，所以必须绕开；装好之后它们自己也会返回 412。

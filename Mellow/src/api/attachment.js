@@ -79,7 +79,7 @@ function isFileLike(value) {
  * 只读头部 256KB 找 XMP 标记，覆盖 Pixel / 小米 / 三星 / 华为等主流机型。
  * 这类文件**不能走 canvas 重编码**：WebP 转换只保留画面，内嵌的视频会被丢掉，
  * 而后端 attachment/batch 正是靠原始字节把视频拆出来的
- * （见 app/api/controller/motion_photo.go）。
+ * （见 app/transport/api/controller/motion_photo.go）。
  *
  * 识别不出时按普通图片处理，最坏结果只是压缩后没有实况效果。
  */

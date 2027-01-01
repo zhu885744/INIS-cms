@@ -247,7 +247,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 分组的增删改查与回收站；每个分组额外展示其下的友链数量（按 group 统计）。
  *
- * 后端约束（app/api/controller/links-group.go、app/model/links-group.go）：
+ * 后端约束（app/transport/api/controller/links-group.go、app/model/links-group.go）：
  * - 允许字段只有 name/description/avatar/json/text，没有排序字段，列表按 id 升序；
  * - save 自动分流 create / update（有 id 走 update）；
  * - links-group/count 不支持 onlyTrashed，回收站数量用列表接口的 count；

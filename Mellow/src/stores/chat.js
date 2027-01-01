@@ -21,7 +21,7 @@ const TYPING_INTERVAL = 3000
  * 复用系统现有的 WebSocket（/socket）：
  *   - 连接后自动发 {type:'auth', token} 认领身份（见 utils/socket.js）；
  *   - 服务端把私聊消息以 { type:'private', data:{ id, seq, from_uid, to_uid, content, ... } } 推下来，
- *     见 app/api/controller/chat.go 的 send 与 app/socket/controller/chat.go。
+ *     见 app/transport/api/controller/chat.go 的 send 与 app/transport/socket/controller/chat.go。
  *
  * 可靠投递的两条补充机制（与后端 chat_states 两张水位对应）：
  *   - ACK：收到消息后把「这个会话我收到的最大 seq」合并上报（socket type:'ack'，

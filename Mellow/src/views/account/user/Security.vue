@@ -1083,7 +1083,7 @@ function strengthClass(value) {
 /**
  * 新密码校验，返回空字符串表示通过
  *
- * 规则与后端 passwordWeakMessage（app/api/controller/users-identity.go）保持一致：
+ * 规则与后端 passwordWeakMessage（app/transport/api/controller/users-identity.go）保持一致：
  * 前端先拦一道省一次往返，但真正的把关在后端（接口可以被直接调用）。
  */
 function checkNewPassword(value, oldPassword = '') {

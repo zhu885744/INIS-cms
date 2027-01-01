@@ -534,7 +534,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * - 列表支持「全选本页 + 批量操作」，切换视图 / 状态 / 筛选、刷新、翻页时自动清空选择
  * - 回收站状态下只显示一条操作条（提示 + 批量恢复/彻底删除 [+ 清空回收站]），不与批量条叠加
  *
- * 后端约束（app/api/controller/notification.go、app/model/notification.go）：
+ * 后端约束（app/transport/api/controller/notification.go、app/model/notification.go）：
  * - 可见范围（one / all / count / rand / column / sum|min|max 统一走 applyScope）：
  *   普通用户仅自己的通知；root 为自己 + 广播（uid=0）；root 且 scope=admin 时不限制 uid
  *   ——「全部通知」视图即用该视角，写入侧（update / remove / delete / restore）同样支持；

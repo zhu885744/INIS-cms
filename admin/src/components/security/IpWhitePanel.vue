@@ -239,7 +239,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * IP 白名单（/admin/ip/white）
  *
- * 后端约束（app/api/controller/ip-white.go、app/model/ip-white.go）：
+ * 后端约束（app/transport/api/controller/ip-white.go、app/model/ip-white.go）：
  * - 允许字段只有 ip / remark；BeforeCreate 校验 IP 唯一，重复返回「ip: x 已存在白名单中」；
  * - 非 root 查询时后端会对 ip 做脱敏（MaskIP）；
  * - 删除为软删除，彻底删除不可恢复。

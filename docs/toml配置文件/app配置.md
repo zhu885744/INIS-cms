@@ -13,7 +13,7 @@
 
 ## 二、完整字段表
 
-字段全部来自 `theme/config/app.toml` 模板（含其注释）与 `app/api/controller/toml.go` 的读写逻辑。默认值即模板中的取值。
+字段全部来自 `theme/config/app.toml` 模板（含其注释）与 `app/transport/api/controller/toml.go` 的读写逻辑。默认值即模板中的取值。
 
 ### [app] 基础配置
 
@@ -84,7 +84,7 @@
 
 ## 三、后台对应设置入口或接口
 
-完整接口定义见 [TOML配置接口.md](../api/站点配置 接口文档.md)（controller：`app/api/controller/toml.go`，路由前缀 `/api/toml/`）。
+完整接口定义见 [TOML配置接口.md](../api/站点配置 接口文档.md)（controller：`app/transport/api/controller/toml.go`，路由前缀 `/api/toml/`）。
 
 | 配置项 | 接口 | 说明 |
 | :--- | :--- | :--- |

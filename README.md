@@ -421,7 +421,7 @@ INIS-cms/
 └── docs/                       # 接口文档、功能清单、二次开发与主题开发规范
 ```
 
-> `app/api/controller`、`app/model`、`app/validator` 三层的文件名与模块一一对应
+> `app/transport/api/controller`、`app/model`、`app/validator` 三层的文件名与模块一一对应
 > （例如 `article.go` → 文章），新增模块时三层同步创建即可。
 
 ---
@@ -437,9 +437,9 @@ INIS-cms/
 ### 新增一个功能模块
 
 1. `app/model/` 建数据模型，并在 `app/model/base.go` 注册建表
-2. `app/api/controller/` 建控制器（`allow` 白名单映射方法）
-3. `app/api/route/app.go` 注册路由
-4. `app/validator/` 补参数校验（如需要）
+2. `app/transport/api/controller/` 建控制器（`allow` 白名单映射方法）
+3. `app/transport/api/route/app.go` 注册路由
+4. `app/common/validator/` 补参数校验（如需要）
 5. `app/model/auth-rules.go` 补权限规则、`auth-pages.go` 补后台页面权限（如需要）
 6. 前端在 `Mellow/src/api/` 与 `Mellow/src/views/` 对应实现
 

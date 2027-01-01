@@ -87,7 +87,7 @@
 /**
  * 跨域（CORS）配置表单
  *
- * 对应 config/app.toml 的 [system.cors] 段（中间件见 app/middleware/cors.go）。
+ * 对应 config/app.toml 的 [system.cors] 段（中间件见 app/common/middleware/cors.go）。
  * 后端 putCors 只重写该段，不会碰 app.toml 里的其它配置和注释。
  */
 import { onMounted, reactive, ref } from 'vue'

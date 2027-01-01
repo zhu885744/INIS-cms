@@ -112,7 +112,7 @@ func OauthRedirectRequired(platform string) bool {
 //
 //   - 三个平台默认都是「关闭」：没在后台填 AppID / AppKey / 回调地址之前，
 //     前端不应该出现点了也没用的登录按钮（OauthPlatformAvailable 会一并判定）；
-//   - QQ / GitHub 的默认值来自旧实现（app/api/controller/oauth.go 里硬编码的应用），
+//   - QQ / GitHub 的默认值来自旧实现（app/transport/api/controller/oauth.go 里硬编码的应用），
 //     这里作为默认值保留，站长在后台改成自己的应用即可；
 //   - auto_register：是否允许用第三方账号创建新账号。
 //     开启：未绑定时回调页会给出「创建新账号」选项（仍需用户确认，不会静默建号）；

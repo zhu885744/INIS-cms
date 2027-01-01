@@ -3,7 +3,7 @@ import { call } from './request'
 /**
  * 每日签到（独立模块）
  *
- * 后端：app/api/controller/checkin.go + app/model/checkin.go + app/model/reward.go
+ * 后端：app/transport/api/controller/checkin.go + app/model/checkin.go + app/model/reward.go
  * 签到原先挂在 /api/exp/check-in*（现已废弃但保留兼容），规则也从经验规则里独立出来，
  * 存 config 表的 SYSTEM_CHECKIN_RULES 键，由后台「签到管理」页维护。
  */

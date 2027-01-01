@@ -1,0 +1,345 @@
+package controller
+
+import (
+	"errors"
+	"fmt"
+	"github.com/gin-gonic/gin"
+	"github.com/spf13/cast"
+	"github.com/unti-io/go-utils/utils"
+	"inis/app/facade"
+	"inis/app/model"
+	"net/http"
+	"reflect"
+	"sort"
+	"strings"
+)
+
+type base struct {
+	meta
+	cache
+}
+
+// ApiInterface - 注册表统一接口（见 registry.go）
+//
+// 参数化控制器通过 Kind 字段复用同一实现，合法取值见各自定义：
+//   - IpRule.Kind: "black" / "white"
+//   - Docs.Kind:   "doc" / "group" / "project"
+type ApiInterface interface {
+	IGET(ctx *gin.Context)
+	IPUT(ctx *gin.Context)
+	IDEL(ctx *gin.Context)
+	IPOST(ctx *gin.Context)
+	INDEX(ctx *gin.Context)
+	// IPATCH(ctx *gin.Context)
+}
+
+func (this base) json(ctx *gin.Context, data, msg, code any) {
+	// 如果 data 为空，则返回空数组 utils.Ternary[any](utils.Is.Empty(data), []any{}, data)
+	ctx.JSON(http.StatusOK, gin.H{
+		"code": cast.ToInt(code),
+		"msg":  cast.ToString(msg),
+		"data": data,
+	})
+}
+
+// Call 方法调用 - 资源路由本体
+func (this base) call(allow map[string]any, name string, params ...any) (err error) {
+
+	// 判断 allow 是否为空
+	if empty := utils.Is.Empty(allow); empty {
+		return errors.New("allow is empty")
+	}
+
+	// 判断 name 是否在 allow 中
+	if _, ok := allow[name]; !ok {
+		return errors.New(name + " is not in allow")
+	}
+
+	method := reflect.ValueOf(allow[name])
+
+	if len(params) != method.Type().NumIn() {
+		return errors.New("输入参数的数量不匹配！")
+	}
+
+	in := make([]reflect.Value, len(params))
+
+	for key, val := range params {
+		in[key] = reflect.ValueOf(val)
+	}
+
+	method.Call(in)
+
+	return nil
+}
+
+// 获取单个参数
+func (this base) param(ctx *gin.Context, key string, def ...any) any {
+
+	var value map[string]any
+
+	if empty := utils.Is.Empty(def); !empty {
+		value = map[string]any{key: def[0]}
+	} else {
+		value = map[string]any{key: nil}
+	}
+
+	params := this.params(ctx, value)
+
+	return params[key]
+}
+
+// params 获取全部参数
+func (this base) params(ctx *gin.Context, def ...map[string]any) (result map[string]any) {
+
+	params, ok := ctx.Get("params")
+
+	result = utils.Ternary[map[string]any](ok, cast.ToStringMap(params), make(map[string]any))
+
+	// 合并默认参数
+	if empty := utils.Is.Empty(def); !empty {
+		for key, val := range def[0] {
+			// 如果 result 中不存在 key，则合并
+			if _, ok := result[key]; !ok {
+				result[key] = val
+			}
+		}
+	}
+
+	return
+}
+
+// 获取单个请求头信息
+func (this base) header(ctx *gin.Context, key string, def ...any) (result string) {
+	result = ctx.GetHeader(key)
+	if empty := utils.Is.Empty(result); empty {
+		if !utils.Is.Empty(def) {
+			result = def[0].(string)
+		}
+	}
+	return
+}
+
+// 获取全部请求头信息
+func (this base) headers(ctx *gin.Context) (result map[string]any) {
+	result = make(map[string]any)
+	for key, val := range ctx.Request.Header {
+		result[key] = val[0]
+	}
+	return
+}
+
+// 获取 *gin.Context.Get() 中的值
+func (this base) get(ctx *gin.Context, key any, def ...any) (value any) {
+	if item, exist := ctx.Get(cast.ToString(key)); exist {
+		value = item
+	} else {
+		if empty := utils.Is.Empty(def); !empty {
+			value = def[0]
+		}
+	}
+	return
+}
+
+// ============================== cache ==============================
+
+type cache struct{}
+
+// API请求结果是否优先从缓存中获取
+func (this cache) enable(ctx *gin.Context) (ok bool) {
+	item := cast.ToBool(base{}.param(ctx, "cache", "true"))
+	where := item && cast.ToBool(facade.CacheToml.Get("open"))
+	return utils.Ternary[bool](where, true, false)
+}
+
+// resource - 从请求路径提取缓存资源名（/api/article/one → article）
+func (this cache) resource(ctx *gin.Context) string {
+	path := strings.Trim(ctx.Request.URL.Path, "/")
+	parts := strings.Split(path, "/")
+	if len(parts) >= 2 && parts[0] == "api" {
+		return parts[1]
+	}
+	return ""
+}
+
+// version - 当前资源的内容缓存版本号（写操作后由 model.FlushContentCache 提升）
+func (this cache) version(ctx *gin.Context) string {
+	return facade.ContentCacheVersion(this.resource(ctx))
+}
+
+// 缓存名称
+func (this cache) name(ctx *gin.Context) (name string) {
+
+	params, _ := ctx.Get("params")
+
+	body := cast.ToStringMap(params)
+
+	// ========== 此处解决 map 无序问题 - 开始 ==========
+	keys := make([]string, 0, len(body))
+	for key := range body {
+		keys = append(keys, key)
+	}
+	// 排序 keys
+	sort.Strings(keys)
+	// ========== 此处解决 map 无序问题 - 开始 ==========
+
+	var buff strings.Builder
+	for _, key := range keys {
+		buff.WriteString(fmt.Sprintf("%v=%v&", key, body[key]))
+	}
+	name = buff.String()
+	// 去掉最后一个 &
+	if !utils.Is.Empty(name) {
+		name = name[:len(name)-1]
+	}
+
+	// 生产缓存名称 - 禁止包含（兼容 Windows）：\/:*?"<>|
+	path := strings.Replace(ctx.Request.URL.Path, "/", ".", -1)
+	name = fmt.Sprintf("[%s]%s&hash=%s&cv=%s", ctx.Request.Method, path, utils.Hash.Sum32(name), this.version(ctx))
+	return
+}
+
+// ============================== 上下文挂载的 meta 信息 ==============================
+
+type meta struct{}
+
+// 从上下文中解析用户信息
+func (this meta) user(ctx *gin.Context) (result model.Users) {
+
+	// 表数据结构体
+	table := model.Users{}
+	keys := utils.Struct.Keys(&table)
+
+	if user, ok := ctx.Get("user"); ok {
+		for key, val := range cast.ToStringMap(user) {
+			if utils.InArray(key, keys) && !utils.Is.Empty(val) {
+				utils.Struct.Set(&table, key, val)
+			}
+		}
+	}
+
+	return table
+}
+
+// 从上下文中解析路由信息
+func (this meta) route(ctx *gin.Context) (result model.AuthRules) {
+
+	// 表数据结构体
+	table := model.AuthRules{}
+	keys := utils.Struct.Keys(&table)
+
+	if user, ok := ctx.Get("route"); ok {
+		for key, val := range cast.ToStringMap(user) {
+			if utils.InArray(key, keys) && !utils.Is.Empty(val) {
+				utils.Struct.Set(&table, key, val)
+			}
+		}
+	}
+
+	return table
+}
+
+// 从上下文中解析规则信息
+func (this meta) rules(ctx *gin.Context) (slice []any) {
+	return (&model.Users{}).Rules(this.user(ctx).Id)
+}
+
+// 从上下文中解析权限信息
+func (this meta) root(ctx *gin.Context) (ok bool) {
+
+	var hashes []string
+	var table []model.AuthGroup
+
+	user := this.user(ctx)
+	// 查询自己拥有的权限（只认 root=1 的「越权分组」）
+	facade.DB.Model(&table).Where("root", 1).Like("uids", "%|"+cast.ToString(user.Id)+"|%").Select()
+
+	for _, item := range table {
+		// 逗号分隔的权限；空串不入列 —— 否则「rules 为空的 root 组」会留下一个空 hash
+		for _, hash := range strings.Split(cast.ToString(item.Rules), ",") {
+			if hash = strings.TrimSpace(hash); hash != "" {
+				hashes = append(hashes, hash)
+			}
+		}
+	}
+
+	// 拥有全部权限 - 直接返回
+	if utils.InArray("all", hashes) {
+		return true
+	}
+
+	// 拥有部分权限 - 判断当前路由是否在权限列表中。
+	// route 解析不到 hash 时（未登记的路由）不能参与匹配，
+	// 否则空串会与上面的空 hash 互相命中，把普通账号判成越权账号。
+	if routeHash := this.route(ctx).Hash; routeHash != "" && utils.InArray(routeHash, hashes) {
+		return true
+	}
+
+	return false
+}
+
+// permit - 是否具备「管理员级」操作权限（与权限规则中间件 Rule 同一口径）
+//
+// 判定顺序：
+//  1. 所在分组 root=1 且规则含 all 或当前路由 → 放行（即 root() 的判定）
+//  2. 所在分组已授予当前路由的权限点（与中间件 Rule() 的判定完全一致）
+//
+// 为什么需要它：部分站点把管理员放在「非 root」分组里，只给该分组勾选了权限点。
+// 此时中间件 Rule() 会放行，但只用 root() 判断会把管理员误判为无权限
+// （表现为权限点已授予、接口却返回 403 无权限），因此管理员接口统一用本方法判定。
+func (this meta) permit(ctx *gin.Context) (ok bool) {
+
+	user := this.user(ctx)
+	if user.Id == 0 {
+		return false
+	}
+
+	// 1. root 分组
+	if this.root(ctx) {
+		return true
+	}
+
+	// 2. 与中间件一致：所在分组已授予的权限点
+	rules := this.rules(ctx)
+	if utils.Is.Empty(rules) {
+		return false
+	}
+
+	// 部分分组配置的是 hash，两条都判定一次
+	if hash := this.route(ctx).Hash; !utils.Is.Empty(hash) && utils.InArray[any](hash, rules) {
+		return true
+	}
+
+	name := fmt.Sprintf("[%v][%v]", strings.ToUpper(ctx.Request.Method), ctx.Request.URL.Path)
+	return utils.InArray[any](name, rules)
+}
+
+// maxLimit - 单页最大条数
+//
+// limit 直接来自请求参数（多数列表接口免登录），不封顶时 ?limit=1000000
+// 会一次性把整表拉进内存，既是内存风险也是 DB 压力。
+const maxLimit = 200
+
+// limit - 分页条数：取请求参数，未传或非法（<=0）时回落到默认 10
+func (this meta) limit(ctx *gin.Context) (result int) {
+
+	// 请求参数
+	params := base{}.params(ctx, map[string]any{
+		"limit": 10,
+	})
+
+	limit := cast.ToInt(params["limit"])
+
+	// 限制小于等于 0 - 返回默认值
+	if limit <= 0 {
+		return 10
+	}
+
+	// 超过上限按上限处理：宁可少给数据，也不让一个请求把库拖垮
+	if limit > maxLimit {
+		return maxLimit
+	}
+
+	return limit
+}
+
+// ============================== 上下文挂载的 meta 信息 ==============================

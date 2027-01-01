@@ -1,7 +1,7 @@
 import { call } from '@/api/request.js'
 
 /**
- * toml 配置读写（后端 app/api/controller/toml.go，路由前缀 /api/toml/:method）
+ * toml 配置读写（后端 app/transport/api/controller/toml.go，路由前缀 /api/toml/:method）
  *
  * 约定：
  * 1. 读取：GET /api/toml/{name}，可选 ?name=xxx 只取某个分组；

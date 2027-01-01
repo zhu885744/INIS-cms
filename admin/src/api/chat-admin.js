@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 私信管理（后台）
  *
- * 后端：app/api/controller/chat-admin.go、app/model/chat-admin.go
+ * 后端：app/transport/api/controller/chat-admin.go、app/model/chat-admin.go
  *
  * 与前台 `api/chat.js` 的区别：那组接口都围绕「我」，只能看自己的会话；
  * 这组接口给后台用，能看任意两人的会话与消息内容，撤回也不限 2 分钟。

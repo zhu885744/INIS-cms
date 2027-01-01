@@ -4,7 +4,7 @@ import { uploadAttachments } from './attachment'
 /**
  * 举报（动态 / 文章 / 评论 / 用户）
  *
- * 后端：app/api/controller/report.go
+ * 后端：app/transport/api/controller/report.go
  *   - 提交：POST report/create（必须登录；每人每天上限 20 条；同一对象只允许一条待处理）
  *   - 我的：GET report/mine
  *   - 撤回：DELETE report/cancel（仅「待处理」）

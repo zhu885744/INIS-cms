@@ -14,7 +14,7 @@ import (
 //   - json ：冷却天数、是否要求已绑定联系方式、是否要求身份验证
 //
 // 后台在「系统设置 → 账号与登录 → 账号修改」里调整（admin/src/views/SystemConfig.vue），
-// 前台读取规则与提交改账号见 app/api/controller/users-account.go。
+// 前台读取规则与提交改账号见 app/transport/api/controller/users-account.go。
 //
 // 为什么默认关闭：账号既是登录凭证（登录按 account / email / phone 匹配）又是对外身份标识，
 // 改完还会占掉别人的登录名，被他人操作则不可逆 —— 开不开放交给站点自己决定。

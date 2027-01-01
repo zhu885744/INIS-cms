@@ -3,7 +3,7 @@ import { call } from './request'
 /**
  * 人工审核留痕与待审工作台（后台）
  *
- * 后端：app/api/controller/audit-queue.go
+ * 后端：app/transport/api/controller/audit-queue.go
  *   GET  audit-queue/all      留痕历史（target_type / status / uid / action 筛选）
  *   GET  audit-queue/count    留痕条数
  *   GET  audit-queue/pending  待审内容（四张内容表 audit=0/3 合并）

@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 用户私聊（私信）
  *
- * 后端：app/api/controller/chat.go（模块 chat，全部 type=login），
+ * 后端：app/transport/api/controller/chat.go（模块 chat，全部 type=login），
  * 实时送达复用现有 WebSocket（/socket 的 private 消息），见 stores/chat.js。
  *
  * 为什么发送走 HTTP 而不是直接用 socket 发：

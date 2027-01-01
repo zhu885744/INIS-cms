@@ -616,7 +616,7 @@ import FormInput from '@/components/form/FormInput.vue'
  *
  * 两个视图：商品列表（CRUD + 回收站）与兑换订单（状态流转）。
  *
- * 后端约束（app/api/controller/goods.go）：
+ * 后端约束（app/transport/api/controller/goods.go）：
  * - goods/all：管理员可见全部（含下架），支持 status / category / keyword / onlyTrashed；
  *   普通用户只看到上架商品，且 cards / deliver_content 会被剔除，故后台列表 field 要显式带上它们；
  * - goods/save 自动分流 create / update；cards 必须存 JSON 数组字符串（后端 utils.Json.Decode 解析），

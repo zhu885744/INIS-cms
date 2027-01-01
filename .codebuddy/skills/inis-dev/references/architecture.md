@@ -2,7 +2,7 @@
 
 ## 顶层目录
 
-- `app/`：Go 后端。接口在 `app/api/controller`，业务在 `app/model`，配置与启动在 `config/`、`app/facade/`。
+- `app/`：Go 后端。接口在 `app/transport/api/controller`，业务在 `app/model`，配置与启动在 `config/`、`app/facade/`。
 - `Mellow/`：站点前台主题，Vue 3 + Vite，独立 npm workspace；只维护站点页面、用户中心、创作中心与认证弹窗。
 - `admin/`：管理后台，Vue 3 + Vite，独立 npm workspace；提供 `/admin/**`、系统认证页 `/auth/**`、安装向导 `/install`。
 - `adminui/`、`theme/`：由构建脚本同步的静态产物目录，供后端内嵌或直接读取，不应手写。

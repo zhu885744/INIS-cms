@@ -373,7 +373,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 与父级 Links.vue 通过 inject('linksAdmin') 联动：统计卡片点击 → 列表筛选，
  * 列表增删改 → 刷新统计卡片。列表状态（标签 / 回收站 / 分组 / 排序 / 搜索 / 页码）都在这里维护。
  *
- * 后端约束（app/api/controller/links.go、app/model/links.go）：
+ * 后端约束（app/transport/api/controller/links.go、app/model/links.go）：
  * - links/all：非管理员只能查到 audit=1 的友链，后台依赖管理员身份才能看到待审核数据；
  * - links/create、links/update 的允许字段为 nickname/description/url/avatar/target/group/json/text，
  *   管理员（root）额外允许 audit 与 remark，非管理员改他人友链会返回「无权限！」；

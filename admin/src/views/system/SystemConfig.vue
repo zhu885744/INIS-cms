@@ -1334,7 +1334,7 @@ import FormInput from '@/components/form/FormInput.vue'
  * - 密钥校验 / QPS 限流 / 自动 IP 黑名单 / 滑块验证 → WAF 与防护（/admin/security/waf）；
  * - 敏感词库 / 云端内容机审 → 内容审核（/admin/security/content）。
  *
- * 后端要点（app/api/controller/toml.go、app/api/middleware/*、app/model/config.go）：
+ * 后端要点（app/transport/api/controller/toml.go、app/transport/api/middleware/*、app/model/config.go）：
  * - QPS 自动封禁通知已并入统一邮件通知（SYSTEM_MAIL_NOTIFY 的 security.qps_ban 场景），
  *   不再有单独的 SYSTEM_QPS_NOTIFY；
  * - ALLOW_REGISTER 另用 text 存「新用户默认权限组」的 ID 列表（如 "1,2"，空表示不分组），

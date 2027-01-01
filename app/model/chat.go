@@ -29,7 +29,7 @@ import (
  * 冗余计数一旦漏更新（并发、补发、后台改数据）就再也对不上。这里改成
  * 「按会话一次 group by 聚合」，会话列表最多 50 行，一次 SQL 就够。
  *
- * 与 socket 的关系（见 app/socket/controller/index.go）：
+ * 与 socket 的关系（见 app/transport/socket/controller/index.go）：
  *   - 落库只走本文件的 Send —— socket 收发的私聊与 HTTP 兜底发送共用同一条写入路径，
  *     这样无论消息从哪来，历史记录、未读数、会话列表行为都一致；
  *   - socket 只负责「实时送达」，离线期间的消息由本表兜底（进页面拉历史）。

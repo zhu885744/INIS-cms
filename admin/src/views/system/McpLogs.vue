@@ -2,7 +2,7 @@
 /**
  * MCP 调用日志（后台「查看日志 → MCP 调用日志」）
  *
- * 数据来源：app/api/controller/mcp-log.go（结构化落库，见 app/model/mcp_call_log.go）。
+ * 数据来源：app/transport/api/controller/mcp-log.go（结构化落库，见 app/model/mcp_call_log.go）。
  * 按工具 / 状态 / 账号 / 关键字筛选，展开行可查看完整参数与错误信息。
  */
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'

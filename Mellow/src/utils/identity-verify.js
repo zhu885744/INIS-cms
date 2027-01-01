@@ -2,7 +2,7 @@
  * 敏感操作的身份验证（组合式，登录态下证明「操作者是本人」）
  *
  * 适用场景：修改密码 / 修改账号 / 修改邮箱 / 修改手机号。
- * 后端提供两种凭证（见 app/api/controller/users-identity.go 的 verifyIdentity）：
+ * 后端提供两种凭证（见 app/transport/api/controller/users-identity.go 的 verifyIdentity）：
  *   - 当前密码                → 参数 password
  *   - 已绑定联系方式的验证码  → 参数 email_code / phone_code（发送见 PUT /api/users/verify-code）
  *

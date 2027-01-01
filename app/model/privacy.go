@@ -15,7 +15,7 @@ import (
 // 申诉往来(appeal_content/appeal_reply)、最后登录时间(login_time) 等。
 //
 // 本文件提供与请求无关的「数据清洗」函数；带权限判断的入口在
-// app/api/controller/privacy.go，两者共用这里的字段口径。
+// app/transport/api/controller/privacy.go，两者共用这里的字段口径。
 //
 // 分级口径：
 //   - PrivacyAdmin：完整数据（仍不返回 password）；

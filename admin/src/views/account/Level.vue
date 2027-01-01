@@ -256,7 +256,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 等级是「按经验值划分的用户梯度」，字段为：等级值 value、名称 name、所需经验 exp、描述、备注。
  * 做成单页 CRUD：全部等级 + 回收站两个视图，配合新增/编辑弹窗。
  *
- * 后端约束（app/api/controller/level.go）：
+ * 后端约束（app/transport/api/controller/level.go）：
  * - level/save 自动分流 create / update；允许字段 name,value,description,exp,remark,json,text；
  * - level/count 不支持 onlyTrashed，回收站数量不另做统计；level/all 支持 onlyTrashed；
  * - 等级值 / 经验都是整数，允许 0（后端没有 Is.Empty 校验，0 可正常写入）；

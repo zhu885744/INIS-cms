@@ -10,7 +10,7 @@ export const AUTH_RULE_FIELD =
   'id,name,method,route,type,hash,remark,create_time,update_time,delete_time'
 
 /**
- * 规则类型：共三种（见 app/api/middleware/rule.go 的判定分支）
+ * 规则类型：共三种（见 app/transport/api/middleware/rule.go 的判定分支）
  * - common  公共接口：中间件直接放行，不校验登录态
  * - login   需登录：已登录即放行，不校验权限点
  * - default 默认：需具备对应权限点 [METHOD][route]，否则返回「无权限！」

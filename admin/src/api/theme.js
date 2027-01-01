@@ -3,7 +3,7 @@ import { call } from '@/api/request.js'
 /**
  * 主题配色（设计 token）
  *
- * 后端实现见 app/api/controller/theme.go 与 app/model/theme.go：
+ * 后端实现见 app/transport/api/controller/theme.go 与 app/model/theme.go：
  * - config：token 表 / 分组 / 内置预设 / 当前配色 / 当前 CSS（公开）
  * - save  ：保存配色，/theme-custom.css 立即生效
  * - reset ：恢复默认预设
@@ -22,7 +22,7 @@ export const saveThemeConfig = (data) => call('theme', 'save', { method: 'POST',
 export const resetThemeConfig = () => call('theme', 'reset', { method: 'POST' })
 
 // ===== 主题包（多主题）=====
-// 后端实现见 app/api/controller/theme.go + inis/theme（themes/<key>/theme.json）
+// 后端实现见 app/transport/api/controller/theme.go + inis/theme（themes/<key>/theme.json）
 
 // 主题列表（内置主题 + themes/ 下已安装的主题）
 export const getThemePacks = () => call('theme', 'packs', { method: 'GET' })

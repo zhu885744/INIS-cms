@@ -560,7 +560,7 @@ async function submitRoot() {
 
 // 待审核占位（只存本地，不写库）：审核开启时，刚提交的评论不会立刻出现在列表里
 // （非管理员的评论列表只返回 audit=1），用一条占位提示用户「已提交、等待审核」
-// 审核状态取值与后端 app/api/controller/audit.go 一致：0 待审核 / 1 已通过 / 2 未通过
+// 审核状态取值与后端 app/transport/api/controller/audit.go 一致：0 待审核 / 1 已通过 / 2 未通过
 const AUDIT_PENDING = 0
 const pendingComments = ref([])
 const MAX_PENDING = 3

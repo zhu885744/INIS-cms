@@ -380,7 +380,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 接口级权限点管理：规则由「请求方法 + 路由」唯一确定，权限分组按规则授权。
  *
- * 后端约束（app/api/controller/auth-rules.go、app/api/middleware/rule.go）：
+ * 后端约束（app/transport/api/controller/auth-rules.go、app/transport/api/middleware/rule.go）：
  * - 规则类型共三种：common（中间件直接放行）/ login（需登录）/ default（需对应权限点）；
  *   早期初始化数据误用过 type=root，中间件从未对其特殊判定（行为等同 default），
  *   种子数据已统一为 default，老库由 model.normalizeAuthRuleTypes 在迁移时纠正；

@@ -285,7 +285,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  *
  * 话题字段很少（名称 / 描述 / 话题图），做成单页 CRUD：全部话题 + 回收站两个视图。
  *
- * 后端约束（app/api/controller/tags.go）：
+ * 后端约束（app/transport/api/controller/tags.go）：
  * - tags/all 会额外注入 article_count（该话题被「已审核且未删除」文章引用的数量）；
  *   传 field 时必须带上它，否则会被字段过滤掉；
  * - tags/count 不支持 onlyTrashed，回收站数量不另做统计；

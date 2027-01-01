@@ -21,7 +21,7 @@ type Comment struct {
 	BindId   int    `gorm:"type:int(32); comment:绑定ID; default:0;" json:"bind_id"`
 	BindType string `gorm:"comment:绑定类型; default:'article';" json:"bind_type"`
 	Editor   string `gorm:"comment:编辑器; default:'text';" json:"editor"`
-	// Audit 审核状态（0=待审核 1=审核通过 2=审核未通过，取值见 app/api/controller/audit.go）
+	// Audit 审核状态（0=待审核 1=审核通过 2=审核未通过，取值见 app/transport/api/controller/audit.go）
 	//
 	// 是否开启审核由 COMMENT 配置的 json.audit 决定（后台「系统设置 → 评论配置 → 内容审核」）：
 	// 关闭时前台提交直接记为「已通过」，开启时记为「待审核」，非管理员在接口层看不到未通过的评论。

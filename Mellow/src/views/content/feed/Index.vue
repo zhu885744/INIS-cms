@@ -7,7 +7,7 @@
     </SectionTitle>
 
     <!--
-      三条流（后端 app/api/controller/feed.go）：
+      三条流（后端 app/transport/api/controller/feed.go）：
         follow    我关注的人发布的动态，时间倒序
         recommend 近 30 天「我没关注过」的内容，按热度排序
         hot       近 30 天全站公开动态，按热度排序

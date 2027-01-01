@@ -445,7 +445,7 @@ import { getStatsAlert, saveStatsAlert } from '@/api/stats.js'
 /**
  * 运行态势大屏（后台 /admin/stats）
  *
- * 数据源是后端 socket 推送（app/socket/controller/status.go）：
+ * 数据源是后端 socket 推送（app/transport/socket/controller/status.go）：
  *   - 系统状态（CPU / 内存 / 磁盘 / 网络 / 数据库统计 / 缓存 / 系统信息），仅管理员；
  *   - 连接与断开时广播在线人数与在线列表（所有连接）。
  * 大屏提供「服务器 / 全域运营 / 即时通讯」三个视角，所有指标均由这两类消息计算，

@@ -4,7 +4,7 @@ import { TOKEN_NAME } from '@/api/request'
 import { getSocketStatus } from '@/api/comm'
 
 /**
- * WebSocket 客户端（后端端点 /socket，见 app/socket/route/app.go）
+ * WebSocket 客户端（后端端点 /socket，见 app/transport/socket/route/app.go）
  *
  * 用途：后台「数据统计」页消费服务端主动推送的实时数据（每秒一条），
  * 目前服务端推送的消息类型：
@@ -35,7 +35,7 @@ import { getSocketStatus } from '@/api/comm'
  * 两个关键点：
  *   1. 浏览器无法给 WebSocket 握手设置请求头，跨域时也带不上 Cookie ——
  *      所以鉴权按服务端约定走「连接后发 { type: 'auth', token }」升级身份
- *      （见 app/socket/controller/index.go 的 handleAuth，成功后会重新广播在线状态）；
+ *      （见 app/transport/socket/controller/index.go 的 handleAuth，成功后会重新广播在线状态）；
  *   2. 服务端有 WS 层 ping，客户端浏览器会自动回 pong；这里再补一层应用层 ping，
  *      用于刷新服务端的「最后活跃时间」，避免被判定为僵尸连接。
  */
@@ -107,7 +107,7 @@ export function socketUrl() {
  * 探测服务端是否开放实时连接
  *
  * 服务端在 config/app.toml 的 [socket] enabled = false 时，/socket 会直接返回
- * 503 + JSON（见 app/socket/route/app.go）；而 WebSocket 握手失败只能拿到一个
+ * 503 + JSON（见 app/transport/socket/route/app.go）；而 WebSocket 握手失败只能拿到一个
  * 1006，前端无法区分「被管理员关闭」和「网络 / 反向代理故障」——两者给用户的
  * 提示完全不同，所以先用一次普通 HTTP 请求问清楚。
  *
@@ -244,7 +244,7 @@ export function createSocketClient(options = {}) {
       if (typeof event.data !== 'string') return
 
       // 服务端的写循环会把发送队列里的多条消息拼进同一帧，用 '\n' 分隔
-      // （app/socket/controller/index.go 的 write() + serialize.go 的 line）。
+      // （app/transport/socket/controller/index.go 的 write() + serialize.go 的 line）。
       // 所以必须按行拆开逐条解析：整帧 JSON.parse 会直接抛错，导致数据被静默丢弃。
       // Go 的 json.Marshal 会把字符串内的换行转义成 \n 两个字符，因此按真实换行字节拆分是安全的。
       for (const chunk of event.data.split('\n')) {

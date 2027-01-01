@@ -249,7 +249,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
  * 公告表字段很少（标题 / 内容 / 类型 / 链接 / 打开方式），也没有状态字段，
  * 因此做成单页 CRUD：全部公告 + 回收站两个视图，配合新增/编辑弹窗。
  *
- * 后端约束（app/api/controller/placard.go）：
+ * 后端约束（app/transport/api/controller/placard.go）：
  * - placard/save 会自动分流 create / update，故新增与编辑共用同一个弹窗；
  * - 允许字段为 title,content,type,url,target,json,text；url 会走 SanitizeURL；
  * - 标题 32 / 内容 512 / 链接 256 字，超出会被数据库拒绝，前端用 maxlength 兜住；

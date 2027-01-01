@@ -59,7 +59,7 @@ func Ready() bool {
 
 // HasIndex - 内嵌主题里是否有首页（对应磁盘上的 public/index.html）
 //
-// 首页那条路由（app/index/route/app.go）用它判断「模板是否存在」：
+// 首页那条路由（app/transport/index/route/app.go）用它判断「模板是否存在」：
 // 打包过的二进制里即使没有 public 目录，也该认为模板是就绪的。
 func HasIndex() bool {
 	return Lookup("/index.html") != nil

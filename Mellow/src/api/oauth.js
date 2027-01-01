@@ -3,7 +3,7 @@ import { call } from './request'
 /**
  * 第三方登录（QQ / GitHub / Gitee）接口封装
  *
- * 后端见 app/api/controller/OAuth.go，同一个入口按条件自动分流：
+ * 后端见 app/transport/api/controller/OAuth.go，同一个入口按条件自动分流：
  *   - 已绑定 + 未登录 → 发 token 登录
  *   - 未绑定 + 已登录 → 绑定到当前账号
  *   - 未绑定 + 未登录 → 返回 need_choice + ticket，由回调页让用户二选一：

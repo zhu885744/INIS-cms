@@ -271,7 +271,7 @@ import { PAGE_SIZE_DEFAULT, PAGE_SIZE_OPTIONS } from '@/utils/page-size.js'
 /**
  * 后台页面管理（/admin/security/pages）
  *
- * 后端约束（app/api/controller/auth-pages.go、app/model/auth-pages.go）：
+ * 后端约束（app/transport/api/controller/auth-pages.go、app/model/auth-pages.go）：
  * - validator 要求 name 与 path 必填；
  * - 允许字段 name/path/icon/svg/size/remark，**hash 由后端生成且不可修改**；
  * - BeforeCreate 校验 hash 唯一；

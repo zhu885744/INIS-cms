@@ -50,7 +50,7 @@ export const devService = axios.create({
   }
 })
 
-// dev 接口的响应体结构与 /api 相同（{ code, msg, data }，见 app/dev/controller/base.go 的 json()），
+// dev 接口的响应体结构与 /api 相同（{ code, msg, data }，见 app/transport/dev/controller/base.go 的 json()），
 // 这里同样剥离 axios 包装，调用方可直接解构 { code, data }。
 // 注意：漏配这个拦截器会让所有 dev 接口的返回值变成 axios response，解构出来全是 undefined
 // （表现为「服务器时间/版本号静默取不到、回退到本地值」）。
@@ -217,7 +217,7 @@ function sentCredential(config) {
 
 /** 是否是「没登录」（而不是登录态异常） */
 function isGuestAuth(data, config) {
-  // 后端在「未登录」分支会带 auth:'guest'（见 app/api/middleware/rule.go）
+  // 后端在「未登录」分支会带 auth:'guest'（见 app/transport/api/middleware/rule.go）
   if (data?.auth === 'guest') return true
   // 请求压根没带 Authorization，服务端自然只能说你没登录
   if (!sentCredential(config)) return true
@@ -256,7 +256,7 @@ service.interceptors.response.use(
       if (data.code === 428 && data.data?.need_captcha && !res.config?.__captchaRetried) {
         return retryWithCaptcha(res)
       }
-      // 后台管理会话失效（scope=admin，见 app/api/middleware/rule.go）：
+      // 后台管理会话失效（scope=admin，见 app/transport/api/middleware/rule.go）：
       // 后台页面不共用前台登录态，这里弹密码框重新换一条管理会话，通过后重放原请求。
       // 不走下面 401 那套「登出 + 弹窗」：前台登录态仍然有效，不该被一起清掉。
       if (data.code === 401 && isAdminAuthRequired(data)) {
