@@ -9,6 +9,7 @@ import { logoutState } from '@/utils/authFlow'
 import { requestCaptcha } from '@/utils/captchaGate'
 import { API_BASE_URL, API_ROOT_URL } from '@/utils/runtimeConfig'
 import { AUTH_PATHS } from '@/auth/paths.js'
+import { unlockAdminSession } from '@/utils/adminSession'
 
 // 与 stores/user.js、Login.vue、Register.vue 保持一致的 token cookie 名
 export const TOKEN_NAME = 'INIS_LOGIN_TOKEN'
@@ -266,7 +267,6 @@ service.interceptors.response.use(
           toast.error('后台验证未生效，请确认浏览器允许本站保存 cookie 后重试')
           return Promise.reject({ ...data, code: data.code })
         }
-        const { unlockAdminSession } = await import('@/utils/adminSession')
         const unlocked = await unlockAdminSession(data.msg)
         if (!unlocked) {
           return Promise.reject({ ...data, code: data.code })

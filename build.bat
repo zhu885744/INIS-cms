@@ -140,12 +140,12 @@ if /i "!EMBED_INPUT!"=="y" (
     ) else (
         if not exist "%~dp0node_modules" (
             echo [下载] 前端依赖（workspace：Mellow / admin / shared，首次较慢，请耐心等待）...
-            call npm --prefix "%~dp0" install --no-fund --no-audit
+            call npm --prefix "%~dp0." install --no-fund --no-audit
         )
         echo [构建] 站点主题（Mellow）...
-        call npm --prefix "%~dp0" run build -w Mellow
+        call npm --prefix "%~dp0." run build -w Mellow
         echo [构建] 管理后台（admin）...
-        call npm --prefix "%~dp0" run build -w admin
+        call npm --prefix "%~dp0." run build -w admin
 
         if not exist "%~dp0Mellow\dist\index.html" (
             echo [警告] 站点未产出 Mellow\dist\index.html，跳过内嵌（请检查上面的构建输出）。
@@ -294,7 +294,9 @@ if "!sel!"=="7" (
                     for /f "tokens=3" %%f in ('dir /-c "!output_file!" ^| findstr /i "!out!"') do (
                         set "size_after=%%f"
                         :: 计算压缩率
-                        set /a "compress_rate=(!size_before! - !size_after!) * 100 / !size_before!"
+                        set /a "size_before_kb=!size_before! / 1024"
+                        set /a "size_after_kb=!size_after! / 1024"
+                        set /a "compress_rate=100 - (!size_after_kb! * 100 / !size_before_kb!)"
                         if !size_after! gtr 1048576 (
                             set /a "size_mb=!size_after! / 1048576"
                             set /a "size_mb_remain=!size_after! %% 1048576"

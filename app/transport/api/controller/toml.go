@@ -547,6 +547,10 @@ func (this *Toml) getCrypt(ctx *gin.Context) {
 		result["single_login"] = "0"
 	}
 	result["max_sessions"] = facade.SessionMaxDevices()
+	// 双因素认证策略：老配置文件缺项时按实际生效的默认值返回
+	twoFactor := model.TwoFactorSettings()
+	result["two_factor"] = twoFactor.Mode
+	result["two_factor_trusted_days"] = twoFactor.TrustedDays
 
 	payload := gin.H{"session": result}
 
@@ -1359,11 +1363,37 @@ func (this *Toml) putCryptSession(ctx *gin.Context) {
 		adminExpire = facade.DefaultAdminSessionExpire
 	}
 
+	// 双因素认证策略：未提交时沿用原值，避免老前端只传会话项时把 2FA 设置覆盖掉
+	twoFactor := strings.ToLower(strings.TrimSpace(cast.ToString(facade.CryptToml.Get("session.two_factor", "off"))))
+	if raw, ok := params["two_factor"]; ok && !utils.Is.Empty(raw) {
+		value := strings.ToLower(strings.TrimSpace(cast.ToString(raw)))
+		if value != "off" && value != "optional" && value != "forced" {
+			this.json(ctx, nil, facade.Lang(ctx, "%s 格式不正确！", "two_factor"), 400)
+			return
+		}
+		twoFactor = value
+	}
+
+	trustedDays := cast.ToInt(facade.CryptToml.Get("session.two_factor_trusted_days", 30))
+	if trustedDays <= 0 {
+		trustedDays = 30
+	}
+	if raw, ok := params["two_factor_trusted_days"]; ok && !utils.Is.Empty(raw) {
+		value, err := strconv.Atoi(strings.TrimSpace(cast.ToString(raw)))
+		if err != nil || value < 1 || value > model.TwoFactorTrustedDaysMax {
+			this.json(ctx, nil, facade.Lang(ctx, "%s 格式不正确（1-%d）！", "two_factor_trusted_days", model.TwoFactorTrustedDaysMax), 400)
+			return
+		}
+		trustedDays = value
+	}
+
 	temp := utils.Replace(facade.TempCrypt, map[string]any{
-		"${session.expire}":       expire,
-		"${session.admin_expire}": adminExpire,
-		"${session.single_login}": strconv.FormatBool(singleLogin),
-		"${session.max_sessions}": strconv.Itoa(maxSessions),
+		"${session.expire}":                  expire,
+		"${session.admin_expire}":            adminExpire,
+		"${session.single_login}":            strconv.FormatBool(singleLogin),
+		"${session.max_sessions}":            strconv.Itoa(maxSessions),
+		"${session.two_factor}":              twoFactor,
+		"${session.two_factor_trusted_days}": trustedDays,
 	})
 	temp = this.replaceTomlVars(temp, facade.CryptToml.Result)
 

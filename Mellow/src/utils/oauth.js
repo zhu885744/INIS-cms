@@ -1,6 +1,7 @@
 import { getOauthConfig, oauthBind } from '@/api/oauth'
 import { toast } from '@/utils/toast'
 import { useUserStore } from '@/stores/user'
+import { canEnterAdmin } from '@/utils/helper'
 
 /**
  * 第三方登录的前端流程工具
@@ -38,6 +39,8 @@ const MODE_KEY = 'mellow_oauth_mode'
 const REDIRECT_KEY = 'mellow_oauth_redirect'
 // 未绑定时后端下发的「先登录再绑定」票据：登录成功后由 finishPendingBind 消费
 const TICKET_KEY = 'mellow_oauth_ticket'
+// 本次标签页已消费过的第三方授权码（一次性，重复提交会触发 code is reused）
+const CODE_KEY = 'mellow_oauth_used_code'
 
 // 已支持的第三方平台（与后端 oauth 平台一致）：state 前缀按此还原
 const PLATFORMS = ['github', 'gitee', 'qq']
@@ -71,6 +74,9 @@ function base64urlDecode(value) {
  */
 export function buildOauthState(platform, options = {}) {
   const payload = {
+    // a 标记发起端前端：回调页 /auth/oauth 固定由 admin 产物提供，
+    // 生产同域时仅靠 origin 无法区分「前台发起」还是「后台发起」
+    a: 'site',
     o: window.location.origin,
     r: options.redirect || '/',
     n: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
@@ -81,13 +87,24 @@ export function buildOauthState(platform, options = {}) {
 /** 解析 state 中的来源信息；解析失败时返回空 origin 与默认落地页 */
 export function parseOauthState(state) {
   const platform = platformFromState(state)
-  if (!platform) return { platform: '', origin: '', redirect: '/' }
+  if (!platform) return { platform: '', app: '', origin: '', redirect: '/' }
   try {
     const payload = JSON.parse(base64urlDecode(String(state).slice(platform.length)))
-    return { platform, origin: payload.o || '', redirect: payload.r || '/' }
+    return { platform, app: payload.a || '', origin: payload.o || '', redirect: payload.r || '/' }
   } catch {
-    return { platform, origin: '', redirect: '/' }
+    return { platform, app: '', origin: '', redirect: '/' }
   }
+}
+
+/**
+ * 社交登录落地页净化：只接受站内路径，且 /admin 类地址必须有后台权限。
+ * 回调时调用（此时已拿到真实登录用户），避免普通用户被 redirect 强送进后台。
+ */
+export function safeOauthRedirect(redirect, user = null) {
+  const raw = String(redirect || '').trim()
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/'
+  if (/^\/admin(\/|$)/.test(raw) && !canEnterAdmin(user)) return '/'
+  return raw
 }
 
 const store = {
@@ -203,13 +220,26 @@ export function startOauth(item, options = {}) {
   }
 
   // state：前缀带平台，载荷带来源 origin 与落地页；统一回调域靠它回跳到原前端
-  const state = buildOauthState(item.platform, options)
+  // 落地页只允许站内路径；/admin 权限在回调页拿到真实用户后再判定
+  const requested = String(options.redirect || '/').trim()
+  const redirect = requested.startsWith('/') && !requested.startsWith('//') && !requested.includes('\\')
+    ? requested
+    : '/'
+  const state = buildOauthState(item.platform, { ...options, redirect })
   store.set(STATE_KEY, state)
   store.set(PLATFORM_KEY, item.platform)
   store.set(MODE_KEY, options.mode || 'login')
-  store.set(REDIRECT_KEY, options.redirect || '/')
+  store.set(REDIRECT_KEY, redirect)
 
   window.location.href = authorizeUrl(item)
+}
+
+/** 领取一次性授权码：同一标签页重复消费（刷新 / 回退）直接拒绝，避免 code is reused */
+export function claimOauthCode(code) {
+  const value = String(code || '').trim()
+  if (!value || store.get(CODE_KEY) === value) return false
+  store.set(CODE_KEY, value)
+  return true
 }
 
 /** 带走回调信息（校验完即焚，避免刷新重复提交 code） */
@@ -221,6 +251,7 @@ export function takeCallbackContext(stateFromUrl = '') {
     platform: store.get(PLATFORM_KEY) || decoded.platform,
     mode: store.get(MODE_KEY) || 'login',
     redirect: store.get(REDIRECT_KEY) || decoded.redirect || '/',
+    app: decoded.app || 'site',
     origin,
     relay: !!decoded.origin && decoded.origin !== window.location.origin
   }

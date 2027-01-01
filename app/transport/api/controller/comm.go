@@ -399,6 +399,12 @@ func (this *Comm) login(ctx *gin.Context) {
 	// 登录成功：清空失败计数
 	loginReset(ctx.ClientIP(), account)
 
+	// 双因素认证门禁：第一因子通过后统一进入 2FA 挑战 / 强制绑定引导，
+	// 受信任设备在 twoFactorGate 内免验证；未通过前绝不签发最终会话。
+	if twoFactorGate(ctx, table.Id, utils.Hash.Sum32(table.Password), account, cast.ToString(item["nickname"]), "密码登录") {
+		return
+	}
+
 	// 前后台统一使用 /auth/login：只要是有后台页面权限的账号，
 	// 密码校验通过就在同一次请求里签发后台会话，进 /admin 不必再输一次密码。
 	// 普通账号照常登录前台，只是拿不到后台会话。
@@ -693,6 +699,11 @@ func (this *Comm) signCode(ctx *gin.Context) {
 
 	// 登录前置校验（冻结 / 待审核 / 限制登录）
 	if !this.assertLoginAllowed(ctx, table) {
+		return
+	}
+
+	// 双因素认证门禁：与密码登录共用同一套口径
+	if twoFactorGate(ctx, table.Id, utils.Hash.Sum32(table.Password), cast.ToString(item["account"]), cast.ToString(item["nickname"]), "验证码登录") {
 		return
 	}
 

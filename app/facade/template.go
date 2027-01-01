@@ -440,4 +440,8 @@ admin_expire = "${session.admin_expire}"
 single_login = ${session.single_login}
 # 同一账号最多同时在线的设备数（0 表示不限制；开启唯一登录后本项不生效，默认 5）
 max_sessions = ${session.max_sessions}
+# 双因素认证（2FA）：off 关闭 / optional 用户自愿绑定 / forced 强制绑定
+two_factor = "${session.two_factor}"
+# 受信任设备免验证天数（默认 30 天，最大 365）
+two_factor_trusted_days = ${session.two_factor_trusted_days}
 `

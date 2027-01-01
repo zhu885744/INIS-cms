@@ -47,17 +47,25 @@ func Ready() bool {
 //
 // 系统页包括：
 //   - /admin/**               管理后台
-//   - /auth/login|register|forgot  统一认证页
+//   - /auth/login|register|forgot|oauth  统一认证页
 //   - /install/**             安装向导
 //
 // 这些页面随后端一起内嵌，不依赖任何前台主题；主题自带的同名前端页面
 // 不再覆盖这些系统路径（见 config/app.go 的 NoRoute）。
+//
+// 例外：/auth/oauth/finish 是前台主题（Mellow）的 relay 票据落地页，
+// 必须留给主题产物接管，否则会被 admin 的 SPA 兜底接走并重定向到 /admin/dashboard。
 //
 // 规则：
 //   - /auth、/install 等前缀本身及其子路径 → index.html（history 模式回退）
 //   - /admin/static/...                  → static/...（带 hash 的静态资源）
 //   - 其它扩展名文件存在则原样返回，否则仍回退 index.html
 func Serve(ctx *gin.Context, urlPath string) bool {
+	// 前台登录回跳页：交回主题路由（见 Mellow/src/router/index.js 的 oauth-finish）
+	if urlPath == "/auth/oauth/finish" {
+		return false
+	}
+
 	prefix := ""
 	for _, item := range []string{"/admin", "/auth", "/install"} {
 		if urlPath == item || strings.HasPrefix(urlPath, item+"/") {

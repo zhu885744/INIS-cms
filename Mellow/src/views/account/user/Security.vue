@@ -279,6 +279,99 @@
       </form>
     </div>
 
+    <!-- 双因素认证（2FA）：自愿绑定 / 强制绑定，含备用验证方式与受信任设备管理 -->
+    <div v-if="twoFactor.mode !== 'off' || twoFactor.enabled" id="two-factor" class="card card-pad">
+      <div class="session-head">
+        <div>
+          <h2 class="block-title session-title">
+            双因素认证
+            <span class="title-tip">{{ twoFactorModeTip }}</span>
+          </h2>
+          <p class="session-desc">
+            登录时除密码 / 验证码外再验证一次动态码；可将常用设备设为受信任设备，免验证 {{ twoFactor.trusted_days }} 天。
+          </p>
+        </div>
+        <span class="overview-tone" :class="twoFactor.enabled ? 'is-good' : 'is-warn'">
+          {{ twoFactor.enabled ? '已开启' : twoFactor.setup_required ? '需立即绑定' : '未开启' }}
+        </span>
+      </div>
+
+      <TwoFactorSetupWizard
+        v-if="showTwoFactorSetup"
+        :trusted-days="twoFactor.trusted_days"
+        @success="onTwoFactorSetupSuccess"
+        @cancel="showTwoFactorSetup = false" />
+
+      <template v-else-if="!twoFactor.enabled">
+        <p class="field-tip">
+          开启前会引导你保存 10 枚一次性恢复码，并可登记第二个认证器，避免主设备丢失后无法登录。
+        </p>
+        <button type="button" class="btn btn-primary" @click="showTwoFactorSetup = true">
+          开启双因素认证
+        </button>
+      </template>
+
+      <template v-else>
+        <div class="tf-stats">
+          <span><i class="bi bi-shield-check" /> 主认证器已启用</span>
+          <span>
+            <i class="bi bi-key" />
+            {{ twoFactor.backup_enabled ? '已登记备用认证器' : '未登记备用认证器（仅有恢复码）' }}
+          </span>
+          <span><i class="bi bi-ticket-perforated" /> 剩余恢复码 {{ twoFactor.recovery_left }} 枚</span>
+          <span><i class="bi bi-laptop" /> 受信任设备 {{ twoFactor.devices.length }} 台</span>
+        </div>
+
+        <div class="tf-actions">
+          <div class="tf-action">
+            <label class="form-label">重新生成恢复码（旧码立即作废）</label>
+            <div class="input-row">
+              <FormInput v-model="tfRecoveryCode" placeholder="输入 6 位动态码" maxlength="6" />
+              <button type="button" class="btn" :disabled="tfBusy" @click="regenerateRecoveryCodes">生成新恢复码</button>
+            </div>
+            <div v-if="tfNewCodes.length" class="tf-codes">
+              <code v-for="code in tfNewCodes" :key="code">{{ code }}</code>
+            </div>
+          </div>
+
+          <div v-if="twoFactor.mode !== 'forced'" class="tf-action">
+            <label class="form-label">关闭双因素认证</label>
+            <div class="input-row">
+              <FormInput v-model="tfDisableCode" placeholder="输入动态码或恢复码" />
+              <button type="button" class="btn btn-outline-danger" :disabled="tfBusy" @click="disableTwoFactor">关闭</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tf-devices">
+          <div class="label-row">
+            <label class="form-label">受信任设备（{{ twoFactor.trusted_days }} 天免验证）</label>
+            <button
+              v-if="twoFactor.devices.length"
+              type="button"
+              class="switch-link"
+              :disabled="tfBusy"
+              @click="revokeAllTrustedDevices"
+            >撤销全部</button>
+          </div>
+          <p v-if="!twoFactor.devices.length" class="field-tip">暂无受信任设备，每次登录均需二次验证</p>
+          <ul v-else class="tf-device-list">
+            <li v-for="device in twoFactor.devices" :key="device.id" class="tf-device-item">
+              <div>
+                <div class="tf-device-name">{{ device.device || '未知设备' }}</div>
+                <div class="field-tip">
+                  {{ device.ip || '未知IP' }} · 到期 {{ formatTime(device.expire_at) }} · 最近使用 {{ formatTime(device.last_used_at) }}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" :disabled="tfBusy" @click="handleRevokeTrustedDevice(device.id)">
+                撤销
+              </button>
+            </li>
+          </ul>
+        </div>
+      </template>
+    </div>
+
     <!-- 登录会话：查看当前登录设备并在个人中心踢出其他设备 -->
     <div id="sessions" class="card card-pad">
       <div class="session-head">
@@ -525,12 +618,19 @@
 <script setup>
 import FormTextarea from '@/components/form/FormTextarea.vue'
 import FormInput from '@/components/form/FormInput.vue'
+import TwoFactorSetupWizard from '@/components/TwoFactorSetupWizard.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { changeAccount, changePassword, destroy, destroySendCode, getAccountRule, updateEmail, updatePhone } from '@/api/users'
 import { getMyOauth, oauthUnbind } from '@/api/oauth'
 import { getMySessions, kickSession } from '@/api/comm'
+import {
+  getTwoFactorStatus,
+  twoFactorDisable,
+  twoFactorRegenerateRecovery,
+  revokeTrustedDevice
+} from '@/api/two-factor'
 import { formatTime } from '@/utils/time'
 import { enabledPlatforms, platformIcon, startOauth } from '@/utils/oauth'
 import { useIdentityVerify } from '@/utils/identity-verify'
@@ -716,6 +816,117 @@ function maskPhone(value) {
   return `${raw.slice(0, 3)}****${raw.slice(-4)}`
 }
 
+// ===== 双因素认证（2FA） =====
+const twoFactor = reactive({
+  enabled: false,
+  mode: 'off',
+  trusted_days: 30,
+  setup_required: false,
+  backup_enabled: false,
+  recovery_left: 0,
+  devices: []
+})
+const showTwoFactorSetup = ref(false)
+const tfBusy = ref(false)
+const tfRecoveryCode = ref('')
+const tfDisableCode = ref('')
+const tfNewCodes = ref([])
+
+const twoFactorModeTip = computed(() => {
+  if (twoFactor.mode === 'forced') return '管理员已开启强制绑定'
+  if (twoFactor.mode === 'optional') return '自愿绑定，推荐开启'
+  return ''
+})
+
+async function loadTwoFactor() {
+  try {
+    const res = await getTwoFactorStatus()
+    const data = res?.data
+    if (!data) return
+    Object.assign(twoFactor, {
+      enabled: !!data.enabled,
+      mode: data.mode || 'off',
+      trusted_days: Number(data.trusted_days) > 0 ? Number(data.trusted_days) : 30,
+      setup_required: !!data.setup_required,
+      backup_enabled: !!data.backup_enabled,
+      recovery_left: Number(data.recovery_left) || 0,
+      devices: Array.isArray(data.devices) ? data.devices : []
+    })
+  } catch {
+    // 接口不可用时保持默认状态，不打扰页面其它模块
+  }
+}
+
+async function onTwoFactorSetupSuccess() {
+  showTwoFactorSetup.value = false
+  toast.success('双因素认证已开启，请妥善保存恢复码')
+  await loadTwoFactor()
+}
+
+async function regenerateRecoveryCodes() {
+  if (!tfRecoveryCode.value.trim()) {
+    toast.warning('请输入 6 位动态码')
+    return
+  }
+  tfBusy.value = true
+  try {
+    const res = await twoFactorRegenerateRecovery(tfRecoveryCode.value.trim())
+    if (res?.code === 200) {
+      tfNewCodes.value = Array.isArray(res.data?.recovery_codes) ? res.data.recovery_codes : []
+      tfRecoveryCode.value = ''
+      toast.success('已生成新恢复码，旧码已作废')
+      await loadTwoFactor()
+    }
+  } finally {
+    tfBusy.value = false
+  }
+}
+
+async function disableTwoFactor() {
+  if (!tfDisableCode.value.trim()) {
+    toast.warning('请输入动态码或恢复码')
+    return
+  }
+  tfBusy.value = true
+  try {
+    const res = await twoFactorDisable(tfDisableCode.value.trim())
+    if (res?.code === 200) {
+      tfDisableCode.value = ''
+      tfNewCodes.value = []
+      toast.success('已关闭双因素认证')
+      await loadTwoFactor()
+    }
+  } finally {
+    tfBusy.value = false
+  }
+}
+
+async function handleRevokeTrustedDevice(id) {
+  tfBusy.value = true
+  try {
+    const res = await revokeTrustedDevice({ id })
+    if (res?.code === 200) {
+      toast.success('已撤销受信任设备')
+      await loadTwoFactor()
+    }
+  } finally {
+    tfBusy.value = false
+  }
+}
+
+async function revokeAllTrustedDevices() {
+  tfBusy.value = true
+  try {
+    const res = await revokeTrustedDevice({ all: true })
+    if (res?.code === 200) {
+      toast.success('已撤销全部受信任设备')
+      await loadTwoFactor()
+    }
+  } finally {
+    tfBusy.value = false
+  }
+}
+
 // 第三方平台全部未开启时，概览里不出现这一项，避免引导用户去绑一个不存在的入口
 const oauthEnabled = computed(() => oauthList.value.length + oauthAvailable.value.length > 0)
 
@@ -743,6 +954,22 @@ const overviewItems = computed(() => {
       anchor: 'contact'
     }
   ]
+
+  if (twoFactor.mode !== 'off' || twoFactor.enabled) {
+    items.push({
+      key: 'two-factor',
+      name: '双因素认证',
+      icon: 'bi bi-shield-lock',
+      done: twoFactor.enabled,
+      value: twoFactor.enabled
+        ? `已开启 · 剩余恢复码 ${twoFactor.recovery_left} 枚 · 受信任设备 ${twoFactor.devices.length} 台`
+        : twoFactor.setup_required
+          ? '管理员要求强制绑定，请立即开启'
+          : '未开启，绑定后登录更安全',
+      action: '去开启',
+      anchor: 'two-factor'
+    })
+  }
 
   if (oauthEnabled.value) {
     const bound = oauthList.value
@@ -1251,11 +1478,13 @@ onMounted(() => {
   loadOauthMine()
   loadAccountRule()
   loadSessions()
+  loadTwoFactor()
 })
 // 刷新页面时 user 可能晚于组件挂载，登录态就绪后补填一次
 watch(() => userStore.user?.id, () => {
   fetchUserInfo()
   loadSessions()
+  loadTwoFactor()
 })
 onUnmounted(() => {
   if (codeTimer) clearInterval(codeTimer)
@@ -1737,6 +1966,71 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ===== 双因素认证（2FA） ===== */
+.tf-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.tf-stats i {
+  margin-right: 4px;
+  color: var(--primary);
+}
+.tf-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.tf-action .input-row {
+  margin-top: 6px;
+}
+.tf-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.tf-codes code {
+  padding: 5px 6px;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+}
+.tf-devices {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.tf-device-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tf-device-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+}
+.tf-device-name {
+  font-size: 13px;
+  font-weight: 500;
+  word-break: break-all;
 }
 
 /* ===== 登录会话 ===== */

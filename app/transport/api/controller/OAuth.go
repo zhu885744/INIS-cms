@@ -819,6 +819,11 @@ func (this *OAuth) loginResult(ctx *gin.Context, uid int, extra facade.H) bool {
 		return false
 	}
 
+	// 双因素认证门禁：第三方登录同样不能绕过 2FA
+	if twoFactorGate(ctx, table.Id, utils.Hash.Sum32(table.Password), table.Account, table.Nickname, "第三方登录") {
+		return false
+	}
+
 	// 签发服务端会话（Redis）：与密码登录、验证码登录同一套
 	token, valid, err := facade.SessionLogin(table.Id, utils.Hash.Sum32(table.Password), ctx.ClientIP(), ctx.Request.UserAgent(), "第三方登录")
 	if err != nil {

@@ -461,6 +461,8 @@ func (this *Users) changePassword(ctx *gin.Context) {
 	// 改密后该账号的全部旧会话立即失效（其他设备强制下线）；
 	// 当前设备续签一个新会话，避免用户刚改完密码就被踢回登录页
 	facade.SessionDestroyUser(user.Id)
+	// 改密后原受信任设备不再可信，要求重新验证一次二因子
+	_, _ = model.RevokeTrustedDevice(user.Id, 0, true)
 
 	var token string
 	var valid int64

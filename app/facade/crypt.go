@@ -50,10 +50,12 @@ func initCryptToml() {
 	// 文件不存在时按模板生成（只含登录会话配置）
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		content := utils.Replace(TempCrypt, map[string]any{
-			"${session.expire}":       DefaultSessionExpire,
-			"${session.admin_expire}": DefaultAdminSessionExpire,
-			"${session.single_login}": "false",
-			"${session.max_sessions}": DefaultSessionMaxDevices,
+			"${session.expire}":                  DefaultSessionExpire,
+			"${session.admin_expire}":            DefaultAdminSessionExpire,
+			"${session.single_login}":            "false",
+			"${session.max_sessions}":            DefaultSessionMaxDevices,
+			"${session.two_factor}":              "off",
+			"${session.two_factor_trusted_days}": 30,
 		})
 		if err := os.WriteFile(filePath, []byte(content), 0600); err != nil {
 			Log.Error(map[string]any{

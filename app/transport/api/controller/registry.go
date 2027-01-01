@@ -82,5 +82,6 @@ var Controllers = map[string]ApiInterface{
 	"stats":             &Stats{},
 	"theme":             &Theme{},
 	"toml":              &Toml{},
+	"two-factor":        &TwoFactor{},
 	"webhook":           &Webhook{},
 }

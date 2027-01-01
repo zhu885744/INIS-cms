@@ -1617,6 +1617,22 @@ func createAuthRules() (result []AuthRules) {
 				"path=template-remove&type=default&name=删除通知模板",
 			},
 		},
+		// 双因素认证：状态与管理接口需登录；绑定向导与挑战校验支持凭一次性票据访问（type=common）
+		"two-factor": {
+			"GET": {
+				"path=status&type=login&name=双因素认证状态",
+				"path=devices&type=login&name=受信任设备列表",
+			},
+			"POST": {
+				"path=setup-start&type=common&name=生成双因素绑定密钥",
+				"path=setup-confirm&type=common&name=确认双因素绑定",
+				"path=verify&type=common&name=校验双因素登录挑战",
+				"path=disable&type=login&name=关闭双因素认证",
+				"path=recovery&type=login&name=重新生成恢复码",
+				"path=device-revoke&type=login&name=撤销受信任设备",
+				"path=admin-reset&type=login&name=重置用户双因素认证",
+			},
+		},
 	}
 
 	// 接口名称
@@ -1685,6 +1701,7 @@ func createAuthRules() (result []AuthRules) {
 		"docs":               "【文档 API】",
 		"docs-group":         "【文档目录 API】",
 		"docs-project":       "【文档项目 API】",
+		"two-factor":         "【双因素认证 API】",
 	}
 
 	// 基础方法

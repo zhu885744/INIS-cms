@@ -128,6 +128,35 @@
       </div>
     </template>
 
+    <!-- 2FA：第三方登录已过第一因子，需完成二次验证或强制绑定 -->
+    <template v-else-if="status === 'two-factor'">
+      <template v-if="twoFactorMode === 'verify'">
+        <h3 class="oauth-title">双因素认证</h3>
+        <p class="oauth-text">请输入认证器中的 6 位动态码，或使用一次性恢复码</p>
+        <form class="oauth-form" @submit.prevent="doTwoFactorVerify">
+          <FormInput
+            v-model="twoFactorCode"
+            autocomplete="one-time-code"
+            placeholder="6 位动态码或 XXXX-XXXX-XXXX 恢复码" />
+          <FormCheckbox
+            v-model="twoFactorTrustDevice"
+            :label="`信任此设备 ${twoFactorTrustedDays} 天，期间登录免二次验证`" />
+          <button class="btn btn-primary btn-block" type="submit" :disabled="twoFactorLoading">
+            {{ twoFactorLoading ? '验证中…' : '验证并登录' }}
+          </button>
+        </form>
+        <div class="oauth-actions">
+          <router-link class="btn btn-block" to="/auth/login">返回登录</router-link>
+        </div>
+      </template>
+      <TwoFactorSetupWizard
+        v-else
+        :ticket="twoFactorTicket"
+        :trusted-days="twoFactorTrustedDays"
+        @success="onTwoFactorSetupSuccess"
+        @cancel="fail('已取消双因素认证绑定')" />
+    </template>
+
     <!-- 失败 -->
     <template v-else>
       <div class="oauth-icon is-error"><i class="bi bi-exclamation-triangle" /></div>
@@ -143,17 +172,22 @@
 
 <script setup>
 import FormInput from '@/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import TwoFactorSetupWizard from '@/components/TwoFactorSetupWizard.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createOauthRelayTicket, oauthBindAccount, oauthRegisterByTicket, oauthSignIn } from '@/api/oauth'
+import { twoFactorVerify } from '@/api/two-factor'
 // 邮箱验证码复用常规注册的发码接口（后端缓存键同为 [register][email=xxx]）
 import { registerSendCode } from '@/api/comm'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import {
+  claimOauthCode,
   clearBindTicket,
   finishPendingBind,
   platformFromState,
+  safeOauthRedirect,
   saveBindTicket,
   takeCallbackContext
 } from '@/utils/oauth'
@@ -176,6 +210,14 @@ const submitting = ref(false)
 const peer = ref({ nickname: '', avatar: '' })    // 第三方昵称 / 头像（选择页展示）
 const form = ref({ account: '', password: '' })
 
+// 2FA 登录挑战 / 强制绑定引导
+const twoFactorMode = ref('verify')          // verify / setup
+const twoFactorTicket = ref('')
+const twoFactorTrustedDays = ref(30)
+const twoFactorCode = ref('')
+const twoFactorTrustDevice = ref(false)
+const twoFactorLoading = ref(false)
+
 const nameMap = { qq: 'QQ', github: 'GitHub', gitee: 'Gitee' }
 const platformName = computed(() => nameMap[platformCode.value] || '第三方账号')
 
@@ -188,8 +230,10 @@ function fail(text) {
 async function afterSignIn(data, context) {
   const validTime = Number(data.valid_time) > 0 ? Number(data.valid_time) : 15 * 24 * 60 * 60
   toast.success(data.register ? '注册成功，已自动登录' : '登录成功')
+  const target = safeOauthRedirect(context?.redirect, data.user)
 
-  // 统一回调域：登录完成后用一次性票据把登录态送回发起端，避免 token 出现在 URL
+  // 跨源（独立回调域 / 本地分端口）：用一次性票据把登录态送回发起端，避免 token 出现在 URL
+  // 以本次登录返回的 user 判定后台权限（回调域可能残留别人的旧登录态）
   if (context?.relay && context.origin && data.token) {
     try {
       const res = await createOauthRelayTicket({
@@ -197,7 +241,7 @@ async function afterSignIn(data, context) {
         token: data.token,
         valid_time: validTime,
         user: data.user,
-        redirect: context.redirect || '/'
+        redirect: target
       })
       const ticket = res?.data?.ticket
       if (ticket) {
@@ -210,12 +254,61 @@ async function afterSignIn(data, context) {
     }
   }
 
+  // 前台主题发起的登录：统一回调域 /auth/oauth 由 admin 产物提供，
+  // 若走 admin 的 router.replace('/') 会命中它的 '/' → /admin/dashboard，
+  // 表现为「前台登录成功却进了后台」。同源时共享 localStorage 与服务端 cookie，
+  // 整页回前台落地页即可让主题 index.html 接管。
+  if (context?.app === 'site') {
+    if (data.token) userStore.persistToken(data.token, validTime)
+    userStore.setUser(data.user, validTime)
+    window.location.replace(target)
+    return
+  }
+
   if (data.token) {
     userStore.persistToken(data.token, validTime)
   }
   userStore.setUser(data.user, validTime)
-  userStore.checkLoginState()
-  router.replace(context?.redirect || '/')
+  await userStore.checkLoginState()
+  // 刷新后拿到含 result.auth 的完整用户，再判定是否能回跳 /admin，避免普通用户被挡在后台
+  router.replace(safeOauthRedirect(context?.redirect, userStore.user))
+}
+
+// 第三方登录触发 2FA 门禁：先完成二因子验证或强制绑定，再按回调上下文落地
+function handleTwoFactorRequired(data) {
+  callbackContext.value = callbackContext.value || takeCallbackContext()
+  twoFactorTicket.value = String(data.ticket || '')
+  twoFactorTrustedDays.value = Number(data.trusted_days) > 0 ? Number(data.trusted_days) : 30
+  twoFactorMode.value = data.need_2fa ? 'verify' : 'setup'
+  twoFactorCode.value = ''
+  twoFactorTrustDevice.value = false
+  status.value = 'two-factor'
+}
+
+async function doTwoFactorVerify() {
+  if (!twoFactorCode.value.trim()) {
+    toast.warning('请输入验证码或恢复码')
+    return
+  }
+  twoFactorLoading.value = true
+  try {
+    const res = await twoFactorVerify({
+      ticket: twoFactorTicket.value,
+      code: twoFactorCode.value.trim(),
+      trust_device: twoFactorTrustDevice.value
+    })
+    if (res?.code === 200 && res.data?.token) {
+      await afterSignIn(res.data, callbackContext.value || {})
+      return
+    }
+    toast.error(res?.msg || '验证失败')
+  } finally {
+    twoFactorLoading.value = false
+  }
+}
+
+async function onTwoFactorSetupSuccess(data) {
+  await afterSignIn(data, callbackContext.value || {})
 }
 
 // 选择页：未登录 + 未绑定，由用户决定「创建新账号」还是「绑定已有账号」
@@ -234,6 +327,10 @@ function beginChoice(data, context) {
 
 /** 选择页两条路（创建新账号 / 绑定已有账号）的统一收尾 */
 async function applyAuthResult(data) {
+  if (data.need_2fa || data.need_2fa_setup) {
+    handleTwoFactorRequired(data)
+    return
+  }
   if (data.token && data.user) {
     clearBindTicket()
     await afterSignIn(data, callbackContext.value || {})
@@ -342,9 +439,21 @@ async function doBindAccount() {
 
 async function handle(code, state, context) {
   try {
-    // 跨前端回跳时忽略回调域自身的登录态，避免把「登录」误判成「给当前账号绑定」
-    const res = await oauthSignIn(context.platform, code, state, context.relay ? { force_login: 1 } : {})
+    // 登录流程一律忽略回调域自身的登录态，避免把「登录」误判成「给当前账号绑定」；
+    // 只有账号安全页主动发起的 mode=bind 才允许走绑定分支
+    const res = await oauthSignIn(
+      context.platform,
+      code,
+      state,
+      context.mode === 'bind' ? {} : { force_login: 1 }
+    )
     const data = res?.data || {}
+
+    // 0) 2FA 门禁：第三方登录同样需要完成二因子验证 / 强制绑定
+    if (data.need_2fa || data.need_2fa_setup) {
+      handleTwoFactorRequired(data)
+      return
+    }
 
     // 1) 登录 / 注册成功：后端下发了 token
     if (data.token && data.user) {
@@ -408,6 +517,13 @@ onMounted(() => {
     fail('state 校验未通过，为保障账号安全已中止本次登录，请重新发起')
     return
   }
+  // 授权码一次性有效：刷新或回退到本页时不要再拿同一个 code 换 token
+  if (!claimOauthCode(code)) {
+    fail('该授权码已使用，请重新发起社交登录')
+    return
+  }
+  // 清掉地址栏里的 code，避免刷新 / 分享链接导致重复提交
+  history.replaceState(null, '', window.location.pathname)
 
   handle(code, state, { ...context, platform })
 })

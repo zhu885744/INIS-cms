@@ -204,6 +204,8 @@
           >
             <i class="bi bi-calendar-check" aria-hidden="true" />
           </button>
+          <!-- 消息通知：悬浮或点击打开快捷下拉，展示最新通知与分类 -->
+          <HeaderNotificationDropdown />
           <button
             v-if="!userStore.isLogged"
             type="button"
@@ -380,6 +382,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import SidebarRight from '@/components/SidebarRight.vue'
+import HeaderNotificationDropdown from '@/components/HeaderNotificationDropdown.vue'
 import BanAppealDialog from '@/components/BanAppealDialog.vue'
 import MobileTabBar from '@/components/MobileTabBar.vue'
 import { call } from '@/api/request'
@@ -854,30 +857,7 @@ onMounted(() => {
   margin-left: auto;
   flex-shrink: 0;
 }
-/* 顶栏圆形图标按钮（搜索 / 签到）：30×30，与右侧头像同尺寸 */
-.header-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  flex-shrink: 0;
-  font-size: 15px;
-  border: 1px solid var(--border-soft);
-  border-radius: 50%;
-  background: var(--bg-muted);
-  color: var(--text-soft);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s, border-color 0.15s;
-}
-.header-icon:hover,
-.header-icon:active,
-.header-icon.is-on {
-  color: var(--primary);
-  border-color: var(--primary);
-}
+/* 顶栏圆形图标按钮（.header-icon）定义在 assets/styles.css，供顶栏子组件共用 */
 .header-avatar {
   display: inline-flex;
   align-items: center;

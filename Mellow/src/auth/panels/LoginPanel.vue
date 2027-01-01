@@ -1,5 +1,40 @@
 <template>
   <div>
+    <!-- ===== 2FA：登录挑战（已过第一因子，尚未签发最终会话） ===== -->
+    <template v-if="twoFactorStage === 'verify'">
+      <h2 class="title">双因素认证</h2>
+      <p class="subtitle">请输入认证器中的 6 位动态码，或使用一次性恢复码</p>
+      <form class="auth-form" @submit.prevent="onSubmitTwoFactor">
+        <div class="form-item">
+          <label class="form-label" for="two-factor-code">动态码 / 恢复码</label>
+          <FormInput
+            id="two-factor-code"
+            v-model="twoFactorCode"
+            required
+            autocomplete="one-time-code"
+            placeholder="6 位动态码或 XXXX-XXXX-XXXX 恢复码" />
+        </div>
+        <div class="tfw-check">
+          <FormCheckbox
+            v-model="trustDevice"
+            :label="`信任此设备 ${twoFactorTrustedDays} 天，期间登录免二次验证`" />
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" :disabled="twoFactorLoading" type="submit">
+          {{ twoFactorLoading ? '验证中...' : '验证并登录' }}
+        </button>
+      </form>
+      <button type="button" class="link link-btn tfw-back" @click="twoFactorStage = ''">返回重新登录</button>
+    </template>
+
+    <!-- ===== 2FA：管理员强制绑定引导（含恢复码强制确认） ===== -->
+    <TwoFactorSetupWizard
+      v-else-if="twoFactorStage === 'setup'"
+      :ticket="twoFactorTicket"
+      :trusted-days="twoFactorTrustedDays"
+      @success="onSetupSuccess"
+      @cancel="twoFactorStage = ''" />
+
+    <template v-else>
     <h2 class="title">欢迎回来！</h2>
     <p class="subtitle">登录以访问更多功能</p>
 
@@ -101,12 +136,15 @@
     <div class="auth-bottom">
       还没有账号？<button type="button" class="link link-btn" @click="emit('switch', 'register')">立即注册</button>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { unref } from 'vue'
+import { ref, unref } from 'vue'
 import FormInput from '@/components/form/FormInput.vue'
+import FormCheckbox from '@/components/form/FormCheckbox.vue'
+import TwoFactorSetupWizard from '@/components/TwoFactorSetupWizard.vue'
 import AuthAgreement from '@/components/AuthAgreement.vue'
 import SocialLogin from '@/components/SocialLogin.vue'
 import { useLogin } from '../useLogin.js'
@@ -129,13 +167,22 @@ const {
   loading,
   sending,
   countdown,
+  twoFactorStage,
+  twoFactorTicket,
+  twoFactorTrustedDays,
+  twoFactorLoading,
+  trustDevice,
   loginByPassword,
   sendCode,
-  loginByCode
+  loginByCode,
+  verifyTwoFactor,
+  afterTwoFactorSetup
 } = useLogin({
   redirect: () => unref(props.redirect),
   onSuccess: props.inline ? (data) => emit('success', data) : null
 })
+
+const twoFactorCode = ref('')
 
 function onSubmitPassword() {
   loginByPassword()
@@ -143,6 +190,18 @@ function onSubmitPassword() {
 
 function onSubmitCode() {
   loginByCode()
+}
+
+async function onSubmitTwoFactor() {
+  const ok = await verifyTwoFactor(twoFactorCode.value.trim())
+  if (ok) twoFactorCode.value = ''
+}
+
+async function onSetupSuccess(data) {
+  twoFactorStage.value = ''
+  if (data?.token) {
+    await afterTwoFactorSetup(data)
+  }
 }
 </script>
 
@@ -230,5 +289,12 @@ function onSubmitCode() {
   margin-top: 24px;
   font-size: 13px;
   color: var(--text-muted);
+}
+.tfw-check {
+  margin: 14px 0 18px;
+}
+.tfw-back {
+  display: block;
+  margin: 12px auto 0;
 }
 </style>

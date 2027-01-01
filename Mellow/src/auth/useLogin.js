@@ -1,6 +1,7 @@
 import { onUnmounted, ref, unref } from 'vue'
 import { useRoute } from 'vue-router'
 import { login, signCode, signCodeSend } from '@/api/comm'
+import { twoFactorVerify } from '@/api/two-factor'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
 import { finishPendingBind } from '@/utils/oauth'
@@ -19,7 +20,7 @@ function resolveRedirect(value) {
   return unref(value) || ''
 }
 
-// useLogin - 登录逻辑（密码登录 + 验证码免密登录）
+// useLogin - 登录逻辑（密码登录 + 验证码免密登录 + 2FA 挑战 / 强制绑定引导）
 //
 // options:
 //   redirect  登录成功后的回跳地址；不传时依次取 route.query.redirect、'/'
@@ -47,6 +48,13 @@ export function useLogin(options = {}) {
   const sending = ref(false)
   const countdown = ref(0)
   let timer = null
+
+  // 2FA 登录挑战：'' 凭据阶段 / 'verify' 二因子验证 / 'setup' 强制绑定引导
+  const twoFactorStage = ref('')
+  const twoFactorTicket = ref('')
+  const twoFactorTrustedDays = ref(30)
+  const twoFactorLoading = ref(false)
+  const trustDevice = ref(false)
 
   function startCountdown() {
     countdown.value = 60
@@ -87,6 +95,56 @@ export function useLogin(options = {}) {
     window.location.assign(isAdminPath(target) ? adminEntryUrl(target) : target)
   }
 
+  // 第一因子通过后的统一分流：
+  // 需要 2FA 挑战 / 强制绑定 → 进入对应阶段且不签发本地登录态；
+  // 自愿绑定未开启 → 正常登录并给出绑定引导文案。
+  async function handleLoginResult(data) {
+    if (data.need_2fa) {
+      twoFactorStage.value = 'verify'
+      twoFactorTicket.value = data.ticket || ''
+      twoFactorTrustedDays.value = Number(data.trusted_days) > 0 ? Number(data.trusted_days) : 30
+      return
+    }
+    if (data.need_2fa_setup && !data.token) {
+      twoFactorStage.value = 'setup'
+      twoFactorTicket.value = data.ticket || ''
+      twoFactorTrustedDays.value = Number(data.trusted_days) > 0 ? Number(data.trusted_days) : 30
+      return
+    }
+    await afterLogin(
+      data,
+      data.need_2fa_setup ? '登录成功，建议前往「账号安全」开启双因素认证' : '登录成功'
+    )
+  }
+
+  // 提交 6 位 TOTP 动态码或一次性恢复码
+  async function verifyTwoFactor(code) {
+    if (!code) {
+      toast.warning('请输入验证码或恢复码')
+      return false
+    }
+    twoFactorLoading.value = true
+    try {
+      const res = await twoFactorVerify({
+        ticket: twoFactorTicket.value,
+        code,
+        trust_device: trustDevice.value
+      })
+      if (res.code === 200 && res.data?.token) {
+        await afterLogin(res.data, '登录成功')
+        return true
+      }
+      return false
+    } finally {
+      twoFactorLoading.value = false
+    }
+  }
+
+  // 强制绑定引导完成后直接拿到最终登录态（完成件事由绑定向导提交）
+  async function afterTwoFactorSetup(data) {
+    await afterLogin(data, '双因素认证已开启，登录成功')
+  }
+
   async function loginByPassword() {
     if (!account.value || !password.value) {
       toast.warning('请输入账号和密码')
@@ -97,7 +155,7 @@ export function useLogin(options = {}) {
     try {
       const res = await login(account.value, password.value)
       if (res.code === 200 || res.code === 201) {
-        await afterLogin(res.data || {}, '登录成功')
+        await handleLoginResult(res.data || {})
       }
     } catch (e) {
       // toast 已显示
@@ -140,7 +198,7 @@ export function useLogin(options = {}) {
       // 注意：验证码一经校验即失效，失败需重新发送，因此不做自动重试
       const res = await signCode(codeForm.value.social, codeForm.value.code)
       if (res.code === 200) {
-        await afterLogin(res.data || {}, '登录成功')
+        await handleLoginResult(res.data || {})
       }
     } catch (e) {
       // toast 已显示
@@ -160,8 +218,15 @@ export function useLogin(options = {}) {
     loading,
     sending,
     countdown,
+    twoFactorStage,
+    twoFactorTicket,
+    twoFactorTrustedDays,
+    twoFactorLoading,
+    trustDevice,
     loginByPassword,
     sendCode,
-    loginByCode
+    loginByCode,
+    verifyTwoFactor,
+    afterTwoFactorSetup
   }
 }

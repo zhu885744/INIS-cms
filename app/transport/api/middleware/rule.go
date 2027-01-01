@@ -91,6 +91,10 @@ var publicRoutes = map[string]bool{
 	// 未绑定时回调页的两个选项：身份由一次性票据（key）证明，本身不需要登录态
 	"POST /api/oauth/register":     true,
 	"POST /api/oauth/bind-account": true,
+	// 双因素认证：登录挑战校验与强制绑定确认由一次性票据证明身份，此时还没有最终会话
+	"POST /api/two-factor/setup-start":   true,
+	"POST /api/two-factor/setup-confirm": true,
+	"POST /api/two-factor/verify":        true,
 }
 
 // isPublicRoute 判断是否为公开接口（与规则表无关的兜底）

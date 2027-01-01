@@ -13,7 +13,7 @@
           <div class="hero-info">
             <div class="hero-name-row">
               <h2>{{ profile.nickname || '未设置昵称' }}</h2>
-              <TitleBadge v-if="title" :text="title" size="md" />
+              <TitleBadge v-if="title || titlePayload" :payload="titlePayload || {}" :text="title" size="md" />
               <span v-if="isSelf" class="tag tag-self">当前账号</span>
               <span v-if="Number(profile.id) === 1" class="tag tag-root">系统管理员</span>
             </div>
@@ -63,7 +63,13 @@
             <div class="stat-item"><strong>{{ badgeCount }}</strong><span>勋章</span></div>
           </div>
           <dl class="info-list">
-            <div><dt>头衔</dt><dd>{{ title || '—' }}</dd></div>
+            <div>
+              <dt>头衔</dt>
+              <dd>
+                <TitleBadge v-if="title || titlePayload" :payload="titlePayload || {}" :text="title" size="sm" />
+                <span v-else>—</span>
+              </dd>
+            </div>
             <div><dt>权限组</dt><dd>{{ groupNames || '—' }}</dd></div>
             <div><dt>封禁次数</dt><dd>{{ profile.ban_count || 0 }}</dd></div>
             <div><dt>账号状态</dt><dd>{{ statusText }}</dd></div>
@@ -133,7 +139,7 @@ import { getUserBadges } from '@/api/badge'
 import { listCertifications } from '@/api/user-certification'
 import { listAuthGroups } from '@/api/auth-group'
 import { useUserStore } from '@/stores/user'
-import { pickUserLevel, pickUserTitle } from '@/utils/helper'
+import { pickUserLevel, pickUserTitle, pickUserTitlePayload } from '@/utils/helper'
 import { formatTime } from '@/utils/time'
 import { getFullUrl } from '@/utils/runtimeConfig'
 
@@ -159,9 +165,18 @@ const uid = computed(() => {
 })
 const isSelf = computed(() => uid.value > 0 && uid.value === Number(me.value?.id))
 const title = computed(() => pickUserTitle(profile.value))
+const titlePayload = computed(() => pickUserTitlePayload(profile.value))
 const level = computed(() => pickUserLevel(profile.value))
 const avatarUrl = computed(() => avatarFailed.value ? '' : getFullUrl(profile.value?.avatar || ''))
-const genderText = computed(() => ({ 1: '男', 2: '女' })[Number(profile.value?.gender)] || '未设置')
+// 后端 gender 存字符串 boy / girl / 空（与用户列表编辑、前台资料页一致），兼容历史数字值
+const genderText = computed(() => {
+  const raw = profile.value?.gender
+  const g = typeof raw === 'string' ? raw.trim() : raw
+  if (g === 'boy' || g === 'male' || g === '男' || g === 1 || g === '1') return '男'
+  if (g === 'girl' || g === 'female' || g === '女' || g === 2 || g === '2') return '女'
+  if (g === '' || g === 0 || g === '0') return '保密'
+  return '未设置'
+})
 const statusText = computed(() => {
   const s = Number(profile.value?.status)
   if (profile.value?.ban_count > 0 && profile.value?.current_ban_id) return '封禁中'

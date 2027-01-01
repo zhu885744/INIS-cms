@@ -22,6 +22,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { exchangeOauthRelayTicket } from '@/api/oauth'
 import { useUserStore } from '@/stores/user'
 import { toast } from '@/utils/toast'
+import { safeOauthRedirect } from '@/utils/oauth'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +38,8 @@ onMounted(async () => {
     message.value = '缺少登录票据，请重新发起社交登录'
     return
   }
+  // 票据一次性有效：清掉地址栏参数，避免刷新重复兑换
+  history.replaceState(null, '', window.location.pathname)
 
   try {
     const res = await exchangeOauthRelayTicket(ticket)
@@ -48,7 +51,7 @@ onMounted(async () => {
     userStore.setUser(data.user, validTime)
     await userStore.checkLoginState()
     toast.success('登录成功')
-    router.replace(data.redirect || '/')
+    router.replace(safeOauthRedirect(data.redirect || '/', userStore.user))
   } catch (err) {
     status.value = 'error'
     message.value = err?.msg || err?.message || '登录票据无效或已过期，请重新发起社交登录'

@@ -70,6 +70,8 @@ func InitTable() {
 		{"TopicPins", InitTopicPins},
 		{"Users", InitUsers},
 		{"UserOauth", InitUserOauth},
+		// 双因素认证：主配置 / 一次性恢复码 / 受信任设备
+		{"User2FA", InitUser2FA},
 		{"AuthGroup", InitAuthGroup},
 		{"Pages", InitPages},
 		{"Level", InitLevel},

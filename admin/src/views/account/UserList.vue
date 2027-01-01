@@ -274,6 +274,17 @@
                   <i class="bi bi-pencil" />
                 </button>
 
+                <!-- 2FA 兜底恢复：清除用户密钥、恢复码与受信任设备 -->
+                <button
+                  class="btn btn-ghost btn-sm danger"
+                  title="重置双因素认证"
+                  aria-label="重置双因素认证"
+                  :disabled="busy || isProtected(item)"
+                  @click="askResetTwoFactor(item)"
+                >
+                  <i class="bi bi-shield-lock" />
+                </button>
+
                 <button class="btn btn-ghost btn-sm" title="分配权限组" aria-label="分配权限组" @click="openGroups(item)">
                   <i class="bi bi-shield-check" />
                 </button>
@@ -742,6 +753,7 @@ import { useUserStore } from '@/stores/user'
 import EmptyState from '@/components/EmptyState.vue'
 import Pagination from '@/components/Pagination.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { adminResetTwoFactor } from '@/api/two-factor'
 import AdminFormDialog from '@/components/AdminFormDialog.vue'
 import {
   listUsers,
@@ -1089,6 +1101,24 @@ async function runConfirm() {
   } finally {
     confirm.loading = false
   }
+}
+
+// ---------- 重置用户双因素认证（设备丢失时的管理员兜底恢复） ----------
+function askResetTwoFactor(item) {
+  openConfirm({
+    title: '重置双因素认证',
+    message: `确定重置 ${item.nickname || `用户 ${item.id}`} 的双因素认证吗？将清除其 2FA 密钥、全部一次性恢复码与受信任设备，用户下次登录需重新绑定（如开启强制绑定）。`,
+    confirmText: '确认重置',
+    danger: true,
+    action: async () => {
+      const res = await adminResetTwoFactor(item.id)
+      if (res?.code === 200) {
+        toast.success('已重置该用户的双因素认证')
+        return true
+      }
+      return false
+    }
+  })
 }
 
 // ---------- 清空封禁信息（危险操作） ----------

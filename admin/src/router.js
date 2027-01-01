@@ -6,6 +6,7 @@ import { progressStart, progressDone } from '@/utils/progress'
 import { applyRouteTitle } from '@/utils/pageTitle'
 import { closeLightbox } from '@/utils/lightbox'
 import { AUTH_PATHS } from '@/auth/paths.js'
+import { useUserStore } from '@/stores/user'
 
 /**
  * 后台工程提供的系统页路由
@@ -74,7 +75,6 @@ router.beforeEach(async (to, from) => {
 
     let allowed = false
     try {
-      const { useUserStore } = await import('@/stores/user')
       const userStore = useUserStore()
 
       // 从后台外部进来时刷新一次权限；后台内部切页不重复请求

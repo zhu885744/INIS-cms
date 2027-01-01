@@ -239,6 +239,22 @@
                   :disabled="toml.session.single_login === '1'" />
                 <p class="form-hint">0 表示不限制，默认 5；超出时最旧的会话被顶替下线。用户可在前台「账号安全」里查看并踢出其他登录会话；开启唯一登录后本项不生效</p>
               </div>
+              <div class="form-item">
+                <label class="form-label">双因素认证（2FA）策略</label>
+                <FormSelect v-model="toml.session.two_factor" :options="TWO_FACTOR_MODES" />
+                <p class="form-hint">关闭：不启用 2FA；自愿绑定：用户自行开启，开启后登录需二次验证；强制绑定：未绑定用户登录后必须先完成绑定（含恢复码保存）才能进入站点</p>
+              </div>
+              <div class="form-item">
+                <label class="form-label">受信任设备免验证天数</label>
+                <FormInput
+                  v-model.number="toml.session.two_factor_trusted_days"
+                  type="number"
+                  min="1"
+                  max="365"
+                  step="1"
+                  :disabled="toml.session.two_factor === 'off'" />
+                <p class="form-hint">用户登录时勾选「信任此设备」后，该设备在此期间免二次验证，默认 30 天，最大 365 天；用户可随时在「账号安全」撤销</p>
+              </div>
             </div>
             <div class="config-foot">
               <button class="btn btn-primary btn-sm" :disabled="isSaving('session')" @click="saveSession">
@@ -1392,6 +1408,13 @@ const ON_OFF = [
   { value: '0', label: '关闭' }
 ]
 
+// 双因素认证策略（crypt.toml 的 session.two_factor）
+const TWO_FACTOR_MODES = [
+  { value: 'off', label: '关闭（不启用）' },
+  { value: 'optional', label: '自愿绑定（推荐）' },
+  { value: 'forced', label: '强制绑定' }
+]
+
 const CACHE_DRIVERS = [
   { value: 'redis', label: 'Redis' },
   { value: 'file', label: '文件' },
@@ -1826,7 +1849,7 @@ function defaultMailQueue() {
 }
 
 const toml = reactive({
-  session: { expire: '', single_login: '0', max_sessions: 5 },
+  session: { expire: '', single_login: '0', max_sessions: 5, two_factor: 'off', two_factor_trusted_days: 30 },
   cache: {
     openValue: '0',
     default: 'file',
@@ -2176,10 +2199,14 @@ async function loadTomlAll() {
   const singleRaw = sessionData.single_login
   const singleOn = singleRaw === true || singleRaw === 1 || singleRaw === '1' || String(singleRaw).toLowerCase() === 'true'
   const maxDevices = Number(sessionData.max_sessions)
+  const twoFactorMode = String(sessionData.two_factor || 'off').toLowerCase()
+  const twoFactorDays = Number(sessionData.two_factor_trusted_days)
   toml.session = {
     expire: toText(sessionData.expire),
     single_login: singleOn ? '1' : '0',
-    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? maxDevices : 5
+    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? maxDevices : 5,
+    two_factor: ['off', 'optional', 'forced'].includes(twoFactorMode) ? twoFactorMode : 'off',
+    two_factor_trusted_days: Number.isFinite(twoFactorDays) && twoFactorDays >= 1 ? Math.min(365, Math.floor(twoFactorDays)) : 30
   }
 
   const cacheData = cache?.data || {}
@@ -2631,10 +2658,13 @@ async function saveTomlItem(key, method, data, okText = '已保存') {
 
 function saveSession() {
   const maxDevices = Number(toml.session.max_sessions)
+  const trustedDays = Number(toml.session.two_factor_trusted_days)
   return saveTomlItem('session', 'crypt-session', {
     expire: toml.session.expire,
     single_login: toml.session.single_login === '1' ? '1' : '0',
-    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? Math.floor(maxDevices) : 5
+    max_sessions: Number.isFinite(maxDevices) && maxDevices >= 0 ? Math.floor(maxDevices) : 5,
+    two_factor: toml.session.two_factor,
+    two_factor_trusted_days: Number.isFinite(trustedDays) && trustedDays >= 1 && trustedDays <= 365 ? Math.floor(trustedDays) : 30
   })
 }
 

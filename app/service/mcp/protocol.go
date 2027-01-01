@@ -9,6 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+
+	"inis/app/facade"
 )
 
 /**
@@ -175,7 +177,7 @@ func handleOne(ctx *gin.Context, user map[string]any, raw []byte) *rpcResponse {
 			},
 			"serverInfo": map[string]any{
 				"name":    "inis-mcp",
-				"version": "1.1.10",
+				"version": facade.Version,
 			},
 			"instructions": "INIS 全站 MCP 工具：既有精细内容工具，也有覆盖所有控制器的 <resource>_api 工具与 site_api_catalog 目录；所有调用以当前凭证对应用户的身份与权限执行。",
 		}

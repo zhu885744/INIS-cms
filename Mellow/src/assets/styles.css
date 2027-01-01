@@ -642,6 +642,32 @@ h1, h2, h3 {
   to { transform: rotate(360deg); }
 }
 
+/* 顶栏圆形图标按钮（搜索 / 签到 / 消息通知）：
+   放在全局而非 MainLayout scoped，供顶栏子组件（如通知下拉）共用同一套边框与尺寸 */
+.header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex-shrink: 0;
+  font-size: 15px;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  background: var(--bg-muted);
+  color: var(--text-soft);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.header-icon:hover,
+.header-icon:active,
+.header-icon.is-on {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
 /* ========== 卡片 ========== */
 .card {
   background: var(--bg-card);

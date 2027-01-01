@@ -1417,6 +1417,9 @@ func (this *Users) destroy(ctx *gin.Context) {
 	}
 
 	facade.Cache.Del(fmt.Sprintf("user[%v]", user.Id))
+	// 注销账户时一并清理 2FA 密钥、恢复码与受信任设备（个人信息删除权）
+	model.ClearUserTwoFactor(user.Id)
+	twoFactorCookieClear(ctx)
 
 	ctx.SetCookie(cast.ToString(facade.AppToml.Get("app.token_name", "INIS_LOGIN_TOKEN")), "", -1, "/", "", false, false)
 
